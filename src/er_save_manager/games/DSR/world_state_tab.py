@@ -89,7 +89,7 @@ class DSRWorldStateTab:
 
         # --- Bonfires section ---
         bonfire_card = ctk.CTkFrame(scroll, corner_radius=10)
-        bonfire_card.pack(fill="x", padx=4, pady=(6, 4))
+        bonfire_card.pack(fill="x", padx=4, pady=4)
 
         ctk.CTkLabel(bonfire_card, text="Bonfires", font=("Inter", 12, "bold")).pack(
             anchor="w", padx=14, pady=(12, 4)
@@ -144,9 +144,9 @@ class DSRWorldStateTab:
                 ),
             ).pack(side="left", padx=(0, 6))
 
-        # --- NG+ section ---
+        # --- NG+ section, above the long bonfire list ---
         ng_card = ctk.CTkFrame(scroll, corner_radius=10)
-        ng_card.pack(fill="x", padx=4, pady=4)
+        ng_card.pack(fill="x", padx=4, pady=(6, 4), before=bonfire_card)
 
         ctk.CTkLabel(
             ng_card, text="New Game+ counter", font=("Inter", 12, "bold")
