@@ -71,7 +71,6 @@ class DS3WorldStateTab:
             (g for g in _load("gestures.json") if 0 <= g["id"] < GESTURE_COUNT),
             key=lambda g: g["order"],
         )
-        self._gesture_ids = {g["id"] for g in self._gestures}
 
     # --- Layout ------------------------------------------------------------ #
 
@@ -408,12 +407,10 @@ class DS3WorldStateTab:
                 parent=self.parent,
             )
             return
+        # Only the selected rows are written; rows past the named table keep
+        # whatever the save holds.
         for i in rows:
             char.set_gesture_unlocked(self._gestures[i]["id"], unlocked)
-        # Dummy rows are never unlocked by the game; an earlier version of
-        # this tab unlocked some of them.
-        for gesture_id in set(range(GESTURE_COUNT)) - self._gesture_ids:
-            char.set_gesture_unlocked(gesture_id, False)
         if self._save(save, save_path, "ds3_gestures"):
             self._show_toast(
                 f"{len(rows)} gesture(s) {'unlocked' if unlocked else 'locked'}. Backup created."
