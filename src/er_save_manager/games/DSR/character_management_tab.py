@@ -6,6 +6,7 @@ Copy, transfer, swap, delete, export, and import character slots.
 
 from __future__ import annotations
 
+import contextlib
 import tkinter as tk
 from pathlib import Path
 
@@ -580,6 +581,16 @@ class DSRCharacterManagementTab:
                 "Export Failed", f"Export failed:\n{str(e)}", parent=self.parent
             )
 
+    @contextlib.contextmanager
+    def _dialogs_on(self, parent):
+        """Parent this tab's prompts to parent (a window over the main one)."""
+        own = self.parent
+        self.parent = parent or own
+        try:
+            yield
+        finally:
+            self.parent = own
+
     def _import_character(self) -> None:
         if not guard_before_write("import a character"):
             return
@@ -597,23 +608,37 @@ class DSRCharacterManagementTab:
         )
         if not import_path:
             return
+        self.import_file(import_path, self._slot_index(self._import_slot_var.get()))
+
+    def import_file(self, import_path, to_slot: int, parent=None) -> bool:
+        """Import a .dsrc file into to_slot with the same checks, backup and
+        reload as Import Character; True once written."""
+        with self._dialogs_on(parent):
+            return self._import_file(import_path, to_slot)
+
+    def _import_file(self, import_path, to_slot: int) -> bool:
+        if not self._check_game_not_running() or not save_writable():
+            return False
+        save = self._get_save()
+        if not save:
+            notify(self.parent, "Load a save file first.", "warning")
+            return False
         try:
             data = character_ops.read_character_file(import_path)
         except ValueError as e:
             CTkMessageBox.showerror("Import Failed", str(e), parent=self.parent)
-            return
+            return False
         except OSError as e:
             CTkMessageBox.showerror(
                 "Import Failed",
                 f"Could not read the file:\n{e.strerror or e}",
                 parent=self.parent,
             )
-            return
+            return False
 
         if not self._slot_format_ok(data, save):
-            return
+            return False
 
-        to_slot = self._slot_index(self._import_slot_var.get())
         to_char = save.characters[to_slot]
         if to_char is not None:
             response = CTkMessageBox.askyesno(
@@ -622,10 +647,10 @@ class DSRCharacterManagementTab:
                 parent=self.parent,
             )
             if not response:
-                return
+                return False
         else:
             if not self._confirm_empty_target(to_slot):
-                return
+                return False
 
         save_path = self._get_save_path()
         try:
@@ -641,12 +666,13 @@ class DSRCharacterManagementTab:
             CTkMessageBox.showerror(
                 "Import Failed", f"Import failed:\n{str(e)}", parent=self.parent
             )
-            return
+            return False
         if not self._write_loaded(save, save_path):
-            return
+            return False
         if self._reload:
             self._reload()
         self._show_toast(f"Character imported to Slot {to_slot + 1}.", duration=2500)
+        return True
 
     def _transfer_character(self) -> None:
         if not guard_before_write("transfer the character"):

@@ -15,6 +15,7 @@ from er_save_manager.ui.dialogs.community.adapter import BrowserAdapter
 from er_save_manager.ui.dialogs.community_dialogs import (
     github_notice,
     show_submission_link,
+    terms_check,
 )
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import guard_before_write
@@ -73,7 +74,7 @@ class AppearanceAdapter(BrowserAdapter):
 
     created_field = "created"
     like_field = "thumbs_up"
-    report_repo = "er-character-presets"
+    kind = "appearance"
 
     contribute_tags = [
         "male",
@@ -88,8 +89,13 @@ class AppearanceAdapter(BrowserAdapter):
         "young",
     ]
 
-    # Game data
-    num_slots = 15
+    # Slot model: ER presets have 15 slots picked with radio buttons, DS
+    # appearances belong to a character picked from a list
+    slot_radios = True
+    target_label = "Preset slot:"
+    target_width = 110
+    apply_text = "Apply to Slot"
+    contribute_slot_title = "1) Select appearance preset slot"
     slot_hint = "Slots from the in-game 'Detailed Appearance' menu"
 
     def __init__(self, appearance_tab):
@@ -101,15 +107,28 @@ class AppearanceAdapter(BrowserAdapter):
         self.preview_image_path: str | None = None
 
     # ---------------------- Game hooks ----------------------
-    def read_slot(self, save_file, slot_index: int) -> dict[str, Any] | None:
-        """Appearance dict of a preset slot, None when the slot does not exist."""
+    def slot_labels(self) -> list[str]:
+        """Labels of the slots presets are read from and written to."""
+        raise NotImplementedError
+
+    def save_loaded(self) -> bool:
+        raise NotImplementedError
+
+    def read_slot(self, slot: int) -> dict[str, Any] | None:
+        """Appearance dict of a slot, None when the slot holds none."""
         raise NotImplementedError
 
     def appearance_problem(self, appearance: Any) -> str | None:
         """Why the downloaded appearance cannot be written, None if it can."""
         raise NotImplementedError
 
-    def write_slot(self, save_file, appearance: dict[str, Any], slot: int) -> bool:
+    def apply_prompt(self, name: str, slot: int) -> str:
+        raise NotImplementedError
+
+    def applied_text(self, name: str, slot: int) -> str:
+        raise NotImplementedError
+
+    def write_slot(self, appearance: dict[str, Any], slot: int) -> bool:
         """Write the appearance into the save; False when nothing was written."""
         raise NotImplementedError
 
@@ -155,16 +174,17 @@ class AppearanceAdapter(BrowserAdapter):
     def build_preview_panel(self, panel) -> None:
         slot_frame = ctk.CTkFrame(panel, fg_color="transparent")
         slot_frame.pack(side=ctk.BOTTOM, fill=ctk.X, padx=12, pady=12)
-        ctk.CTkLabel(slot_frame, text="Preset slot:", font=ds.FONT).pack(
+        ctk.CTkLabel(slot_frame, text=self.target_label, font=ds.FONT).pack(
             side=ctk.LEFT, padx=(0, 8)
         )
-        self.target_slot_var = ctk.StringVar(value="Slot 1")
+        labels = self.slot_labels()
+        self.target_slot_var = ctk.StringVar(value=labels[0] if labels else "")
         patch_combo_scroll(
             ctk.CTkComboBox(
                 slot_frame,
                 variable=self.target_slot_var,
-                values=[f"Slot {i + 1}" for i in range(self.num_slots)],
-                width=110,
+                values=labels,
+                width=self.target_width,
                 font=ds.FONT,
                 dropdown_font=ds.FONT,
                 state="readonly",
@@ -172,7 +192,7 @@ class AppearanceAdapter(BrowserAdapter):
         ).pack(side=ctk.LEFT)
         self.apply_button = ds.button(
             slot_frame,
-            "Apply to Slot",
+            self.apply_text,
             self.apply_to_slot,
             width=130,
             state="disabled",
@@ -334,34 +354,25 @@ class AppearanceAdapter(BrowserAdapter):
                 return None
         return None
 
+    def _slot_index(self, var) -> int | None:
+        labels = self.slot_labels()
+        label = var.get()
+        return labels.index(label) if label in labels else None
+
     def apply_to_slot(self) -> None:
         preset = self.browser.current
         if not preset:
             return
-
-        target_slot = int(self.target_slot_var.get().split()[1]) - 1
+        target_slot = self._slot_index(self.target_slot_var)
         name = preset.get("name", "preset")
 
-        save_file = self.appearance_tab.get_save_file()
-        if not save_file or not self.appearance_tab.get_save_path():
+        if not self.save_loaded() or target_slot is None:
             notify(self.dialog, "No save file loaded", "warning")
             return
 
-        if target_slot >= self.num_slots:
-            CTkMessageBox.showerror(
-                "Invalid Slot",
-                f"Preset slot {target_slot + 1} is invalid (max {self.num_slots})",
-                parent=self.dialog,
-            )
-            return
-
-        text = (
-            f"Apply '{name}' to Preset Slot {target_slot + 1}?\n\n"
-            "Presets are shared by all characters in this save."
-        )
-        if self.appearance_tab.occupied_slots(save_file, [target_slot]):
-            text += f"\nThe preset in slot {target_slot + 1} will be replaced."
-        if not CTkMessageBox.askyesno("Apply Preset", text, parent=self.dialog):
+        if not CTkMessageBox.askyesno(
+            "Apply Preset", self.apply_prompt(name, target_slot), parent=self.dialog
+        ):
             return
         if not guard_before_write("apply the preset"):
             return
@@ -391,10 +402,9 @@ class AppearanceAdapter(BrowserAdapter):
                 return
 
             # Applying pending edits reloads the save
-            save_file = self.appearance_tab.get_save_file()
-            if not save_file:
+            if not self.save_loaded():
                 return
-            if not self.write_slot(save_file, appearance, target_slot):
+            if not self.write_slot(appearance, target_slot):
                 return
 
             if preset_id:
@@ -402,31 +412,12 @@ class AppearanceAdapter(BrowserAdapter):
                 self.browser.update_metrics(preset_id)
                 self.browser.preview(preset)
 
-            notify(
-                self.dialog,
-                f"Applied '{name}' to Preset Slot {target_slot + 1}.",
-                "success",
-            )
+            notify(self.dialog, self.applied_text(name, target_slot), "success")
 
         except Exception as exc:  # pragma: no cover - UI path
             CTkMessageBox.showerror(
                 "Apply Failed", f"Failed to apply preset:\n{exc}", parent=self.dialog
             )
-
-    def report_body(self, entry: dict[str, Any], message: str) -> str:
-        return f"""**Reported Preset:** {entry.get("name", "Unknown Preset")}
-**Author:** {entry.get("author", "Unknown")}
-**Preset ID:** {entry.get("id", "unknown")}
-
----
-
-**Reason for Report:**
-{message}
-
----
-
-*Submitted via ER Save Manager Preset Browser*
-"""
 
     # ---------------------- Contribute tab ----------------------
     def build_contribute_tab(self, tab) -> None:
@@ -443,12 +434,14 @@ class AppearanceAdapter(BrowserAdapter):
             font=ds.TITLE_LARGE,
             anchor="w",
         ).pack(fill=ctk.X, pady=(0, 10))
-        github_notice(
-            main_frame,
-            "submitting",
-            retry="\nIf the GitHub home page opens, log in first then submit again.",
-            pady=(0, 16),
-        )
+        if self.game == "er":
+            github_notice(
+                main_frame,
+                "using Submit via GitHub",
+                retry="\nIf the GitHub home page opens, log in first then submit again.",
+                title="Submit via GitHub needs a GitHub account",
+                pady=(0, 16),
+            )
 
         content = ctk.CTkFrame(main_frame, fg_color="transparent")
         content.pack(fill=ctk.BOTH, expand=True)
@@ -458,32 +451,46 @@ class AppearanceAdapter(BrowserAdapter):
         left_col = ctk.CTkFrame(content, fg_color="transparent")
         left_col.grid(row=0, column=0, sticky="nsew", padx=(0, 24))
 
-        ctk.CTkLabel(
-            left_col, text="1) Select appearance preset slot", font=ds.TITLE
-        ).pack(anchor=ctk.W)
+        ctk.CTkLabel(left_col, text=self.contribute_slot_title, font=ds.TITLE).pack(
+            anchor=ctk.W
+        )
         ctk.CTkLabel(
             left_col, text=self.slot_hint, font=ds.SMALL, text_color=ds.MUTED
         ).pack(anchor=ctk.W, pady=(0, 8))
 
-        self.contrib_slot_var = ctk.StringVar(value="Slot 1")
-        slot_grid = ds.box(left_col, pady=(0, 20))
-        last_row = (self.num_slots - 1) // 5
-        for slot_num in range(1, self.num_slots + 1):
-            row, col = divmod(slot_num - 1, 5)
-            ctk.CTkRadioButton(
-                slot_grid,
-                text=f"{slot_num}",
-                variable=self.contrib_slot_var,
-                value=f"Slot {slot_num}",
-                font=ds.FONT,
-                width=60,
-            ).grid(
-                row=row,
-                column=col,
-                sticky="w",
-                padx=(12, 0),
-                pady=(10 if row == 0 else 4, 10 if row == last_row else 4),
-            )
+        labels = self.slot_labels()
+        self.contrib_slot_var = ctk.StringVar(value=labels[0] if labels else "")
+        if self.slot_radios:
+            slot_grid = ds.box(left_col, pady=(0, 20))
+            last_row = (len(labels) - 1) // 5
+            for i, label in enumerate(labels):
+                row, col = divmod(i, 5)
+                ctk.CTkRadioButton(
+                    slot_grid,
+                    text=f"{i + 1}",
+                    variable=self.contrib_slot_var,
+                    value=label,
+                    font=ds.FONT,
+                    width=60,
+                ).grid(
+                    row=row,
+                    column=col,
+                    sticky="w",
+                    padx=(12, 0),
+                    pady=(10 if row == 0 else 4, 10 if row == last_row else 4),
+                )
+        else:
+            patch_combo_scroll(
+                ctk.CTkComboBox(
+                    left_col,
+                    variable=self.contrib_slot_var,
+                    values=labels,
+                    width=220,
+                    font=ds.FONT,
+                    dropdown_font=ds.FONT,
+                    state="readonly",
+                )
+            ).pack(anchor=ctk.W, pady=(0, 20))
 
         ctk.CTkLabel(
             left_col, text="2) Add images (face & body required)", font=ds.TITLE
@@ -551,10 +558,23 @@ class AppearanceAdapter(BrowserAdapter):
             meta_section, textvariable=self.custom_tags_var, height=32, font=ds.FONT
         ).pack(fill=ctk.X)
 
+        self.terms_var = ctk.BooleanVar(value=False)
+        terms_check(meta_section, self.terms_var).pack(fill=ctk.X, pady=(16, 0))
+
+        buttons = ctk.CTkFrame(meta_section, fg_color="transparent")
+        buttons.pack(fill=ctk.X, pady=(12, 4))
         self.submit_button = ds.button(
-            meta_section, "Submit Preset", self.submit_contribution, width=140
+            buttons, "Submit Preset", self.submit_contribution, width=140
         )
-        self.submit_button.pack(anchor=ctk.E, pady=(16, 4))
+        self.submit_button.pack(side=ctk.RIGHT)
+        if self.game == "er":
+            ds.button(
+                buttons,
+                "Submit via GitHub",
+                lambda: self.submit_contribution(via_github=True),
+                primary=False,
+                width=150,
+            ).pack(side=ctk.RIGHT, padx=(0, 8))
 
     def _file_selector(
         self,
@@ -599,57 +619,68 @@ class AppearanceAdapter(BrowserAdapter):
             fill=ctk.X, pady=(0, 12)
         )
 
-    def submit_contribution(self) -> None:
+    def submit_contribution(self, via_github: bool = False) -> None:
         preset_name = self.preset_name_var.get().strip()
-        if not preset_name:
-            CTkMessageBox.showerror(
-                "Missing Information", "Preset name is required", parent=self.dialog
-            )
-            return
-
         author = self.author_var.get().strip()
-        if not author:
-            CTkMessageBox.showerror(
-                "Missing Information", "Author name is required", parent=self.dialog
-            )
-            return
-
         description = self.description_text.get("1.0", tk.END).strip()
-        if not description:
-            CTkMessageBox.showerror(
-                "Missing Information", "Description is required", parent=self.dialog
-            )
-            return
-
         selected_tags = [tag for tag, var in self.tag_vars.items() if var.get()]
         selected_tags.extend(
             t.strip() for t in self.custom_tags_var.get().split(",") if t.strip()
         )
-        if not selected_tags:
+        for value, text in (
+            (preset_name, "Preset name is required"),
+            (author, "Author name is required"),
+            (description, "Description is required"),
+            (selected_tags, "At least one tag is required"),
+        ):
+            if not value:
+                CTkMessageBox.showerror("Missing Information", text, parent=self.dialog)
+                return
+        if not self.terms_var.get():
             CTkMessageBox.showerror(
-                "Missing Information",
-                "At least one tag is required",
+                "Missing Information", "Accept the terms first", parent=self.dialog
+            )
+            return
+
+        slot_index = self._slot_index(self.contrib_slot_var)
+        if not self.save_loaded() or slot_index is None:
+            notify(self.dialog, "No save file loaded", "warning")
+            return
+
+        try:
+            appearance_data = self.read_slot(slot_index)
+        except Exception as exc:
+            appearance_data = None
+            print(f"[Preset Submit] Reading the slot failed: {exc}")
+        if appearance_data is None:
+            CTkMessageBox.showerror(
+                "Preset Not Found",
+                f"{self.contrib_slot_var.get()} holds no appearance to share",
                 parent=self.dialog,
             )
             return
 
-        slot_index = int(self.contrib_slot_var.get().split()[1]) - 1
+        if not via_github:
+            from er_save_manager.community_dropbox import Submission
+
+            self.run_submit(
+                Submission(
+                    game=self.game,
+                    kind=self.kind,
+                    name=preset_name,
+                    contributor=author,
+                    description=description,
+                    tags=selected_tags,
+                    face_image=self.face_image_path or "",
+                    body_image=self.body_image_path or "",
+                    preview_image=self.preview_image_path,
+                    data={"game": self.game, "appearance": appearance_data},
+                    terms_accepted=True,
+                )
+            )
+            return
 
         try:
-            save_file = self.appearance_tab.get_save_file()
-            if not save_file:
-                notify(self.dialog, "No save file loaded", "warning")
-                return
-
-            appearance_data = self.read_slot(save_file, slot_index)
-            if appearance_data is None:
-                CTkMessageBox.showerror(
-                    "Preset Not Found",
-                    f"Character slot {slot_index + 1} preset doesn't exist",
-                    parent=self.dialog,
-                )
-                return
-
             from er_save_manager.ui.dialogs.browser_submission import (
                 submit_preset_via_browser,
             )
@@ -677,20 +708,43 @@ class AppearanceAdapter(BrowserAdapter):
 
 class ERAppearanceAdapter(AppearanceAdapter):
     game = "er"
+    num_slots = 15
 
-    def read_slot(self, save_file, slot_index: int) -> dict[str, Any] | None:
-        presets_data = save_file.get_character_presets()
-        if not presets_data or slot_index >= len(presets_data.presets):
+    def slot_labels(self) -> list[str]:
+        return [f"Slot {i + 1}" for i in range(self.num_slots)]
+
+    def save_loaded(self) -> bool:
+        return bool(
+            self.appearance_tab.get_save_file() and self.appearance_tab.get_save_path()
+        )
+
+    def read_slot(self, slot: int) -> dict[str, Any] | None:
+        presets_data = self.appearance_tab.get_save_file().get_character_presets()
+        if not presets_data or slot >= len(presets_data.presets):
             return None
-        return presets_data.presets[slot_index].to_dict()
+        return presets_data.presets[slot].to_dict()
 
     def appearance_problem(self, appearance: Any) -> str | None:
         from er_save_manager.parser.character_presets import FacePreset
 
         return FacePreset.dict_problem(appearance)
 
-    def write_slot(self, save_file, appearance: dict[str, Any], slot: int) -> bool:
+    def apply_prompt(self, name: str, slot: int) -> str:
         # Presets live in USER_DATA_10 and are shared by every character
+        text = (
+            f"Apply '{name}' to Preset Slot {slot + 1}?\n\n"
+            "Presets are shared by all characters in this save."
+        )
+        save_file = self.appearance_tab.get_save_file()
+        if self.appearance_tab.occupied_slots(save_file, [slot]):
+            text += f"\nThe preset in slot {slot + 1} will be replaced."
+        return text
+
+    def applied_text(self, name: str, slot: int) -> str:
+        return f"Applied '{name}' to Preset Slot {slot + 1}."
+
+    def write_slot(self, appearance: dict[str, Any], slot: int) -> bool:
+        save_file = self.appearance_tab.get_save_file()
         return self.appearance_tab.write_presets(
             save_file,
             lambda: save_file.import_preset(appearance, slot),

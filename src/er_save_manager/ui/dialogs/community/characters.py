@@ -19,6 +19,7 @@ from er_save_manager.ui.dialogs.community.adapter import BrowserAdapter
 from er_save_manager.ui.dialogs.community_dialogs import (
     github_notice,
     show_submission_link,
+    terms_check,
 )
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import guard_before_write
@@ -74,7 +75,7 @@ class CharacterAdapter(BrowserAdapter):
 
     created_field = "created_at"
     like_field = "likes"
-    report_repo = "er-character-library"
+    kind = "character"
 
     # Game data
     num_slots = 10
@@ -595,21 +596,6 @@ class CharacterAdapter(BrowserAdapter):
 
         threading.Thread(target=import_in_background, daemon=True).start()
 
-    def report_body(self, entry: dict[str, Any], message: str) -> str:
-        return f"""**Reported Character:** {entry.get("name", "Unknown Character")}
-**Author:** {entry.get("author", "Unknown")}
-**Character ID:** {entry.get("id", "unknown")}
-
----
-
-**Reason for Report:**
-```
-{message}
-```
-
-*Submitted via ER Save Manager Character Browser*
-"""
-
     # ---------------------- Contribute tab ----------------------
     def build_contribute_tab(self, tab) -> None:
         scroll_frame = ctk.CTkScrollableFrame(tab, fg_color="transparent")
@@ -632,12 +618,14 @@ class CharacterAdapter(BrowserAdapter):
             text_color=ds.MUTED,
             anchor="w",
         ).pack(fill=ctk.X, pady=(2, 10))
-        github_notice(
-            main_frame,
-            "submitting",
-            retry="\nIf the GitHub home page opens, log in first then submit again.",
-            pady=(0, 16),
-        )
+        if self.game == "er":
+            github_notice(
+                main_frame,
+                "using Submit via GitHub",
+                retry="\nIf the GitHub home page opens, log in first then submit again.",
+                title="Submit via GitHub needs a GitHub account",
+                pady=(0, 16),
+            )
 
         form = ctk.CTkFrame(main_frame, fg_color="transparent")
         form.pack(fill=ctk.BOTH, expand=True)
@@ -699,9 +687,21 @@ class CharacterAdapter(BrowserAdapter):
         self.submit_frame = ctk.CTkFrame(right, fg_color="transparent")
         self.build_contribute_extra(right)
         self.submit_frame.pack(fill=ctk.X, pady=(16, 4))
-        ds.button(
-            self.submit_frame, "Submit to GitHub", self.submit_contribution, width=150
-        ).pack(side=ctk.RIGHT)
+        self.terms_var = ctk.BooleanVar(value=False)
+        terms_check(self.submit_frame, self.terms_var).pack(fill=ctk.X)
+        buttons = ctk.CTkFrame(self.submit_frame, fg_color="transparent")
+        buttons.pack(fill=ctk.X, pady=(12, 0))
+        ds.button(buttons, "Submit", self.submit_contribution, width=150).pack(
+            side=ctk.RIGHT
+        )
+        if self.game == "er":
+            ds.button(
+                buttons,
+                "Submit via GitHub",
+                lambda: self.submit_contribution(via_github=True),
+                primary=False,
+                width=150,
+            ).pack(side=ctk.RIGHT, padx=(0, 8))
         self.contribute_ready()
 
     def _file_selector(
@@ -745,7 +745,7 @@ class CharacterAdapter(BrowserAdapter):
             fill=ctk.X, pady=(0, 12)
         )
 
-    def submit_contribution(self) -> None:
+    def submit_contribution(self, via_github: bool = False) -> None:
         char_name = self.char_name_var.get().strip()
         author = self.char_author_var.get().strip()
         description = self.char_desc_text.get("1.0", "end").strip()
@@ -759,6 +759,7 @@ class CharacterAdapter(BrowserAdapter):
                 ("Description", description),
                 ("Face screenshot", self.face_image_path),
                 ("Body screenshot", self.body_image_path),
+                ("Accepted terms", self.terms_var.get()),
             )
             if not value
         ]
@@ -801,6 +802,29 @@ class CharacterAdapter(BrowserAdapter):
             safe_name = safe_name.strip().replace(" ", "_")
             file_path = temp_dir / f"{safe_name}{self.file_suffix}"
             self.export_character(slot_index, file_path)
+
+            if not via_github:
+                from er_save_manager import community_dropbox
+
+                data = community_dropbox.character_package(file_path, metadata)
+                with contextlib.suppress(OSError):
+                    file_path.unlink()
+                self.run_submit(
+                    community_dropbox.Submission(
+                        game=self.game,
+                        kind=self.kind,
+                        name=char_name,
+                        contributor=author,
+                        description=description,
+                        tags=[t.strip() for t in tags.split(",") if t.strip()],
+                        face_image=self.face_image_path or "",
+                        body_image=self.body_image_path or "",
+                        preview_image=self.preview_image_path,
+                        data=data,
+                        terms_accepted=True,
+                    )
+                )
+                return
 
             success, url = submit_character_via_browser(
                 char_name=char_name,

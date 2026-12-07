@@ -7,12 +7,12 @@ folder, slots, stats, file format and save functions.
 
 from __future__ import annotations
 
-import urllib.parse
+import threading
 from typing import TYPE_CHECKING, Any
 
 from er_save_manager.community_fetch import metrics_prefix
 from er_save_manager.ui.messagebox import CTkMessageBox
-from er_save_manager.ui.utils import open_url
+from er_save_manager.ui.progress_dialog import ProgressDialog
 
 if TYPE_CHECKING:
     from er_save_manager.ui.dialogs.community.browser import CommunityBrowser
@@ -53,8 +53,8 @@ class BrowserAdapter:
     created_field = "created"
     like_field = "likes"
 
-    # GitHub repository for ER-style issue reports
-    report_repo = ""
+    # Content kind as the Supabase submission and report RPCs name it
+    kind = ""
 
     metrics: Any
 
@@ -103,24 +103,51 @@ class BrowserAdapter:
         raise NotImplementedError
 
     def report(self, entry: dict[str, Any], message: str) -> None:
-        """Open a prefilled GitHub issue in report_repo."""
-        url = (
-            f"https://github.com/Hapfel1/{self.report_repo}/issues/new?"
-            + urllib.parse.urlencode(
-                {
-                    "title": f"[Report] {entry.get('name', self.unnamed)}",
-                    "labels": "report",
-                    "body": self.report_body(entry, message),
-                },
-                safe="",
-            )
-        )
-        open_url(url)
+        """Send a report to the Supabase reports table."""
+        from er_save_manager import community_dropbox
+
+        try:
+            community_dropbox.report(self.game, self.kind, entry.get("id", ""), message)
+        except community_dropbox.DropBoxError as exc:
+            CTkMessageBox.showerror("Report Not Sent", str(exc), parent=self.dialog)
+            return
         CTkMessageBox.showinfo(
-            "Report Submitted",
-            "Your browser has opened to GitHub.\n\nClick 'Submit new issue' to complete the report.",
+            "Report Sent",
+            "Thanks. The report goes to the maintainer for review.",
             parent=self.dialog,
         )
 
-    def report_body(self, entry: dict[str, Any], message: str) -> str:
-        raise NotImplementedError
+    def run_submit(self, submission) -> None:
+        """Upload a community_dropbox.Submission in a worker thread."""
+        from er_save_manager import community_dropbox
+
+        progress = ProgressDialog(
+            self.dialog, "Submitting", "Uploading to the community library..."
+        )
+
+        def work():
+            try:
+                community_dropbox.submit(submission)
+                error = None
+            except community_dropbox.DropBoxError as exc:
+                error = str(exc)
+            except Exception as exc:  # pragma: no cover - UI path
+                error = f"Unexpected error: {exc}"
+
+            def done():
+                progress.close()
+                if error:
+                    CTkMessageBox.showerror(
+                        "Submission Failed", error, parent=self.dialog
+                    )
+                    return
+                CTkMessageBox.showinfo(
+                    "Submission Sent",
+                    f"'{submission.name.strip()}' is waiting for review. It shows "
+                    "up in the browser once it is published.",
+                    parent=self.dialog,
+                )
+
+            self.dialog.after(0, done)
+
+        threading.Thread(target=work, daemon=True).start()

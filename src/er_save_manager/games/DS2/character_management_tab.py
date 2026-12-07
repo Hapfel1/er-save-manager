@@ -6,6 +6,7 @@ Copy, transfer, swap, export, import, and delete character slots.
 
 from __future__ import annotations
 
+import contextlib
 import tkinter as tk
 from pathlib import Path
 
@@ -386,12 +387,13 @@ class DS2CharacterManagementTab:
             return False
         return True
 
-    def _write_and_reload(self, save: DS2Save, toast_message: str) -> None:
+    def _write_and_reload(self, save: DS2Save, toast_message: str) -> bool:
         if not self._write(save):
-            return
+            return False
         if self.reload_save:
             self.reload_save()
         self.show_toast(f"{toast_message} {STALE_SUMMARY_NOTE}", duration=4000)
+        return True
 
     # ------------------------------------------------------------------
     # Operations
@@ -533,6 +535,16 @@ class DS2CharacterManagementTab:
             "success",
         )
 
+    @contextlib.contextmanager
+    def _dialogs_on(self, parent):
+        """Parent this tab's prompts to parent (a window over the main one)."""
+        own = self.parent
+        self.parent = parent or own
+        try:
+            yield
+        finally:
+            self.parent = own
+
     def _import_character(self) -> None:
         if not guard_before_write("import a character"):
             return
@@ -549,8 +561,23 @@ class DS2CharacterManagementTab:
         )
         if not input_path:
             return
+        self.import_file(
+            input_path, self._slot_index_from_display(self.import_slot_var.get())
+        )
 
-        to_slot = self._slot_index_from_display(self.import_slot_var.get())
+    def import_file(self, input_path, to_slot: int, parent=None) -> bool:
+        """Import a .ds2c file into to_slot with the same checks, backup and
+        reload as Import Character; True once written."""
+        with self._dialogs_on(parent):
+            return self._import_file(input_path, to_slot)
+
+    def _import_file(self, input_path, to_slot: int) -> bool:
+        if not self._check_game_not_running():
+            return False
+        save = self._require_save()
+        if save is None:
+            return False
+        save_path = self.get_save_path()
         try:
             profile_data, big_data = DS2CharacterOperations.read_export(input_path)
             DS2CharacterOperations.check_export_fits(
@@ -562,16 +589,16 @@ class DS2CharacterManagementTab:
                 f"{Path(input_path).name} cannot be imported.\n\n{e}",
                 parent=self.parent,
             )
-            return
+            return False
         to_name = save.characters[to_slot].name
         if to_name and not CTkMessageBox.askyesno(
             "Overwrite?",
             f"Slot {to_slot + 1} contains '{to_name}'.\n\nOverwrite?",
             parent=self.parent,
         ):
-            return
+            return False
         if not save_writable():
-            return
+            return False
 
         try:
             self._backup(
@@ -580,7 +607,7 @@ class DS2CharacterManagementTab:
             name = DS2CharacterOperations.import_character(save, to_slot, input_path)
         except RuntimeError as warning:
             if not self._confirm_uninitialized_override(str(warning)):
-                return
+                return False
             name = DS2CharacterOperations.import_character(
                 save, to_slot, input_path, force=True
             )
@@ -588,9 +615,9 @@ class DS2CharacterManagementTab:
             CTkMessageBox.showerror(
                 "Import Failed", f"Import failed:\n{e}", parent=self.parent
             )
-            return
+            return False
 
-        self._write_and_reload(
+        return self._write_and_reload(
             save, f"Character '{name}' imported to Slot {to_slot + 1}."
         )
 

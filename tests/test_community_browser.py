@@ -68,3 +68,37 @@ def test_filter_sort_and_metrics_ids():
     ]
     adapter.sort_entries(chars, "Level")
     assert [c["id"] for c in chars] == ["character_002", "character_001"]
+
+
+def test_ds_appearance_slots_round_trip():
+    from er_save_manager.games.DSR import appearance as dsr_app
+    from er_save_manager.games.DSR.save import OFF_FACE_DATA, DSRCharacter
+    from er_save_manager.ui.dialogs.community.ds import (
+        GAMES,
+        DSAppearanceAdapter,
+        DSHost,
+    )
+
+    char = DSRCharacter(slot_index=0, _data=bytearray(OFF_FACE_DATA + 0x100))
+    char.hair_item_id = 1000
+    char.body_type = 1
+    char.face_data = dsr_app.face_preset(1, 0)
+    char.name = "Solaire"
+    applied = []
+    host = DSHost(
+        get_save=lambda: SimpleNamespace(characters=[char, None]),
+        apply_appearance=lambda slot, app: applied.append((slot, app)) or True,
+        character_tab=None,
+    )
+    adapter = DSAppearanceAdapter.__new__(DSAppearanceAdapter)
+    adapter.game, adapter.host = "ds1", host
+    adapter.spec = GAMES["ds1"]
+    assert adapter.slot_labels() == ["1 - Solaire", "2 - Empty"]
+    assert adapter.metrics_id("preset_001") == "ds1/preset_001"
+    data = adapter.read_slot(0)
+    assert adapter.read_slot(1) is None
+    assert adapter.appearance_problem(data) is None
+    assert adapter.appearance_problem({"format": "nope"})
+    assert adapter.write_slot(data, 0)
+    assert applied[0][0] == 0
+    assert applied[0][1] == dsr_app.Appearance.from_character(char)

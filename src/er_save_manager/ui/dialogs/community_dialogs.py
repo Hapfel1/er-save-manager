@@ -19,7 +19,13 @@ def metrics_text(likes: int, downloads: int) -> str:
     return f"{likes} likes  ·  {downloads} downloads"
 
 
-def github_notice(parent, action: str, retry: str = "", **pack) -> ctk.CTkFrame:
+def github_notice(
+    parent,
+    action: str,
+    retry: str = "",
+    title: str = "GitHub account required",
+    **pack,
+) -> ctk.CTkFrame:
     """Info box: a GitHub login is needed before the browser opens for action."""
     box = ds.box(parent, **({"pady": (0, 12)} | pack))
     row = ctk.CTkFrame(box, fg_color="transparent")
@@ -27,7 +33,7 @@ def github_notice(parent, action: str, retry: str = "", **pack) -> ctk.CTkFrame:
     ctk.CTkLabel(row, text=".", font=("Inter SemiBold", 20), text_color=ds.INFO).pack(
         side=tk.LEFT, padx=(0, 10)
     )
-    ctk.CTkLabel(row, text="GitHub account required", font=ds.BOLD).pack(side=tk.LEFT)
+    ctk.CTkLabel(row, text=title, font=ds.BOLD).pack(side=tk.LEFT)
     ctk.CTkLabel(
         box,
         text=f"Log into GitHub in your browser before {action}." + retry,
@@ -93,7 +99,6 @@ def ask_report(parent, kind: str, name: str, author: str) -> str | None:
     ctk.CTkLabel(
         main, text=f"by {author}", font=ds.SMALL, text_color=ds.MUTED, anchor="w"
     ).pack(fill=tk.X, pady=(2, 12))
-    github_notice(main, "reporting")
     ctk.CTkLabel(
         main,
         text="Report only genuine issues (inappropriate content, etc.)",
@@ -212,3 +217,25 @@ def show_submission_ready(
     ).pack(fill=tk.X)
     dialog.bind("<Escape>", lambda _e: dialog.destroy())
     ds.finish(dialog, None, min_width=600)
+
+
+def terms_check(parent, variable: ctk.BooleanVar) -> ctk.CTkFrame:
+    """Consent checkbox of the drop-box submission, with the wrapped terms text."""
+    from er_save_manager.community_dropbox import TERMS_TEXT
+
+    row = ctk.CTkFrame(parent, fg_color="transparent")
+    ctk.CTkCheckBox(row, text="", variable=variable, width=24).pack(
+        side=tk.LEFT, anchor="n", pady=(2, 0)
+    )
+    label = ctk.CTkLabel(
+        row,
+        text=TERMS_TEXT,
+        font=ds.SMALL,
+        justify=tk.LEFT,
+        anchor="w",
+        wraplength=440,
+        cursor="hand2",
+    )
+    label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+    label.bind("<Button-1>", lambda _e: variable.set(not variable.get()))
+    return row

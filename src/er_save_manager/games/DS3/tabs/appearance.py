@@ -420,6 +420,10 @@ class DS3AppearanceTab:
             raise ValueError("No character loaded")
         return Appearance(self._body_type(), self._pull_colors(self.face))
 
+    def show_appearance(self, app: Appearance) -> None:
+        """Stage app as unapplied edits of the loaded character."""
+        self._show(app)
+
     def _show(self, app: Appearance) -> None:
         self._body_var.set(app_data.BODY_TYPES[app.body_type])
         self._set_template_names(app.body_type)

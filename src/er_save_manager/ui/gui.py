@@ -1288,7 +1288,76 @@ class SaveManagerGUI:
         except Exception:
             current = ""
         self.character_bar.set_active(current in self._character_tabs)
-        self.character_bar.set_links(self._feature_links.get(current, []))
+        self.character_bar.set_links(
+            self._feature_links.get(current, []) + self._community_links(current)
+        )
+
+    # Community library game ids and tab attributes of the DS games
+    _COMMUNITY_GAMES = {
+        "dark_souls_remastered": (
+            "ds1",
+            "dsr_appearance_tab",
+            "dsr_char_mgmt_tab",
+        ),
+        "dark_souls_2": ("ds2", "ds2_appearance_tab", "ds2_management_tab"),
+        "dark_souls_3": ("ds3", "ds3_appearance_tab", "ds3_char_mgmt_tab"),
+    }
+
+    def _community_links(self, tab: str) -> list[tuple[str, Callable[[], None]]]:
+        if self.active_game not in self._COMMUNITY_GAMES:
+            return []
+        if tab == "Appearance":
+            return [
+                (
+                    "Community Presets",
+                    self._feature(
+                        "Appearance",
+                        lambda: self.open_community_browser("appearance"),
+                    ),
+                )
+            ]
+        if tab == "Character Management":
+            return [
+                (
+                    "Community Characters",
+                    self._feature(
+                        "Character Management",
+                        lambda: self.open_community_browser("character"),
+                    ),
+                )
+            ]
+        return []
+
+    def open_community_browser(self, kind: str) -> None:
+        """Community browser of the active DS game; kind "appearance" or "character"."""
+        entry = self._COMMUNITY_GAMES.get(self.active_game)
+        if entry is None:
+            return
+        if self._active_save() is None:
+            notify(self.root, "Load a save file first", "warning")
+            return
+        from er_save_manager.ui.dialogs.community import open_ds_browser
+        from er_save_manager.ui.dialogs.community.ds import DSHost
+
+        game, _appearance_attr, char_attr = entry
+        host = DSHost(
+            get_save=self._active_save,
+            apply_appearance=self._apply_community_appearance,
+            character_tab=getattr(self, char_attr),
+        )
+        open_ds_browser(self.root, kind, game, host)
+
+    def _apply_community_appearance(self, slot: int, appearance) -> bool:
+        """Stage a downloaded DS appearance for slot and write it with Apply All."""
+        entry = self._COMMUNITY_GAMES.get(self.active_game)
+        if entry is None or not self._select_character(slot):
+            return False
+        self._ensure_tab_built("Appearance")
+        page = getattr(self, entry[1]).pages.get("Appearance")
+        if page is None:
+            return False
+        page.show_appearance(appearance)
+        return self.pending_bar.apply_all()
 
     def _feature(
         self, tab: str, open_feature: Callable[[], None]
