@@ -172,6 +172,8 @@ _PIN_FILTERS = (
 _KIND_LABELS = {"grace": "Site of Grace", "dungeon": "Dungeon", "small": "Tile"}
 _PLAYER_SIZE = 36
 _NPC_SIZE = 26
+# Positions a name tag tries, each one row lower, to clear earlier tags
+_TAG_STACK = 3
 _BOSS_SIZE = 40
 # Bosses whose reward is a Remembrance or a Great Rune: larger, with an
 # outer gold ring
@@ -3407,7 +3409,7 @@ class MapWindow:
         if sel is not None and sel.npcs is not None:
             self._draw_quest_route(sel)
         tags = self._show_names.get() and self._zoom >= _NAME_TAG_ZOOM
-        # Tags that would cover one already drawn are left out
+        # Tags that would cover one already drawn move below it (_name_tag)
         drawn: list[tuple[float, float, float, float]] = []
         for invaders, shown in ((False, self._show_npcs), (True, self._show_invaders)):
             if not shown.get():
@@ -3446,7 +3448,17 @@ class MapWindow:
             sx, sy + 1, text=text, anchor=tk.N, fill=color, font=_TAG_FONT
         )
         x0, y0, x1, y1 = c.bbox(label)
-        if any(x0 < b[2] and b[0] < x1 and y0 < b[3] and b[1] < y1 for b in drawn):
+        # A tag that would cover one already drawn moves a row lower; after
+        # _TAG_STACK positions without room it is left out
+        step = y1 - y0 + 3
+        for _ in range(_TAG_STACK):
+            if not any(
+                x0 < b[2] and b[0] < x1 and y0 < b[3] and b[1] < y1 for b in drawn
+            ):
+                break
+            c.move(label, 0, step)
+            y0, y1 = y0 + step, y1 + step
+        else:
             c.delete(label)
             return
         drawn.append((x0 - 4, y0 - 1, x1 + 4, y1 + 1))
