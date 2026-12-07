@@ -352,9 +352,11 @@ NG_CYCLE_FROM_FLAGS = 0xC13
 
 # Event flags: the game's flag array, stored after a variable-length run of
 # records, so its offset differs per character. It starts FLAG_RECORD_TO_BASE bytes after the
-# one record matching FLAG_RECORD (FF FF FF FF, a u32 whose top byte is 0,
-# then 00 08). Layout as DS1 keeps it in memory: flag id GAAASNNN (group,
-# area, section, number) lives at FLAG_GROUPS[G] + area index * 0x500 +
+# one record matching FLAG_RECORD (FF FF FF FF, a nonzero u32 whose top byte
+# is 0, then 00 08). The run before it holds FF FF FF FF 00 00 00 00 pairs,
+# which match the pattern with a zero u32 when 00 08 follows. Layout as DS1
+# keeps it in memory: flag id GAAASNNN (group, area, section, number) lives
+# at FLAG_GROUPS[G] + area index * 0x500 +
 # S * 128 + (N // 32) * 4, a little-endian u32 with flag N % 32 = 0 in the
 # top bit. The item pickup group's set bits are item lot flags.
 FLAG_RECORD = re.compile(rb"\xff\xff\xff\xff[\x00-\xff]{3}\x00\x00\x08")
@@ -1391,6 +1393,7 @@ class DSRCharacter:
                 for m in FLAG_RECORD.finditer(
                     data, FLAG_SEARCH_START, FLAG_SEARCH_START + FLAG_SEARCH_SPAN
                 )
+                if struct.unpack_from("<I", data, m.start() + 4)[0]
             ]
             self._flag_base_cache = (
                 hits[0] + FLAG_RECORD_TO_BASE if len(hits) == 1 else -1

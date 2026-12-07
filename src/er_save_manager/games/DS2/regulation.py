@@ -35,7 +35,8 @@ The row size is not stored. It is derived as
 Item resolution, keyed by the inventory item id (an ItemParam row id):
   ItemParam links an item to its equipment row and holds the stack cap.
   Weapons  ItemParam.weapon_id -> WeaponParam row -> reinforce id
-           -> WeaponReinforceParam max level. Durability is
+           -> WeaponReinforceParam max level, 0 when its ReinforceCostParam
+           row names no material for +1. Durability is
            WeaponParam.max_durability.
   Armor    ItemParam.armor_id -> ArmorParam row -> armor_reinforce_id
            -> ArmorReinforceParam max level. Durability is
@@ -120,6 +121,10 @@ _WEAPON_DURABILITY = 0x28  # f32
 # WeaponReinforceParam
 _WEAPON_REINFORCE_MAX_LEVEL = 0x48  # s32
 _WEAPON_REINFORCE_ATTR_SPEC_ID = 0xE8  # s32
+_WEAPON_REINFORCE_COST_ID = 0xF0  # s32
+# ReinforceCostParam: s32 soul cost per level +1..+10, then s32 material per
+# level. A blacksmith upgrades only weapons whose +1 names a material.
+_REINFORCE_COST_FIRST_MATERIAL = 0x28  # s32
 # CustomAttrSpecParam
 _ATTR_SPEC_INFUSION_MASK = 0  # s32
 # ArmorParam
@@ -307,6 +312,7 @@ class Regulation:
         item_param = param("ItemParam.param")
         weapons = param("WeaponParam.param")
         weapon_reinforce = param("WeaponReinforceParam.param")
+        reinforce_cost = param("ReinforceCostParam.param")
         armors = param("ArmorParam.param")
         armor_reinforce = param("ArmorReinforceParam.param")
         rings = param("RingParam.param")
@@ -328,9 +334,15 @@ class Regulation:
             if weapons.has(weapon_id):
                 reinforce_id = weapons.s32(weapon_id, _WEAPON_REINFORCE_ID)
                 if weapon_reinforce.has(reinforce_id):
-                    max_upgrade = weapon_reinforce.s32(
-                        reinforce_id, _WEAPON_REINFORCE_MAX_LEVEL
+                    cost_id = weapon_reinforce.s32(
+                        reinforce_id, _WEAPON_REINFORCE_COST_ID
                     )
+                    if reinforce_cost.has(cost_id) and reinforce_cost.s32(
+                        cost_id, _REINFORCE_COST_FIRST_MATERIAL
+                    ):
+                        max_upgrade = weapon_reinforce.s32(
+                            reinforce_id, _WEAPON_REINFORCE_MAX_LEVEL
+                        )
                     spec_id = weapon_reinforce.s32(
                         reinforce_id, _WEAPON_REINFORCE_ATTR_SPEC_ID
                     )

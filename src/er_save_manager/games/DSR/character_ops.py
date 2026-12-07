@@ -44,6 +44,17 @@ ACTIVE_FLAGS_OFFSET = 0xC4
 _DATA_LENGTH_OFFSET = 0x10
 _DATA_START = 0x14
 
+# First byte of the character data: slot format version. 1.03.1 writes 0x47,
+# older builds 0x46. An older build replaces a slot of a newer format with a
+# blank level 0 character on load.
+SLOT_FORMAT_OFFSET = _DATA_START
+
+FORMAT_TOO_NEW_MESSAGE = (
+    "This character comes from a newer game version than the target save. "
+    "The older game version would replace it with a blank level 0 character."
+    "\n\nUpdate the game to the latest version before moving this character."
+)
+
 # --- Character-select directory (in system_data / slot 10) -----------------
 #
 # The load-screen character list is a separate 10-entry directory stored in
@@ -181,6 +192,21 @@ def _sync_dir_appearance(save: DSRSave, slot_index: int, char: DSRCharacter) -> 
     _write_dir_entry(save, slot_index, entry)
 
 
+def save_slot_format(save: DSRSave) -> int | None:
+    """Highest slot format among the save's characters, None for a save
+    without characters."""
+    formats = [c.get_raw()[SLOT_FORMAT_OFFSET] for c in save.characters if c]
+    return max(formats, default=None)
+
+
+def check_slot_format(data: bytes, target_save: DSRSave) -> None:
+    """Raise ValueError when character data is of a newer slot format than
+    the characters in target_save."""
+    target = save_slot_format(target_save)
+    if target is not None and data[SLOT_FORMAT_OFFSET] > target:
+        raise ValueError(FORMAT_TOO_NEW_MESSAGE)
+
+
 def _check_bounds(slot_index: int) -> None:
     if not 0 <= slot_index < CHARACTER_SLOTS:
         raise IndexError(f"Slot {slot_index} out of range (0-{CHARACTER_SLOTS - 1})")
@@ -273,6 +299,7 @@ def transfer_slot(
         raise ValueError(f"Slot {from_slot} is empty")
 
     data = bytearray(src.get_raw())
+    check_slot_format(data, target_save)
 
     old_steamid = _get_system_steam64(source_save)
     new_steamid = _get_system_steam64(target_save)
@@ -342,6 +369,7 @@ def import_character_data(save: DSRSave, slot_index: int, data: bytes) -> str:
     _check_bounds(slot_index)
 
     data = bytearray(data)
+    check_slot_format(data, save)
     new_steamid = _get_system_steam64(save)
     if new_steamid is not None:
         old_steamid = _scan_steam64(data)
