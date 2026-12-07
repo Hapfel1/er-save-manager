@@ -329,7 +329,7 @@ class SaveManagerGUI:
         # Vanilla saves already confirmed in the ban warning this session
         self._vanilla_warned_paths: set[str] = set()
         # Saves already checked for a SteamID from another account
-        self._steamid_checked_paths: set[str] = set()
+        self._steamid_checked_paths: set[tuple[str, int, int]] = set()
         self._backup_warned_paths: set[str] = set()
         self._short_warned_paths: set[str] = set()
         self.selected_slot = None
@@ -3611,19 +3611,25 @@ class SaveManagerGUI:
 
     def _check_steamid_after_load(self, save_path) -> None:
         """Offer to patch a save whose SteamID belongs to another account than
-        its SteamID folder. Asked once per file per session; the check reads
-        the file on a worker thread."""
+        its SteamID folder. Asked once per file version per session (a file
+        replaced on disk is checked again); the check reads the file on a
+        worker thread."""
         from er_save_manager.ui.dialogs import steamid_mismatch
 
         profile = self._active_profile()
         key = os.path.normcase(os.path.abspath(str(save_path)))
+        try:
+            stat = os.stat(save_path)
+            version = (key, stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            version = (key, 0, 0)
         if (
             profile is None
             or not self.settings.get(steamid_mismatch.SETTING, True)
-            or key in self._steamid_checked_paths
+            or version in self._steamid_checked_paths
         ):
             return
-        self._steamid_checked_paths.add(key)
+        self._steamid_checked_paths.add(version)
         er_save = self.save_file if profile.key == "elden_ring" else None
 
         def work():
