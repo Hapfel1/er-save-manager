@@ -92,7 +92,7 @@ same font on Windows and Linux (bundled Inter) done
 
 DS2 appearance in-game checks (future work): face shape sliders, physique option count, new DS2 appearance selectors
 
-DSR Doors / Shortcuts / Item Pickups tabs in-game checks: Open Selected on a Partly open key door (door stands open, no prompt), Respawn Selected on a taken pickup (item lies there after reload), a World Events toggle (bell / Lordvessel). Wanted save pair: save right before and right after unlocking an ObjAct key door (e.g. Valley of the Drakes door with the Master Key). Close Selected on a door left with no prompt after co-op is confirmed in game
+DSR Doors / Shortcuts / Item Pickups tabs done (item respawn checked in game). Open: Open Selected on a Partly open key door, and a save pair right before and after unlocking an ObjAct key door (e.g. Valley of the Drakes door with the Master Key)
 
 Backlog from the 2026-11-23 review, fixes first, then features:
 
