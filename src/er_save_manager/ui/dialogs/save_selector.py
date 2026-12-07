@@ -52,9 +52,47 @@ def _modified(path: Path) -> str:
     return f"{day} {stamp:%H:%M}"
 
 
-def _save_row(parent, path: Path, kind: str | None, detail: str, on_click):
-    """Card row: file name and kind badge, then detail text on a second line.
-    Returns (row, detail label)."""
+_FAVORITES_KEY = "favorite_saves"
+_STAR_ON = "\u2605"
+_STAR_OFF = "\u2606"
+
+
+def _favorites() -> set[str]:
+    from er_save_manager.ui.settings import get_settings
+
+    return set(get_settings().get(_FAVORITES_KEY, []))
+
+
+def _set_favorite(path: str, on: bool) -> None:
+    from er_save_manager.ui.settings import get_settings
+
+    favorites = _favorites()
+    if on:
+        favorites.add(path)
+    else:
+        favorites.discard(path)
+    get_settings().set(_FAVORITES_KEY, sorted(favorites))
+
+
+def _favorites_first(saves, favorites: set[str]) -> list:
+    """Favorite saves first, each group in the order found."""
+    return [s for s in saves if str(s) in favorites] + [
+        s for s in saves if str(s) not in favorites
+    ]
+
+
+def _save_row(
+    parent,
+    path: Path,
+    kind: str | None,
+    detail: str,
+    on_click,
+    favorite: bool,
+    on_star,
+):
+    """Card row: file name and kind badge, then detail text on a second line,
+    and a star that marks the save as a favorite. Returns (row, detail
+    label, star setter)."""
     row = ctk.CTkFrame(parent, fg_color=ds.CARD_ROW, corner_radius=8)
     row.pack(fill="x", padx=4, pady=3)
     top = ctk.CTkFrame(row, fg_color="transparent")
@@ -76,6 +114,21 @@ def _save_row(parent, path: Path, kind: str | None, detail: str, on_click):
         )
         badge.pack(side="left", padx=(10, 0))
         widgets.append(badge)
+    star = ctk.CTkLabel(top, text="", font=(ds.BOLD[0], 18), cursor="hand2")
+    star.pack(side="right")
+    star.bind("<Button-1>", lambda _e: on_star())
+    from er_save_manager.ui.tooltip import add_tooltip
+
+    tip = add_tooltip(star, "")
+
+    def set_star(on: bool) -> None:
+        star.configure(
+            text=_STAR_ON if on else _STAR_OFF,
+            text_color=palette.PURPLE_TEXT if on else ds.MUTED,
+        )
+        tip.text = "Remove from favorites" if on else "Favorite: listed first"
+
+    set_star(favorite)
     info = ctk.CTkLabel(
         row,
         text=detail,
@@ -88,7 +141,7 @@ def _save_row(parent, path: Path, kind: str | None, detail: str, on_click):
     widgets.append(info)
     for widget in widgets:
         widget.bind("<Button-1>", lambda _e: on_click(), add="+")
-    return row, info
+    return row, info, set_star
 
 
 # Rows built before the dialog shows (about the list's visible height), then
@@ -151,8 +204,10 @@ class SaveSelectorDialog:
             text_color=palette.PURPLE_TEXT,
         ).pack(padx=15, pady=(0, 4))
 
+        favorites = _favorites()
+        ordered = _favorites_first(saves, favorites)
         # Scrollable list with click-to-select rows
-        selection_var = ctk.StringVar(value=str(saves[0]) if saves else "")
+        selection_var = ctk.StringVar(value=str(ordered[0]) if ordered else "")
         result = {"value": None}
 
         from er_save_manager.ui.utils import bind_mousewheel
@@ -169,6 +224,7 @@ class SaveSelectorDialog:
         # Character summary per path, filled by the worker thread
         summaries: dict[str, str | None] = {}
         info_labels: dict[str, ctk.CTkLabel] = {}
+        star_setters: dict[str, object] = {}
 
         def detail(path: Path) -> str:
             parts = [_modified(path)]
@@ -197,6 +253,7 @@ class SaveSelectorDialog:
                 row.destroy()
             row_widgets.clear()
             info_labels.clear()
+            star_setters.clear()
             add_rows(0, _FIRST_ROWS)
 
         def add_rows(start: int, count: int) -> None:
@@ -205,25 +262,49 @@ class SaveSelectorDialog:
             build_job["id"] = None
             if not dialog.winfo_exists():
                 return
-            for save in saves[start : start + count]:
+            for save in ordered[start : start + count]:
                 # File name as the title, so its extension stays visible when
                 # a long folder path is cut off at the right edge
                 path = Path(save)
-                row, info = _save_row(
+                row, info, set_star = _save_row(
                     list_frame,
                     path,
                     _kind(path, game_key) if game_key else None,
                     detail(path),
                     on_click=lambda v=str(save): apply_selection(v),
+                    favorite=str(save) in favorites,
+                    on_star=lambda v=str(save): toggle_favorite(v),
                 )
                 info_labels[str(save)] = info
+                star_setters[str(save)] = set_star
                 row_widgets.append((str(save), row))
                 ds.select_card_row(row, str(save) == selection_var.get())
-            if start + count < len(saves):
+            if start + count < len(ordered):
                 # Tk runs due timers before the idle callbacks that repaint
                 # the window, so the timer is armed from an idle callback:
                 # the dialog is drawn before each batch
                 build_job["id"] = dialog.after_idle(arm, start + count, _BATCH_ROWS)
+
+        def toggle_favorite(value: str) -> None:
+            on = value not in favorites
+            _set_favorite(value, on)
+            if on:
+                favorites.add(value)
+            else:
+                favorites.discard(value)
+            ordered[:] = _favorites_first(saves, favorites)
+            star_setters[value](on)
+            if build_job["id"] is not None:
+                # Rows still being added: build them again in the new order
+                build_rows()
+                return
+            # Repack the existing rows in the new order; building them again
+            # is slow with many saves
+            rows = dict(row_widgets)
+            for row in rows.values():
+                row.pack_forget()
+            for save in ordered:
+                rows[str(save)].pack(fill="x", padx=4, pady=3)
 
         def arm(start: int, count: int) -> None:
             build_job["id"] = dialog.after(1, add_rows, start, count)
