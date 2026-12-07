@@ -115,8 +115,7 @@ def force_render_dialog(dialog):
     """
     Force proper rendering of a CTkToplevel dialog on Linux and all platforms.
 
-    Call this immediately after creating a CTkToplevel dialog to ensure
-    it renders properly, especially important on Linux.
+    Call right after creating a CTkToplevel. Linux needs it most.
 
     Args:
         dialog: The CTkToplevel dialog to render

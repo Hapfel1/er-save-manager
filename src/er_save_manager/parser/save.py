@@ -96,7 +96,7 @@ class Save:
             self._raw_data = bytearray(self._raw_data)
 
     def __setattr__(self, name, value):
-        """Override to ensure _raw_data is always bytearray"""
+        """Keeps _raw_data a bytearray."""
         if (
             name == "_raw_data"
             and isinstance(value, bytes)
@@ -361,8 +361,8 @@ class Save:
         """
         Recalculate MD5 checksums for all active slots
 
-        This is called after making modifications to ensure
-        the save file integrity is maintained
+        Called after edits; the game rejects a slot whose checksum does
+        not match.
         """
         if not hasattr(self, "_raw_data"):
             raise RuntimeError("Cannot recalculate checksums: raw data not available")

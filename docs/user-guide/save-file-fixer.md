@@ -374,7 +374,7 @@ If fix causes issues:
 - Fix didn't fully apply
 
 **Solutions**
-If the tool does not help at all, feel free to contact me on Discord, server link: https://dsc.gg/er-saveman
+If the tool does not help, ask on Discord: https://dsc.gg/er-saveman
 
 ---
 

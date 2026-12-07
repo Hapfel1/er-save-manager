@@ -1,6 +1,6 @@
 # Elden Ring Save Manager
 
-A comprehensive save file editor, backup manager, and corruption fixer for Elden Ring with an intuitive GUI, community Browsers, ItemGib and much more. Also supports editing Dark Souls Remastered, Dark Souls 2: Scholar of the first Sin, Dark Souls 3 and Nightreign Save Files.
+A save file editor, backup manager and corruption fixer for Elden Ring, with community browsers, ItemGib and more. Also supports editing Dark Souls Remastered, Dark Souls 2: Scholar of the first Sin, Dark Souls 3 and Nightreign Save Files.
 
 ## Documentation and User Guides
 

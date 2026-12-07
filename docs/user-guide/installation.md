@@ -45,7 +45,7 @@ The tool auto-detects this location.
    - Extract it
 
 2. **Run the AppImage**
-   - The AppImage should be executable by default, just run it
+   - The AppImage is executable by default; run it
 
 ### FUSE Installation
 

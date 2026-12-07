@@ -1,6 +1,6 @@
 """Shared character selection and unapplied-edit tracking for the main window.
 
-Form pages (stats, identity, equipment, appearance, flags...) no longer write
+Form pages (stats, identity, equipment, appearance, flags...) do not write
 the save themselves. Each one registers a PendingPage; the window-wide
 PendingBar lists the pages with unapplied edits and writes all of them with
 one backup and one save.

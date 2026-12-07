@@ -108,7 +108,7 @@ The Character Editor allows you to modify:
 2. Enter new amount
 3. Click **Apply All** in the unapplied-changes bar
 
-**Note:** Runes are currency held, not accumulated runes spent
+Runes are the runes held, not the total ever earned.
 
 ### Editing Level
 
@@ -153,7 +153,7 @@ View and modify the starting class/archetype.
 - Confessor
 - Wretch
 
-**Note:** Changing class doesn't change stats automatically - adjust stats separately
+Changing the class does not change the stats; set them separately.
 
 ### Voice Type
 

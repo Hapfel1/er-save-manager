@@ -4058,7 +4058,7 @@ class SaveManagerGUI:
         if self.active_game == "elden_ring":
             self._refresh_character_bar()
 
-        # Lazy-load the currently visible tab immediately (ensures live refresh)
+        # Load the visible tab now so it shows the new data
         current_tab = self.notebook.get()
         self._lazy_load_tab_background(current_tab)
 

@@ -192,7 +192,7 @@ class AdvancedToolsTab:
 
             # Basic header presence check (avoid strict magic comparisons)
             try:
-                _ = save_file.magic  # ensure attribute exists
+                _ = save_file.magic  # raises when the header is missing
             except Exception:
                 issues.append("- Missing/invalid file header (magic bytes)")
 

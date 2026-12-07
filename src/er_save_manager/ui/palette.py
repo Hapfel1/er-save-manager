@@ -71,8 +71,8 @@ def apply_theme_overrides() -> None:
     """Adjust the loaded CTk theme; call after set_default_color_theme and
     before any widget is created.
 
-    Widgets filled with the theme purple get ON_PURPLE text, so light mode
-    is no longer light text on light purple, and ON_PURPLE_DISABLED when
+    Widgets filled with the theme purple get ON_PURPLE text (dark enough to
+    read on light purple in light mode), and ON_PURPLE_DISABLED when
     disabled. The default font family becomes the one ui/fonts.register()
     loaded, if any.
     """

@@ -2,8 +2,8 @@
 Region ID database for Elden Ring.
 
 Region IDs are stored in the Regions struct (count + list of u32 IDs).
-When teleporting to a map, add the corresponding region ID to ensure
-the map label appears on screen. ID 0 means no region unlock is needed.
+When teleporting to a map, add the map's region ID so the
+map label appears on screen. ID 0 means no region unlock is needed.
 
 Values sourced from community research into save file region unlock flags.
 """
