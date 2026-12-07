@@ -92,6 +92,8 @@ same font on Windows and Linux (bundled Inter) done
 
 DS2 appearance in-game checks (future work): face shape sliders, physique option count, new DS2 appearance selectors
 
+DSR Doors / Shortcuts / Item Pickups tabs done (item respawn checked in game). Open: Open Selected on a Partly open key door, and a save pair right before and after unlocking an ObjAct key door (e.g. Valley of the Drakes door with the Master Key)
+
 Backlog from the 2026-11-23 review, fixes first, then features:
 
 character exports (ER, DS3, DSR, NR) written atomically done
