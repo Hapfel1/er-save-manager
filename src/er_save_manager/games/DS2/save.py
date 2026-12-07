@@ -1093,9 +1093,9 @@ class BossStates:
             offsets.append(span[0])
         return all(0 <= o < len(self._data) for o in offsets)
 
-    def _arena_kill_offsets(self, fight: BossFight) -> list[int]:
-        """Kill count offsets of the fight's boss and enemies that its map's
-        record lists."""
+    def _arena_rows(self, fight: BossFight) -> list[tuple[int, int, int]]:
+        """(kill count, enemy record, record state) offsets of the fight's boss
+        and enemies that its map's record lists."""
         generators = ARENA_GENERATORS.get(fight.row_id)
         if not generators:
             return []
@@ -1112,21 +1112,40 @@ class BossStates:
             self._data,
             record + _MAP_RECORD_HEADER,
         )
-        return [
-            record + _MAP_KILL_COUNTS_IN_RECORD + listed.index(g)
-            for g in generators
-            if g in listed
-        ]
+        rows = []
+        for g in generators:
+            if g not in listed:
+                continue
+            row = listed.index(g)
+            rows.append(
+                (
+                    record + _MAP_KILL_COUNTS_IN_RECORD + row,
+                    record + _MAP_ENEMY_IDS_IN_RECORD + 4 * row,
+                    record + _MAP_ENEMY_STATES_IN_RECORD + 4 * row,
+                )
+            )
+        return rows
 
     def _arena_kills(self, fight: BossFight) -> int:
-        """How many of the fight's boss and enemies are marked killed."""
-        return sum(1 for o in self._arena_kill_offsets(fight) if self._data[o])
+        """How many of the fight's boss and enemies are marked killed, or keep
+        a drop record without a kill count. Such a record left from a
+        Seamless Co-op fight keeps those enemies from spawning, and the boss
+        bar stops short of 0."""
+        return sum(
+            1
+            for kill, enemy, _state in self._arena_rows(fight)
+            if self._data[kill] or any(self._data[enemy : enemy + 4])
+        )
 
     def _clear_arena_kills(self, fight: BossFight) -> bool:
+        """Clear the kill counts and drop records of the fight's boss and
+        enemies."""
         touched = False
-        for offset in self._arena_kill_offsets(fight):
-            if self._data[offset]:
-                self._data[offset] = 0
+        for kill, enemy, state in self._arena_rows(fight):
+            if self._data[kill] or any(self._data[enemy : enemy + 4]):
+                self._data[kill] = 0
+                self._data[enemy : enemy + 4] = bytes(4)
+                self._data[state : state + 4] = bytes(4)
                 touched = True
         return touched
 
