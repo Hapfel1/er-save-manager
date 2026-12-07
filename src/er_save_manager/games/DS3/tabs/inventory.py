@@ -23,7 +23,13 @@ import customtkinter as ctk
 from er_save_manager.games.DS3 import catalog
 from er_save_manager.games.DS3.character_ops import sync_dir_equipment
 from er_save_manager.games.DS3.icon_manager import get_infusion_icon
-from er_save_manager.games.DS3.slot import ID_ARMOR, ID_WEAPON, LayoutError, id_kind
+from er_save_manager.games.DS3.slot import (
+    ID_ARMOR,
+    ID_RING,
+    ID_WEAPON,
+    LayoutError,
+    id_kind,
+)
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.dialogs.opt_out_warning import confirm_warning
 from er_save_manager.ui.messagebox import CTkMessageBox
@@ -1218,7 +1224,26 @@ class DS3InventoryTab:
         self.spawn_items(items)
 
     def _spawn_all_listed(self) -> None:
-        self.spawn_items([item for _, item, _ in self._visible_spawn])
+        items = [item for _, item, _ in self._visible_spawn]
+        _save, _path, char = self._get_char()
+        owned = _owned_equipment(char, items) if char is not None else []
+        if owned:
+            answer = CTkMessageBox.askyesnocancel(
+                "Items Already Owned",
+                f"{len(owned)} of the {len(items)} listed items are weapons, armor "
+                "or rings this character already has, carried or in storage (a "
+                "weapon at any upgrade or infusion counts).\n\nSkip them?",
+                parent=self.parent,
+            )
+            if answer is None:
+                return
+            if answer:
+                skip = {id(item) for item in owned}
+                items = [item for item in items if id(item) not in skip]
+                if not items:
+                    notify(self.parent, "Every listed item is already owned.", "info")
+                    return
+        self.spawn_items(items)
 
     def spawn_items(
         self,
@@ -1400,3 +1425,28 @@ class DS3InventoryTab:
         from er_save_manager.games.DS3.visual_inventory import DS3VisualInventory
 
         self._visual_win = DS3VisualInventory(self.parent.winfo_toplevel(), self)
+
+
+def _owned_equipment(char, items: list[dict]) -> list[dict]:
+    """Listed weapons, armor and rings the character holds, carried or in
+    storage. A weapon counts at any upgrade or infusion; stacked items
+    (ammo) never count."""
+    held = set()
+    for entry in [*char.iter_inventory(), *char.iter_storage()]:
+        kind = id_kind(entry.item_id)
+        if kind == ID_WEAPON:
+            held.add((kind, entry.item_id // catalog.WEAPON_FAMILY))
+        elif kind in (ID_ARMOR, ID_RING):
+            held.add((kind, entry.item_id))
+    owned = []
+    for item in items:
+        item_id = int(item["Id"], 16)
+        kind = id_kind(item_id)
+        if kind not in (ID_WEAPON, ID_ARMOR, ID_RING):
+            continue
+        if catalog.stack_cap(catalog.limits(item), False) > 1:
+            continue
+        key = item_id // catalog.WEAPON_FAMILY if kind == ID_WEAPON else item_id
+        if (kind, key) in held:
+            owned.append(item)
+    return owned

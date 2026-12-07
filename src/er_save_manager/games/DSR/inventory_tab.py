@@ -876,7 +876,26 @@ class DSRInventoryTab:
         self.spawn_items(items)
 
     def _spawn_all(self) -> None:
-        self.spawn_items([item for _, item, _ in self._visible_spawn])
+        items = [item for _, item, _ in self._visible_spawn]
+        char = self.current_character()
+        owned = _owned_equipment(char, items) if char is not None else []
+        if owned:
+            answer = CTkMessageBox.askyesnocancel(
+                "Items Already Owned",
+                f"{len(owned)} of the {len(items)} listed items are weapons, armor "
+                "or rings this character already has (a weapon at any upgrade or "
+                "infusion counts).\n\nSkip them?",
+                parent=self.parent,
+            )
+            if answer is None:
+                return
+            if answer:
+                skip = {id(item) for item in owned}
+                items = [item for item in items if id(item) not in skip]
+                if not items:
+                    notify(self.parent, "Every listed item is already owned.", "info")
+                    return
+        self.spawn_items(items)
 
     def spawn_items(
         self,
@@ -1031,3 +1050,30 @@ class DSRInventoryTab:
         from er_save_manager.games.DSR.visual_inventory import DSRVisualInventory
 
         self._visual_win = DSRVisualInventory(self.parent.winfo_toplevel(), self)
+
+
+# Weapon ids: family * 1000 + infusion * 100 + upgrade level
+_WEAPON_FAMILY = 1000
+
+
+def _owned_equipment(char, items: list[dict]) -> list[dict]:
+    """Listed weapons, armor and rings the character holds. A weapon counts at
+    any upgrade or infusion, armor at any upgrade; stacked items (ammo) never
+    count."""
+    held = {(i.category, i.item_id) for i in char.iter_items()}
+    families = {i // _WEAPON_FAMILY for t, i in held if t == catalog.TYPE_WEAPON}
+    owned = []
+    for item in items:
+        kind = item["type"]
+        if kind not in (catalog.TYPE_WEAPON, catalog.TYPE_ARMOR, catalog.TYPE_RING):
+            continue
+        if catalog.limits(item).max_quantity > 1:
+            continue
+        if kind == catalog.TYPE_WEAPON:
+            found = item["id"] // _WEAPON_FAMILY in families
+        else:
+            levels = range((item.get("max_upgrade") or 0) + 1)
+            found = any((kind, catalog.item_id_at(item, lv)) in held for lv in levels)
+        if found:
+            owned.append(item)
+    return owned
