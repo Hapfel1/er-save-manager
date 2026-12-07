@@ -236,6 +236,13 @@ class EventFlagsTab:
 
         ctk.CTkButton(
             tools_row,
+            text="Invaders...",
+            command=self.open_invaders,
+            width=110,
+        )
+
+        ctk.CTkButton(
+            tools_row,
             text="Quest Progress...",
             command=self.open_quest_progress,
             width=145,
@@ -1730,6 +1737,8 @@ class EventFlagsTab:
             text="Revive dead NPCs. Quest progress is not restored.",
             font=ds.SMALL,
             text_color=ds.MUTED,
+            wraplength=700,
+            justify="left",
         ).pack(anchor="w", pady=(2, 10))
 
         tree_frame, tree = ds.themed_tree(
@@ -1741,9 +1750,9 @@ class EventFlagsTab:
         tree.heading("npc", text="NPC")
         tree.heading("location", text="Location")
         tree.heading("status", text="Status")
-        tree.column("npc", width=260, anchor="w")
-        tree.column("location", width=300, anchor="w")
-        tree.column("status", width=90, anchor="w", stretch=False)
+        tree.column("npc", width=330, anchor="w")
+        tree.column("location", width=330, anchor="w")
+        tree.column("status", width=110, anchor="w", stretch=False)
         for status, color in (
             ("Dead", palette.RED_TEXT),
             ("Hostile", palette.WARNING_TEXT),
@@ -1752,81 +1761,43 @@ class EventFlagsTab:
             tree.tag_configure(status, foreground=palette.pick(color))
         tree_frame.pack(fill=tk.BOTH, expand=True)
         add_tooltip(tree, MULTI_SELECT_TIP)
+
         for npc_name in get_all_npcs():
-            location = get_npc_location(npc_name)
             state = get_npc_state(self.current_event_flags, npc_name)
             if not state:
                 continue
-
-            is_dead = state["dead"]
-            is_aggro = state["aggro_absolvable"] or state["aggro_permanent"]
-
-            if is_dead:
+            if state["dead"]:
                 status = "Dead"
-            elif is_aggro:
+            elif state["aggro_absolvable"] or state["aggro_permanent"]:
                 status = "Hostile"
             elif state["vanished"]:
                 status = "Vanished"
             else:
                 status = "Alive"
-
             tree.insert(
                 "",
                 "end",
                 iid=npc_name,
-                values=(npc_name, location, status),
+                values=(npc_name, get_npc_location(npc_name), status),
                 tags=(status,),
             )
 
         def revive_selected():
             """Revive selected NPCs"""
-            save_path = self.get_save_path()
-            if not save_path or not save_path.is_file():
-                CTkMessageBox.showerror(
-                    "Invalid Save Path",
-                    "Could not locate save file. Load a valid save first.",
-                    parent=dialog,
-                )
-                return
-
-            count = 0
-            for npc_name in tree.selection():
-                if revive_npc(self.current_event_flags, npc_name):
-                    count += 1
-
+            count = sum(
+                1
+                for key in tree.selection()
+                if revive_npc(self.current_event_flags, key)
+            )
             if count == 0:
                 notify(dialog, "No NPCs selected for revival.", "warning")
                 return
-
-            save_file = self.get_save_file()
-            if save_path:
-                try:
-                    backup_mgr = BackupManager(save_path)
-                    backup_mgr.create_backup(
-                        description=f"Before NPC revival (Slot {self.current_slot + 1})",
-                        operation="npc_revival",
-                        save=save_file,
-                    )
-                except PermissionError:
-                    CTkMessageBox.showwarning(
-                        "Backup Skipped",
-                        "Could not create backup (permission denied).",
-                        parent=dialog,
-                    )
-
-            # Write to raw data and save
-            slot = save_file.character_slots[self.current_slot]
-            if hasattr(slot, "event_flags_offset") and slot.event_flags_offset > 0:
-                absolute_offset = slot.event_flags_offset
-                event_flags_size = 0x1BF99F
-                save_file._raw_data[
-                    absolute_offset : absolute_offset + event_flags_size
-                ] = slot.event_flags
-
-            save_file.recalculate_checksums()
-            save_file.save(self.get_save_path())
-            self.reload_save()
-
+            if not self._write_event_flags(
+                dialog,
+                f"Before NPC revival (Slot {self.current_slot + 1})",
+                "npc_revival",
+            ):
+                return
             self.show_toast(f"Revived {count} NPC(s)", duration=2500)
             dialog.destroy()
 
@@ -1834,7 +1805,169 @@ class EventFlagsTab:
         ds.button(btn_frame, "Revive Selected", revive_selected, width=130).pack(
             side=tk.RIGHT, padx=(0, 8)
         )
-        ds.finish(dialog, self.parent, width=760, height=600)
+        ds.finish(dialog, self.parent, width=900, height=600)
+
+    @reopenable
+    def open_invaders(self):
+        """Open the invader and red summon sign respawn dialog."""
+        if self.current_event_flags is None:
+            notify(self.parent, "Load event flags for a character first.", "warning")
+            return
+
+        from er_save_manager.data.invader_data import (
+            get_invaders,
+            invader_blocked,
+            invader_by_key,
+            invader_defeated,
+            reset_invader,
+        )
+        from er_save_manager.ui import dialog_style as ds
+
+        dialog = ds.create(self.parent, "Invaders")
+        dialog.resizable(True, True)
+        main = ctk.CTkFrame(dialog, fg_color="transparent")
+        main.pack(fill=tk.BOTH, expand=True, padx=20, pady=16)
+        btn_frame = ctk.CTkFrame(main, fg_color="transparent")
+        btn_frame.pack(side=tk.BOTTOM, fill=tk.X, pady=(12, 0))
+
+        ds.header(main, "Invaders", font=ds.TITLE_LARGE)
+        ctk.CTkLabel(
+            main,
+            text=(
+                "Bring back an NPC invasion or red summon sign after the NPC was "
+                "defeated. Blocked: the NPC's quest has moved on, so the invasion "
+                "or sign does not return after a reset."
+            ),
+            font=ds.SMALL,
+            text_color=ds.MUTED,
+            wraplength=700,
+            justify="left",
+        ).pack(anchor="w", pady=(2, 10))
+
+        reward_var = tk.BooleanVar(value=False)
+        reward_box = ctk.CTkCheckBox(
+            main,
+            text="Also reset rewards",
+            variable=reward_var,
+            font=ds.FONT,
+        )
+        reward_box.pack(anchor="w", pady=(0, 8))
+        add_tooltip(
+            reward_box,
+            "Lets the item an invader or red sign NPC drops be awarded again "
+            "on the next defeat.",
+        )
+
+        tree_frame, tree = ds.themed_tree(
+            main,
+            columns=("npc", "type", "location", "status"),
+            show="headings",
+            selectmode="extended",
+        )
+        tree.heading("npc", text="NPC")
+        tree.heading("type", text="Type")
+        tree.heading("location", text="Location")
+        tree.heading("status", text="Status")
+        tree.column("npc", width=250, anchor="w")
+        tree.column("type", width=100, anchor="w", stretch=False)
+        tree.column("location", width=390, anchor="w")
+        tree.column("status", width=110, anchor="w", stretch=False)
+        tree.tag_configure("Defeated", foreground=palette.pick(palette.RED_TEXT))
+        tree.tag_configure("Blocked", foreground=palette.pick(palette.WARNING_TEXT))
+        tree_frame.pack(fill=tk.BOTH, expand=True)
+        add_tooltip(tree, MULTI_SELECT_TIP)
+
+        for invader in get_invaders(self._is_cnv_save()):
+            if not invader_defeated(self.current_event_flags, invader):
+                status = "Not defeated"
+            elif invader_blocked(self.current_event_flags, invader):
+                status = "Blocked"
+            else:
+                status = "Defeated"
+            tree.insert(
+                "",
+                "end",
+                iid=invader.key,
+                values=(invader.name, invader.kind_label, invader.location, status),
+                tags=(status,),
+            )
+
+        def respawn_selected():
+            selected = [
+                invader
+                for key in tree.selection()
+                if (invader := invader_by_key(key)) is not None
+            ]
+            if not selected:
+                notify(dialog, "No invaders selected.", "warning")
+                return
+            blocked = [
+                f"{invader.name} ({invader.location})"
+                for invader in selected
+                if invader_defeated(self.current_event_flags, invader)
+                and invader_blocked(self.current_event_flags, invader)
+            ]
+            if blocked and not CTkMessageBox.askyesno(
+                "Quest State Blocks Return",
+                "The quest state keeps these from returning after a reset:\n\n"
+                + "\n".join(blocked)
+                + "\n\nReset them anyway?",
+                parent=dialog,
+            ):
+                return
+            for invader in selected:
+                reset_invader(self.current_event_flags, invader, reward_var.get())
+            if not self._write_event_flags(
+                dialog,
+                f"Before invader respawn (Slot {self.current_slot + 1})",
+                "invader_respawn",
+            ):
+                return
+            self.show_toast(f"Respawned {len(selected)} invader(s)", duration=2500)
+            dialog.destroy()
+
+        ds.button(btn_frame, "Close", dialog.destroy, primary=False).pack(side=tk.RIGHT)
+        ds.button(btn_frame, "Respawn Selected", respawn_selected, width=140).pack(
+            side=tk.RIGHT, padx=(0, 8)
+        )
+        ds.finish(dialog, self.parent, width=980, height=600)
+
+    def _write_event_flags(self, dialog, description: str, operation: str) -> bool:
+        """Back up the save, write the slot's edited event flags and reload.
+        False when the save file cannot be found."""
+        save_path = self.get_save_path()
+        if not save_path or not save_path.is_file():
+            CTkMessageBox.showerror(
+                "Invalid Save Path",
+                "Could not locate save file. Load a valid save first.",
+                parent=dialog,
+            )
+            return False
+
+        save_file = self.get_save_file()
+        try:
+            BackupManager(save_path).create_backup(
+                description=description, operation=operation, save=save_file
+            )
+        except PermissionError:
+            CTkMessageBox.showwarning(
+                "Backup Skipped",
+                "Could not create backup (permission denied).",
+                parent=dialog,
+            )
+
+        slot = save_file.character_slots[self.current_slot]
+        if hasattr(slot, "event_flags_offset") and slot.event_flags_offset > 0:
+            absolute_offset = slot.event_flags_offset
+            event_flags_size = 0x1BF99F
+            save_file._raw_data[
+                absolute_offset : absolute_offset + event_flags_size
+            ] = slot.event_flags
+
+        save_file.recalculate_checksums()
+        save_file.save(save_path)
+        self.reload_save()
+        return True
 
     @reopenable
     def open_quest_progress(self):

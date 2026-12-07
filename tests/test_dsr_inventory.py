@@ -111,6 +111,8 @@ def test_event_flag_layout_matches_save_pairs():
     char._data.extend(bytes(0x40000 - len(char._data)))
     record = FLAG_SEARCH_START + 0x300
     char._data[record : record + 10] = bytes.fromhex("ffffffff123456000008")
+    # FF FF FF FF 00 00 00 00 pair from the preceding run, followed by 00 08
+    char._data[record - 0x3E : record - 0x34] = bytes.fromhex("ffffffff000000000008")
     base = record + FLAG_RECORD_TO_BASE
     assert char.flag_base() == base
     char.set_flag(1460, True)
