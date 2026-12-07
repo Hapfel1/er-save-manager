@@ -45,6 +45,8 @@ _GEN_EVENT_GROUP = 0x02  # u8
 # Arena minions outside the fight's genEventGroupIds: generators that the
 # fight's event script starts, or whose start condition or logicEventFlag is a
 # flag of the fight. A kill count left on them keeps them out of a rematch.
+# NG+ minions start on GeneratorParam condition 22 (total cycle count at least
+# 2), so a cleared kill count does not spawn them in the first playthrough.
 EXTRA_GENERATORS: dict[int, tuple[int, ...]] = {
     # Duke's Dear Freja: Parasite Spiders, started by the spider machines
     # 4020-4025, start condition defeated flag 114000081 off.
