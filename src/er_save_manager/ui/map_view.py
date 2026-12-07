@@ -1395,6 +1395,7 @@ class MapWindow:
 
     def set_player(self, player: tuple[int, float, float] | None):
         self._player = player
+        self._find_player_btn.configure(state="normal" if player else "disabled")
         self._schedule_render()
 
     def set_character(self, names: list[str], current: str | None):
@@ -1413,6 +1414,9 @@ class MapWindow:
             self._blood_var.set(f"Bloodstain: {bloodstain[3]}")
         movable = bloodstain is not None and bloodstain[4] > 0
         self._blood_btn.configure(state="normal" if movable else "disabled")
+        self._find_blood_btn.configure(
+            state="normal" if bloodstain is not None else "disabled"
+        )
         self._schedule_render()
 
     def set_grace_callbacks(
@@ -2066,6 +2070,25 @@ class MapWindow:
             state="disabled",
         )
         self._blood_btn.pack(fill=tk.X, pady=(4, 0))
+        find_row = ctk.CTkFrame(blood_row, fg_color="transparent")
+        find_row.pack(fill=tk.X, pady=(4, 0))
+        find_row.columnconfigure((0, 1), weight=1, uniform="find")
+        self._find_player_btn = ds.button(
+            find_row,
+            "Go to Character",
+            self._go_to_player,
+            primary=False,
+            state="normal" if self._player else "disabled",
+        )
+        self._find_player_btn.grid(row=0, column=0, sticky="ew", padx=(0, 3))
+        self._find_blood_btn = ds.button(
+            find_row,
+            "Go to Bloodstain",
+            self._go_to_bloodstain,
+            primary=False,
+            state="disabled",
+        )
+        self._find_blood_btn.grid(row=0, column=1, sticky="ew", padx=(3, 0))
 
         grace_row = ctk.CTkFrame(side, fg_color="transparent")
         grace_row.pack(fill=tk.X, pady=(0, 6), **pad)
@@ -4741,6 +4764,23 @@ class MapWindow:
 
     def _blood_selected(self) -> bool:
         return bool(self._pins) and self._pins[0] is self._blood_pin
+
+    def _go_to_player(self):
+        """Show the character's map and center on the character."""
+        if not self._player:
+            return
+        map_no, mx, my = self._player
+        self._show_map(map_no)
+        self._center_on(mx, my, max(self._zoom, self._fit_zoom() * 4))
+
+    def _go_to_bloodstain(self):
+        """Show the bloodstain's map, center on it and select it."""
+        if self._bloodstain is None:
+            return
+        map_no, mx, my = self._bloodstain[:3]
+        self._show_map(map_no)
+        self._center_on(mx, my, max(self._zoom, self._fit_zoom() * 4))
+        self._select_bloodstain()
 
     def _select_bloodstain(self):
         """Select the bloodstain at its saved position; Teleport Here moves
