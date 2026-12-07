@@ -21,6 +21,7 @@ from er_save_manager.data.item_database import common_affinities
 from er_save_manager.parser.inventory_ops import (
     _first_empty_inv_slot,
     deferred_inventory_patch,
+    owns_item,
 )
 from er_save_manager.ui import palette
 from er_save_manager.ui.dialogs.opt_out_warning import confirm_warning
@@ -859,17 +860,19 @@ def _confirm_batch_add(
     points: list[str],
     online: bool,
     confirm_text: str,
-) -> tuple[bool, bool]:
-    """Batch Add confirmation: question, points as a list, and for an online
-    (vanilla) save the ban note and the stack cap option.
+) -> tuple[bool, bool, bool]:
+    """Batch Add confirmation: question, points as a list, the skip-owned
+    option, and for an online (vanilla) save the ban note and the stack cap
+    option.
 
-    Returns (go ahead, cap stacks at what the game hands out).
+    Returns (go ahead, cap stacks at what the game hands out, skip owned).
     """
     from er_save_manager.ui import dialog_style as ds
 
     dialog = ds.create(parent, title)
     result = {"go": False}
     cap = tk.BooleanVar(value=online)
+    skip_owned = tk.BooleanVar(value=True)
 
     def close(go: bool):
         result["go"] = go
@@ -900,6 +903,18 @@ def _confirm_batch_add(
         ctk.CTkLabel(
             row, text=point, font=ds.FONT, wraplength=410, justify="left", height=0
         ).pack(side="left", anchor="n", padx=(4, 0))
+    ctk.CTkCheckBox(
+        main,
+        text="Skip weapons, armor, talismans and Ashes of War already owned",
+        font=ds.FONT,
+        variable=skip_owned,
+    ).pack(anchor="w", pady=(10, 0))
+    ctk.CTkLabel(
+        main,
+        text="Carried or in storage; a weapon at any upgrade or affinity counts.",
+        font=ds.SMALL,
+        text_color=ds.MUTED,
+    ).pack(anchor="w", padx=(28, 0))
     if online:
         ctk.CTkCheckBox(
             main,
@@ -923,7 +938,7 @@ def _confirm_batch_add(
         ).pack(anchor="w", pady=(10, 0))
     ds.finish(dialog, parent, min_width=480)
     dialog.wait_window()
-    return result["go"], cap.get()
+    return result["go"], cap.get(), skip_owned.get()
 
 
 def _flask_batch_plan(slot) -> list[tuple[str, int | None, int]]:
@@ -3328,7 +3343,7 @@ class InventoryEditor:
                 "A backup is made first. Undo it from the message after the "
                 "add, or in the Backup Manager."
             )
-            confirmed, supply_capped = _confirm_batch_add(
+            confirmed, supply_capped, skip_owned = _confirm_batch_add(
                 parent_window,
                 "Add All Items" if cat == "All" else "Batch Add",
                 question,
@@ -3393,6 +3408,15 @@ class InventoryEditor:
                     )
                     max_qty = self._max_qty_for_location(item, location)
                     item_qty = min(target_qty, max_qty)
+                    if (
+                        skip_owned
+                        and item.category != 0x40000000
+                        and "Ammo" not in getattr(item, "category_name", "")
+                        and owns_item(slot, item.full_id)
+                    ):
+                        key = "already owned"
+                        skipped[key] = skipped.get(key, 0) + 1
+                        continue
                     if item.category == 0x40000000:
                         reason, item_qty = _batch_goods_qty(
                             slot, item, location, item_qty, max_qty, supply_capped

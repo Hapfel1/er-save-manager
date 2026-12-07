@@ -715,6 +715,17 @@ def _find_gaitem_by_item(slot, full_item_id: int, inventory=None):
     return -1, None
 
 
+def owns_item(slot, full_item_id: int) -> bool:
+    """Whether the character holds the item, carried or in storage. Weapons
+    count as owned at any upgrade level or affinity."""
+    inventories = (slot.inventory_held, slot.inventory_storage_box)
+    cat = _category(full_item_id)
+    if cat in (_CAT_TALISMAN, _CAT_GOODS):
+        handle = _direct_handle(full_item_id)
+        return any(_holds_handle(inv, handle) for inv in inventories)
+    return any(_find_gaitem_by_item(slot, full_item_id, inv)[1] for inv in inventories)
+
+
 def _gaitem_matches(g, full_item_id: int) -> bool:
     cat_bits = _category(full_item_id)
     base_id = full_item_id & 0x0FFFFFFF
