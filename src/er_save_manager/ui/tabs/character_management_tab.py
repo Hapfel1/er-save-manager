@@ -1096,15 +1096,14 @@ class CharacterManagementTab:
 
     def open_character_browser(self):
         """Open the character browser dialog."""
-        from er_save_manager.ui.dialogs.character_browser import CharacterBrowser
+        from er_save_manager.ui.dialogs.community import open_character_browser
 
         save = self.get_save_file()
         if not save:
             notify(self.parent, "Load a save file first", "warning")
             return
 
-        browser = CharacterBrowser(self.parent, character_tab=self, save_file=save)
-        browser.show()
+        open_character_browser(self.parent, self, save)
 
     def delete_character(self):
         """Delete character from slot"""

@@ -21,7 +21,7 @@ class CharacterManager:
     METADATA_EXPIRY_HOURS = 1
     THUMBNAIL_SIZE = (200, 200)
 
-    def __init__(self):
+    def __init__(self, game: str = "er"):
         """Initialize character manager with platform-appropriate cache location."""
         if platform.system() == "Linux":
             xdg_cache = os.environ.get("XDG_CACHE_HOME")
@@ -35,6 +35,9 @@ class CharacterManager:
             # Windows/macOS: use program directory
             program_dir = Path(__file__).parent.parent.parent
             self.cache_dir = program_dir / "data" / "characters"
+
+        if game != "er":
+            self.cache_dir = self.cache_dir / cf.safe_id(game)
 
         try:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -56,8 +59,8 @@ class CharacterManager:
         self.metadata_dir.mkdir(exist_ok=True)
         logger.debug(f"[Character Cache] Metadata directory: {self.metadata_dir}")
 
-        self.base_url = (
-            "https://raw.githubusercontent.com/Hapfel1/er-character-library/main/"
+        self.base_url = cf.game_base_url(
+            "https://raw.githubusercontent.com/Hapfel1/er-character-library/main/", game
         )
 
         self.cache_file = self.cache_dir / "index_cache.json"

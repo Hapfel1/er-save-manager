@@ -554,10 +554,9 @@ class AppearanceTab:
 
     def open_preset_browser(self):
         """Open the preset browser dialog."""
-        from er_save_manager.ui.dialogs.preset_browser import EnhancedPresetBrowser
+        from er_save_manager.ui.dialogs.community import open_appearance_browser
 
-        browser = EnhancedPresetBrowser(self.parent, self)
-        browser.show()
+        open_appearance_browser(self.parent, self)
 
     def select_preset(self, slot_idx, frame):
         """Handle preset selection"""

@@ -33,6 +33,16 @@ def test_ids_and_urls():
             cf.resolve_url(BASE, bad)
 
 
+def test_game_folders():
+    assert cf.game_base_url(BASE, "er") == BASE
+    assert cf.game_base_url(BASE, "ds3") == BASE + "ds3/"
+    assert cf.metrics_prefix("er") == ""
+    assert cf.metrics_prefix("ds1") == "ds1/"
+    for bad in ("ds4", "../x", ""):
+        with pytest.raises(cf.CommunityFetchError):
+            cf.game_base_url(BASE, bad)
+
+
 def test_redirect_outside_prefix_is_refused():
     handler = cf._AllowedRedirects()
     req = urllib.request.Request(BASE + "index.json")
