@@ -20,6 +20,9 @@ JSON_MAX_BYTES = 1024 * 1024
 IMAGE_MAX_BYTES = 20 * 1024 * 1024
 CHARACTER_MAX_BYTES = 32 * 1024 * 1024
 
+# Game ids of the community repositories and Supabase metrics
+GAMES = ("er", "ds1", "ds2", "ds3")
+
 _ID_RE = re.compile(r"^[A-Za-z0-9_]{1,64}$")
 _REL_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$")
 
@@ -62,6 +65,23 @@ def _check_allowed(url: str) -> None:
         raise CommunityFetchError(
             f"URL outside the community repositories: {url[:120]!r}"
         )
+
+
+def _check_game(game: str) -> None:
+    if game not in GAMES:
+        raise CommunityFetchError(f"Unknown community game: {game!r}")
+
+
+def game_base_url(repo_url: str, game: str) -> str:
+    """Folder of game's index.json: the repository root for ER, <game>/ otherwise."""
+    _check_game(game)
+    return repo_url if game == "er" else f"{repo_url}{game}/"
+
+
+def metrics_prefix(game: str) -> str:
+    """Prefix of Supabase metrics ids: none for ER, "<game>/" otherwise."""
+    _check_game(game)
+    return "" if game == "er" else f"{game}/"
 
 
 def ssl_context() -> ssl.SSLContext:

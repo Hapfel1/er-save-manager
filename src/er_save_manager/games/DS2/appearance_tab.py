@@ -311,6 +311,11 @@ class DS2AppearanceTab:
             return
         self._show_toast("Appearance exported.")
 
+    def show_appearance(self, app: Appearance) -> None:
+        """Stage app as unapplied edits of the loaded character."""
+        self.block = app.block
+        self._show_values()
+
     def _import_json(self) -> None:
         path = pick_file(
             title="Import Appearance",

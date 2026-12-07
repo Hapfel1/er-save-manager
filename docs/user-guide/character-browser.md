@@ -93,7 +93,6 @@ Located inside of the Character Management tab
 
 - Character in valid slot
 - Appropriate content (no offensive names/appearance)
-- Must have a Github account and be logged into GitHub
 
 ### Steps
 
@@ -102,15 +101,16 @@ Located inside of the Character Management tab
 3. Click **Contribute Character**
 4. Select character slot
 5. Fill in upload form:
-   - Display name
-   - Build description
-   - Build category
+   - Character name
+   - Author (shown as the contributor)
+   - Description
    - Tags
-6. Add images
-7. Review preview
+6. Add images (face and body required)
+7. Tick the box that you made the character or may share it
 8. Click **Submit**
-9. A Browser Window opens, drag and drop the prepared zip into it and Submit
-10. Wait for maintainer to review and merge
+9. Wait for a maintainer to review it
+
+**Submit via GitHub** opens a prefilled GitHub issue instead and needs a GitHub account.
 
 **Result:** Character uploaded, visible to community
 
@@ -123,6 +123,7 @@ Located inside of the Character Management tab
 - Build description
 - Tags
 - Screenshots
+- Terms checkbox
 
 **Convergence/other overhaul mods:**
 
@@ -147,9 +148,8 @@ Located inside of the Character Management tab
 
 1. View character details
 2. Click **Report** button
-3. Select reason
-4. Add details
-5. Submit report
+3. Enter the reason
+4. Click **Submit Report**; the report goes to the maintainer, no account needed
 
 ---
 

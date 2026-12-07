@@ -346,19 +346,22 @@ Access community-shared appearance presets.
 
 ### Uploading to Community
 
-A GitHub account is needed.
-
 **Steps:**
 
 1. Select the **Contribute** tab
 2. Select your preset slot
 3. Fill in details:
    - Preset name
+   - Your name (shown as the contributor)
    - Description
    - Tags
-4. Attach images
-5. Click **Submit**, a browser window will open where you have to drag the generated zip archive in.
-6. Click **Create** on the prefilled Issue in GitHub and wait for a maintainer to review and merge it
+4. Attach images (face and body required)
+5. Tick the box that you made the preset or may share it
+6. Click **Submit Preset**
+7. Wait for a maintainer to review it; it shows up in the browser once published
+
+Screenshots are scaled to at most 1920 pixels on the long side and sent as JPEG.
+**Submit via GitHub** opens a prefilled GitHub issue instead and needs a GitHub account.
 
 **Guidelines:**
 

@@ -333,6 +333,10 @@ class DSRAppearanceTab:
             face_data=app_data.coeffs_to_face(self._coeffs),
         )
 
+    def show_appearance(self, app: Appearance) -> None:
+        """Stage app as unapplied edits of the loaded character."""
+        self._show(app)
+
     def _show(self, app: Appearance) -> None:
         self._body_var.set(_BODY_TYPES[app.body_type])
         self._set_type_names(app.body_type)

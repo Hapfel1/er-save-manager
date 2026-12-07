@@ -358,14 +358,9 @@ _ERC_HEADER = struct.Struct("<4sII")
 _ERC_CHECKSUM_SIZE = 16
 
 
-def read_character_file(
-    save: DS3Save, slot_index: int, input_path: str | Path
-) -> bytearray:
-    """Slot data of a .ds3c file, checked against the file's checksum and the
-    plaintext size of slot_index in save. Raises ValueError with a message
-    for the user."""
-    _check_bounds(slot_index)
-    _check_available(save, slot_index)
+def parse_character_file(input_path: str | Path) -> bytearray:
+    """Slot data of a .ds3c file, checked against the file's own header and
+    checksum. Raises ValueError with a message for the user."""
     raw = Path(input_path).read_bytes()
     if raw[:4] != _ERC_MAGIC:
         raise ValueError("Not a Dark Souls III character file (.ds3c).")
@@ -379,13 +374,24 @@ def read_character_file(
         raise ValueError("The character file is cut off.")
     if hashlib.md5(raw[:end]).digest() != raw[end : end + _ERC_CHECKSUM_SIZE]:
         raise ValueError("The character file is damaged (checksum mismatch).")
+    return bytearray(raw[_ERC_HEADER.size : end])
+
+
+def read_character_file(
+    save: DS3Save, slot_index: int, input_path: str | Path
+) -> bytearray:
+    """parse_character_file, plus a check against the plaintext size of
+    slot_index in save."""
+    _check_bounds(slot_index)
+    _check_available(save, slot_index)
+    data = parse_character_file(input_path)
     expected_size = save._parser.get_slot_plaintext_size(slot_index)
-    if size != expected_size:
+    if len(data) != expected_size:
         raise ValueError(
-            f"The character data is {size:,} bytes, a slot in this save holds "
+            f"The character data is {len(data):,} bytes, a slot in this save holds "
             f"{expected_size:,}."
         )
-    return bytearray(raw[_ERC_HEADER.size : end])
+    return data
 
 
 def import_character(save: DS3Save, slot_index: int, input_path: str | Path) -> str:

@@ -1,8 +1,8 @@
 """
 Minimal PostgREST client for the community Supabase project.
 
-Covers the calls the sharing and metrics modules make (select with eq/in
-filters, insert, rpc) over plain HTTP, with the publishable key and no
+Covers the calls the sharing, metrics and submission modules make (select
+with eq/in filters, insert, rpc, storage upload) over plain HTTP, with the publishable key and no
 authentication. Raises SupabaseError on any non-2xx response; the message
 carries the response body, so callers can match PostgREST error text such
 as "duplicate key".
@@ -81,3 +81,19 @@ def insert(table: str, row: dict[str, Any]) -> list[dict[str, Any]]:
 def rpc(function: str, params: dict[str, Any]) -> Any:
     """Call a Postgres function exposed by PostgREST."""
     return _request("POST", f"rpc/{function}", json=params)
+
+
+def upload(bucket: str, path: str, data: bytes, content_type: str) -> None:
+    """Store one object; an existing object of that name is refused, not replaced."""
+    response = requests.post(
+        f"{SUPABASE_URL}/storage/v1/object/{bucket}/{path}",
+        headers={
+            **_headers(),
+            "Authorization": f"Bearer {SUPABASE_PUBLISHABLE_KEY}",
+            "Content-Type": content_type,
+        },
+        data=data,
+        timeout=60,
+    )
+    if not response.ok:
+        raise SupabaseError(f"HTTP {response.status_code}: {response.text}")

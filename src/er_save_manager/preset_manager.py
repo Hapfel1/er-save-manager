@@ -22,7 +22,7 @@ class PresetManager:
     FULL_IMAGE_EXPIRY_DAYS = 7
     THUMBNAIL_SIZE = (150, 150)
 
-    def __init__(self):
+    def __init__(self, game: str = "er"):
         """Initialize preset manager with platform-appropriate cache location."""
         if platform.system() == "Linux":
             xdg_cache = os.environ.get("XDG_CACHE_HOME")
@@ -34,6 +34,9 @@ class PresetManager:
             # Windows/macOS: use program directory
             program_dir = Path(__file__).parent.parent.parent
             self.cache_dir = program_dir / "data" / "presets"
+
+        if game != "er":
+            self.cache_dir = self.cache_dir / cf.safe_id(game)
 
         try:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -53,8 +56,8 @@ class PresetManager:
         self.full_images_dir.mkdir(exist_ok=True)
         logger.debug(f"[Image Cache] Full images directory: {self.full_images_dir}")
 
-        self.base_url = (
-            "https://raw.githubusercontent.com/Hapfel1/er-character-presets/main/"
+        self.base_url = cf.game_base_url(
+            "https://raw.githubusercontent.com/Hapfel1/er-character-presets/main/", game
         )
 
         self.cache_file = self.cache_dir / "cache.json"
