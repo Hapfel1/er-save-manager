@@ -52,9 +52,47 @@ def _modified(path: Path) -> str:
     return f"{day} {stamp:%H:%M}"
 
 
-def _save_row(parent, path: Path, kind: str | None, detail: str, on_click):
-    """Card row: file name and kind badge, then detail text on a second line.
-    Returns (row, detail label)."""
+_FAVORITES_KEY = "favorite_saves"
+_STAR_ON = "\u2605"
+_STAR_OFF = "\u2606"
+
+
+def _favorites() -> set[str]:
+    from er_save_manager.ui.settings import get_settings
+
+    return set(get_settings().get(_FAVORITES_KEY, []))
+
+
+def _set_favorite(path: str, on: bool) -> None:
+    from er_save_manager.ui.settings import get_settings
+
+    favorites = _favorites()
+    if on:
+        favorites.add(path)
+    else:
+        favorites.discard(path)
+    get_settings().set(_FAVORITES_KEY, sorted(favorites))
+
+
+def _favorites_first(saves, favorites: set[str]) -> list:
+    """Favorite saves first, each group in the order found."""
+    return [s for s in saves if str(s) in favorites] + [
+        s for s in saves if str(s) not in favorites
+    ]
+
+
+def _save_row(
+    parent,
+    path: Path,
+    kind: str | None,
+    detail: str,
+    on_click,
+    favorite: bool,
+    on_star,
+):
+    """Card row: file name and kind badge, then detail text on a second line,
+    and a star that marks the save as a favorite. Returns (row, detail
+    label)."""
     row = ctk.CTkFrame(parent, fg_color=ds.CARD_ROW, corner_radius=8)
     row.pack(fill="x", padx=4, pady=3)
     top = ctk.CTkFrame(row, fg_color="transparent")
@@ -76,6 +114,21 @@ def _save_row(parent, path: Path, kind: str | None, detail: str, on_click):
         )
         badge.pack(side="left", padx=(10, 0))
         widgets.append(badge)
+    star = ctk.CTkLabel(
+        top,
+        text=_STAR_ON if favorite else _STAR_OFF,
+        font=(ds.BOLD[0], 18),
+        text_color=palette.PURPLE_TEXT if favorite else ds.MUTED,
+        cursor="hand2",
+    )
+    star.pack(side="right")
+    star.bind("<Button-1>", lambda _e: on_star())
+    from er_save_manager.ui.tooltip import add_tooltip
+
+    add_tooltip(
+        star,
+        "Remove from favorites" if favorite else "Favorite: listed first",
+    )
     info = ctk.CTkLabel(
         row,
         text=detail,
@@ -151,8 +204,10 @@ class SaveSelectorDialog:
             text_color=palette.PURPLE_TEXT,
         ).pack(padx=15, pady=(0, 4))
 
+        favorites = _favorites()
+        ordered = _favorites_first(saves, favorites)
         # Scrollable list with click-to-select rows
-        selection_var = ctk.StringVar(value=str(saves[0]) if saves else "")
+        selection_var = ctk.StringVar(value=str(ordered[0]) if ordered else "")
         result = {"value": None}
 
         from er_save_manager.ui.utils import bind_mousewheel
@@ -205,7 +260,7 @@ class SaveSelectorDialog:
             build_job["id"] = None
             if not dialog.winfo_exists():
                 return
-            for save in saves[start : start + count]:
+            for save in ordered[start : start + count]:
                 # File name as the title, so its extension stays visible when
                 # a long folder path is cut off at the right edge
                 path = Path(save)
@@ -215,15 +270,27 @@ class SaveSelectorDialog:
                     _kind(path, game_key) if game_key else None,
                     detail(path),
                     on_click=lambda v=str(save): apply_selection(v),
+                    favorite=str(save) in favorites,
+                    on_star=lambda v=str(save): toggle_favorite(v),
                 )
                 info_labels[str(save)] = info
                 row_widgets.append((str(save), row))
                 ds.select_card_row(row, str(save) == selection_var.get())
-            if start + count < len(saves):
+            if start + count < len(ordered):
                 # Tk runs due timers before the idle callbacks that repaint
                 # the window, so the timer is armed from an idle callback:
                 # the dialog is drawn before each batch
                 build_job["id"] = dialog.after_idle(arm, start + count, _BATCH_ROWS)
+
+        def toggle_favorite(value: str) -> None:
+            on = value not in favorites
+            _set_favorite(value, on)
+            if on:
+                favorites.add(value)
+            else:
+                favorites.discard(value)
+            ordered[:] = _favorites_first(saves, favorites)
+            build_rows()
 
         def arm(start: int, count: int) -> None:
             build_job["id"] = dialog.after(1, add_rows, start, count)
