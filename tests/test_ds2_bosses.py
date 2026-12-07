@@ -191,6 +191,20 @@ def test_respawn_resets_the_arena_kill_counts():
     assert data == expected
 
 
+def test_arena_drop_record_without_kill_count():
+    # Generator row 1: enemy record and state set, kill count 0
+    enemy = KILLS + 256 + 4
+    state = KILLS + 256 + 4 * 256 + 4
+    data = _magus_data()
+    struct.pack_into("<I", data, enemy, 13202000)
+    struct.pack_into("<I", data, state, 0x1000010)
+    view = _magus_view(data)
+    assert view.states()[0].problem == "1 arena enemy marked killed"
+
+    assert view.repair([MAGUS.row_id]) == 1
+    assert data == _magus_data()
+
+
 # BossBattleParam row 5037000 (Burnt Ivory King, generator 908 in m50_37).
 IVORY_KING = BossFight(5037000, 537000086, 101070, 65, 537655)
 M50_37 = 0x32250000
