@@ -681,7 +681,7 @@ class CharacterManagementTab:
             if self.reload_save:
                 self.reload_save()
 
-            # Delay message to ensure it appears on top after reload
+            # Delayed so the message shows on top of the reloaded tab
             (
                 self.show_toast(
                     f"Character '{from_name}' copied to Slot {to_slot + 1}",
@@ -790,7 +790,7 @@ class CharacterManagementTab:
             if self.reload_save:
                 self.reload_save()
 
-            # Delay message to ensure it appears on top after reload
+            # Delayed so the message shows on top of the reloaded tab
             self.show_toast(
                 f"Character transferred to target Slot {to_slot + 1}", duration=2500
             )
@@ -933,7 +933,7 @@ class CharacterManagementTab:
             if self.reload_save:
                 self.reload_save()
 
-            # Delay message to ensure it appears on top after reload
+            # Delayed so the message shows on top of the reloaded tab
             self.show_toast(
                 f"Swapped Slot {slot_a + 1} and Slot {slot_b + 1}", duration=2500
             )
@@ -1083,7 +1083,7 @@ class CharacterManagementTab:
             if self.reload_save:
                 self.reload_save()
 
-            # Delay message to ensure it appears on top after reload
+            # Delayed so the message shows on top of the reloaded tab
             self.show_toast(f"Character imported to Slot {to_slot + 1}", duration=2500)
 
         except Exception as e:
@@ -1157,7 +1157,7 @@ class CharacterManagementTab:
             if self.reload_save:
                 self.reload_save()
 
-            # Delay message to ensure it appears on top after reload
+            # Delayed so the message shows on top of the reloaded tab
             self.show_toast(f"Character deleted from Slot {slot + 1}", duration=2500)
 
         except Exception as e:

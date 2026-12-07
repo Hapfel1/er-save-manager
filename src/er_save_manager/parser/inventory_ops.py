@@ -694,7 +694,7 @@ def _find_gaitem_by_item(slot, full_item_id: int, inventory=None):
     For gems, matches on either full_item_id or base_id.
     For armor and other types, matches on exact item_id.
 
-    If inventory is provided, ensures the returned gaitem is actually present in that inventory.
+    With inventory, only a gaitem present in that inventory is returned.
 
     Returns (gaitem_index, gaitem_entry) or (-1, None).
     """

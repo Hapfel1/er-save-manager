@@ -15,7 +15,7 @@ The Troubleshooting window runs diagnostic checks:
 
 **Purpose:** Identify and help resolve common issues preventing game from launching or loading saves.
 
-**Note:** The Troubleshooter is a separate, standalone addon rather than code bundled into the main app. On first use it downloads and installs to a dedicated addon folder, and updates independently of the main application - it checks its own GitHub releases and prompts to update when a newer version is available.
+The Troubleshooter is a separate addon. On first use it downloads into its own addon folder. It checks its own GitHub releases and asks to update when a newer version is out.
 
 ---
 
@@ -71,39 +71,16 @@ If the addon isn't installed yet, the window prompts to download it. This fetche
 
 **Each check displays:**
 
-- **Status Icon:**
-  - ✅ OK (green)
-  - ⚠️ Warning (yellow)
-  - ❌ Error (red)
-  - ℹ️ Info (blue)
-- **Check Name**
-- **Status Message**
+- **Status icon:** OK (green), ! (yellow, warning), X (red, error), i (blue, info)
+- **Check name**
+- **Status message**
 
-### Result Types
+### Result types
 
-**OK (✅):**
-
-- Check passed
-- No action needed
-- System working correctly
-
-**Warning (⚠️):**
-
-- Potential issue detected
-- May not be critical
-- Recommended to review
-
-**Error (❌):**
-
-- Problem detected
-- Likely causing issues
-- Action required
-
-**Info (ℹ️):**
-
-- Informational message
-- No problem detected
-- Helpful context
+- **OK**: the check passed.
+- **Warning (!)**: a possible problem; worth a look, may not stop the game.
+- **Error (X)**: a problem that likely stops the game or the save from loading.
+- **Info (i)**: context, no problem found.
 
 ---
 

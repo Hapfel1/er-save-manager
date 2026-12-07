@@ -763,7 +763,7 @@ class DeepScanFix(BaseFix):
                     pos_check += 4 + sz
                 if any_nonzero:
                     # d=0 is a genuine clean match, no EF tear
-                    ef_delta = 0  # ensure delta scan below is skipped
+                    ef_delta = 0  # skips the delta scan below
                 else:
                     # All-zero structs: EF overflow, remove false hit and scan for real delta
                     found_offsets = [

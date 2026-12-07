@@ -346,7 +346,7 @@ Access community-shared appearance presets.
 
 ### Uploading to Community
 
-**GitHub Account needed!**
+A GitHub account is needed.
 
 **Steps:**
 
