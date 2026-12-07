@@ -41,7 +41,7 @@ from pathlib import Path
 KIND_INVASION = "invasion"
 KIND_RED_SIGN = "red_sign"
 
-_KIND_LABELS = {KIND_INVASION: "invasion", KIND_RED_SIGN: "red sign"}
+_KIND_LABELS = {KIND_INVASION: "Invasion", KIND_RED_SIGN: "Red sign"}
 
 
 @dataclass(frozen=True)
@@ -65,8 +65,8 @@ class Invader:
         return f"invader:{self.defeat_flag}"
 
     @property
-    def label(self) -> str:
-        return f"{self.name} ({_KIND_LABELS[self.kind]})"
+    def kind_label(self) -> str:
+        return _KIND_LABELS[self.kind]
 
 
 @cache

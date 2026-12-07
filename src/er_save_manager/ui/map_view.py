@@ -152,9 +152,16 @@ _FILTER_DUNGEONS = "Dungeons"
 _FILTER_TILES = "Tiles"
 _FILTER_BOSSES = "Bosses"
 _FILTER_NPCS = "NPCs"
+_FILTER_INVADERS = "Invaders"
 _FILTER_ITEMS = "Items"
 _FILTER_MERCHANTS = "Merchants"
-_PIN_FILTERS = (_FILTER_BOSSES, _FILTER_NPCS, _FILTER_MERCHANTS, _FILTER_ITEMS)
+_PIN_FILTERS = (
+    _FILTER_BOSSES,
+    _FILTER_NPCS,
+    _FILTER_INVADERS,
+    _FILTER_MERCHANTS,
+    _FILTER_ITEMS,
+)
 _KIND_LABELS = {"grace": "Site of Grace", "dungeon": "Dungeon", "small": "Tile"}
 _PLAYER_SIZE = 36
 _NPC_SIZE = 26
@@ -402,6 +409,12 @@ def _safe_reader(
 
 def _major_boss(boss: BossSpot) -> bool:
     return any(word in boss.face for word in _MAJOR_REWARDS)
+
+
+def _is_invader(pin) -> bool:
+    """An NPC pin of invader and red sign spots (they are never merged with
+    NPC spots)."""
+    return bool(pin.npcs) and bool(pin.npcs[0].invader_key)
 
 
 def _short_name(name: str) -> str:
@@ -1255,6 +1268,7 @@ class MapWindow:
         self._show_progress = tk.BooleanVar(value=True)
         self._show_pickups = tk.BooleanVar(value=False)
         self._show_npcs = tk.BooleanVar(value=True)
+        self._show_invaders = tk.BooleanVar(value=True)
         self._show_bosses = tk.BooleanVar(value=True)
         self._show_merchants = tk.BooleanVar(value=True)
         self._show_pools = tk.BooleanVar(value=False)
@@ -1328,7 +1342,7 @@ class MapWindow:
             self._selected_pin = next(
                 (
                     p
-                    for p in self._npc_pins(all_maps=True)
+                    for p in self._npc_pins(all_maps=True, invaders=_is_invader(sel))
                     if (p.map_no, p.point) == (sel.map_no, sel.point)
                 ),
                 None,
@@ -1582,6 +1596,7 @@ class MapWindow:
                 ("Dots", self._plain_dots),
                 ("Pickups", self._show_pickups),
                 ("NPCs", self._show_npcs),
+                ("Invaders", self._show_invaders),
                 ("Bosses", self._show_bosses),
                 ("Remembrance Only", self._major_only),
                 ("Merchants", self._show_merchants),
@@ -1884,11 +1899,12 @@ class MapWindow:
             left, textvariable=self._search_var, placeholder_text="Search..."
         ).pack(fill=tk.X, **pad)
         self._filter_var = tk.StringVar(value=_FILTER_ALL)
-        # Two rows sharing one variable: a row shows no selection while the
-        # other row's value is chosen
+        # Rows sharing one variable: a row shows no selection while another
+        # row's value is chosen
         for values, pady in (
             ([_FILTER_ALL, _FILTER_GRACES, _FILTER_DUNGEONS, _FILTER_TILES], (6, 2)),
-            ([*_PIN_FILTERS, _FILTER_DONE], (2, 6)),
+            ([_FILTER_BOSSES, _FILTER_NPCS, _FILTER_INVADERS], (2, 2)),
+            ([_FILTER_MERCHANTS, _FILTER_ITEMS, _FILTER_DONE], (2, 6)),
         ):
             ctk.CTkSegmentedButton(
                 left,
@@ -2029,17 +2045,16 @@ class MapWindow:
             return rows
         if kind == _FILTER_MERCHANTS:
             return [("", p.merchant.name, p) for p in self._merchant_pins]
-        if kind == _FILTER_NPCS:
+        if kind in (_FILTER_NPCS, _FILTER_INVADERS):
+            invaders = kind == _FILTER_INVADERS
             rows = []
             # An NPC with two parts at one grace is listed once
             seen = set()
-            for p in self._npc_pins(all_maps=True):
+            for p in self._npc_pins(all_maps=True, invaders=invaders):
                 place = self._pin_place(p)
                 for spot in p.npcs:
                     label = spot.name + (
-                        (" (defeated)" if spot.invader_key else " (dead)")
-                        if spot.dead
-                        else ""
+                        (" (defeated)" if invaders else " (dead)") if spot.dead else ""
                     )
                     if (label, place) not in seen:
                         seen.add((label, place))
@@ -2323,6 +2338,8 @@ class MapWindow:
                 if placed.boss is not None
                 else self._show_merchants
                 if placed.merchant is not None
+                else self._show_invaders
+                if placed.npcs is not None and _is_invader(placed)
                 else self._show_npcs
                 if placed.npcs is not None
                 else self._show_pickups
@@ -2751,16 +2768,19 @@ class MapWindow:
             item = c.create_image(sx, sy, image=image)
             self._items[item] = ("loc", p)
 
-    def _npc_pins(self, all_maps: bool = False) -> list[_Pin]:
+    def _npc_pins(self, all_maps: bool = False, invaders: bool = False) -> list[_Pin]:
         """NPC spots of the loaded character on the shown map (or every
         map), merged when they stand within _NPC_MERGE map units (one NPC
         part stands in several maps of one area, and some NPCs have two
-        parts a step apart)."""
+        parts a step apart). With invaders, the invader and red sign spots
+        instead of the NPCs."""
         if self._grace_state is None:
             return []
         pins: list[_Pin] = []
         convergence = self._images.convergence
         for spot in npc_spots(self._grace_state, convergence):
+            if bool(spot.invader_key) != invaders:
+                continue
             point = _spot_point(
                 spot.map_id, spot.position[0], spot.position[2], convergence
             )
@@ -2948,11 +2968,13 @@ class MapWindow:
                 )
         if sel is not None and sel.npcs is not None:
             self._draw_quest_route(sel)
-        if self._show_npcs.get():
-            tags = self._show_names.get() and self._zoom >= _NAME_TAG_ZOOM
-            # Tags that would cover one already drawn are left out
-            drawn: list[tuple[float, float, float, float]] = []
-            for pin in self._npc_pins():
+        tags = self._show_names.get() and self._zoom >= _NAME_TAG_ZOOM
+        # Tags that would cover one already drawn are left out
+        drawn: list[tuple[float, float, float, float]] = []
+        for invaders, shown in ((False, self._show_npcs), (True, self._show_invaders)):
+            if not shown.get():
+                continue
+            for pin in self._npc_pins(invaders=invaders):
                 at = visible(pin)
                 if at is None:
                     continue
@@ -3843,7 +3865,7 @@ class MapWindow:
         if pin.merchant is not None:
             return self._show_merchants.get()
         if pin.npcs is not None:
-            return self._show_npcs.get()
+            return (self._show_invaders if _is_invader(pin) else self._show_npcs).get()
         return self._show_pickups.get()
 
     def _selection_shown(self) -> bool:
@@ -4329,7 +4351,8 @@ class MapWindow:
         if p is None:
             self._show_pin_icons([])
             spot = self._npc_spot(pin)
-            kind = "Invader" if spot.invader_key else "NPC"
+            invader = invader_by_key(spot.invader_key) if spot.invader_key else None
+            kind = invader.kind_label if invader else "NPC"
             self._info_var.set(f"{self._pin_text(pin)}\n{kind}")
             if self._on_set_flags is None or not (spot.dead or spot.hostile):
                 return
@@ -4739,7 +4762,7 @@ class MapWindow:
                 return
             reset_invader(acc, invader)
             self._on_set_flags(
-                acc.changes, "respawn_invader", f"{invader.label} respawned.", False
+                acc.changes, "respawn_invader", f"{invader.name} respawned.", False
             )
             return
         npc = spot.npc.split(" / ")[0]

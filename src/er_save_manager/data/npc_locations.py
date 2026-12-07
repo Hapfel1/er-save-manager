@@ -81,8 +81,8 @@ def npc_spots(
         dead = bool(flag_state(invader.defeat_flag))
         spots.append(
             NpcSpot(
-                invader.label,
-                invader.label,
+                invader.name,
+                invader.name,
                 invader.map_id,
                 invader.position,
                 invader.defeat_flag,
