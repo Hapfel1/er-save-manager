@@ -37,4 +37,6 @@ def test_vanilla_tables():
     assert pursuer.bonfire_id == 10655
     assert regulation.class_base(30).level == 13
     assert regulation.max_upgrade(1000000, "weapons") == 10
+    # Binoculars: own reinforce row says +10, its cost row names no material.
+    assert regulation.max_upgrade(6100000, "weapons") == 0
     assert regulation.durability(1000000) == 60.0

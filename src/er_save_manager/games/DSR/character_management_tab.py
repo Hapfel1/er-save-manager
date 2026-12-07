@@ -610,6 +610,9 @@ class DSRCharacterManagementTab:
             )
             return
 
+        if not self._slot_format_ok(data, save):
+            return
+
         to_slot = self._slot_index(self._import_slot_var.get())
         to_char = save.characters[to_slot]
         if to_char is not None:
@@ -684,6 +687,9 @@ class DSRCharacterManagementTab:
             )
             return
 
+        if not self._slot_format_ok(from_char.get_raw(), target_save):
+            return
+
         to_slot = self._pick_target_slot(target_save, target_path)
         if to_slot is None:
             return
@@ -724,6 +730,14 @@ class DSRCharacterManagementTab:
             CTkMessageBox.showerror(
                 "Transfer Failed", f"Transfer failed:\n{str(e)}", parent=self.parent
             )
+
+    def _slot_format_ok(self, data: bytes, target_save: DSRSave) -> bool:
+        try:
+            character_ops.check_slot_format(data, target_save)
+        except ValueError as e:
+            CTkMessageBox.showerror("Game Version Mismatch", str(e), parent=self.parent)
+            return False
+        return True
 
     def _browse_target_save_manually(self) -> str | None:
         """Open a manual file picker for the target save file."""

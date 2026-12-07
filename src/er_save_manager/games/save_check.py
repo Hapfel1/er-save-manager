@@ -11,7 +11,8 @@ Checked per game:
   DS3       slot layout resolves (inventory, gestures, NG+ offsets);
             storage box indices (items the game hides); characters deleted
             on the load screen (restorable, never repaired automatically)
-  DS2       load screen caches (entries 0 and 22) match name, level, class
+  DS2       load screen caches (entries 0 and 22) match name, level, class;
+            weapons and armor upgraded past the level a blacksmith allows
   NR        no bytes past the last BND4 entry (left by old relic spawns)
 """
 
@@ -257,6 +258,30 @@ def _ds2_cache_mismatches(save) -> list[tuple[int, str]]:
     return out
 
 
+def _ds2_over_upgraded(save) -> list[tuple[int, list]]:
+    """Per character, inventory entries whose upgrade level is above the
+    regulation's cap for the item."""
+    from er_save_manager.games.DS2 import save as ds2
+    from er_save_manager.games.DS2.item_database import build_item_db
+
+    item_db = build_item_db()
+    out = []
+    for i, char in enumerate(save.characters):
+        if not ds2._is_valid_name(char.name):
+            continue
+        over = []
+        for item in char.inventory():
+            _, category = item_db.get(item.item_id, ("", ""))
+            if category not in ds2.UPGRADABLE_CATEGORIES:
+                continue
+            cap = char.max_upgrade(item.item_id, category)
+            if item.upgrade > cap:
+                over.append((item, cap))
+        if over:
+            out.append((i, over))
+    return out
+
+
 def _check_ds2(path: Path) -> list[Issue]:
     from er_save_manager.games.DS2 import save as ds2
     from er_save_manager.games.ps_userdata import is_ps_userdata
@@ -275,6 +300,18 @@ def _check_ds2(path: Path) -> list[Issue]:
                 issues.append(Issue(f"Invalid checksum in save entry {i}", True))
     save = ds2.DS2Save.from_file(path)
     issues += [Issue(text, True, i) for i, text in _ds2_cache_mismatches(save)]
+    from er_save_manager.games.DS2.item_database import build_item_db
+
+    item_db = build_item_db()
+    for i, over in _ds2_over_upgraded(save):
+        for item, cap in over:
+            name = item_db.get(item.item_id, (f"item {item.item_id}", ""))[0]
+            text = (
+                f"{name} +{item.upgrade} is above the in-game maximum of +{cap}"
+                if cap
+                else f"{name} +{item.upgrade} cannot be upgraded in game"
+            )
+            issues.append(Issue(text, True, i))
     return issues
 
 
@@ -289,6 +326,11 @@ def _repair_ds2(path: Path) -> None:
     for i, char in enumerate(save.characters):
         if ds2._is_valid_name(char.name):
             save.sync_class_cache(i)
+    for i, over in _ds2_over_upgraded(save):
+        char = save.characters[i]
+        for item, cap in over:
+            item.upgrade = cap
+            char.write_inventory_slot(item)
     save.save_to_file(path)
 
 

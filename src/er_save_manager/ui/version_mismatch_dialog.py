@@ -18,40 +18,43 @@ RECOMMENDED_GAME_LABEL = "1.16.2"
 MIN_VALID_VERSION = 1
 MAX_VALID_VERSION = 9999
 
-# Save-version -> game-version mapping. Elden Ring reserves a block of 10
-# save-version numbers per minor game version release: the tens/hundreds
-# digits identify the minor version, the last digit is the patch level
-# within it (e.g. 260 = 1.17, 261 = 1.17.1).
-SAVE_VERSION_TABLE: list[tuple[int, str]] = [
-    (261, "1.17.1"),
-    (260, "1.17"),
-    (252, "1.16.2"),
-    (251, "1.16.1"),
-    (250, "1.16"),
-    (240, "1.15"),
-    (230, "1.14"),
-    (222, "1.13.2"),
-    (220, "1.13"),
-    (213, "1.12.3"),
-    (212, "1.12.2"),
-    (210, "1.12"),
-    (190, "1.10"),
-    (181, "1.09.1"),
-    (180, "1.09"),
-    (171, "1.08.1"),
-    (170, "1.08"),
-    (161, "1.07.1"),
-    (160, "1.07"),
-    (150, "1.06"),
-    (140, "1.05"),
-    (131, "1.04.1"),
-    (130, "1.04"),
-    (123, "1.03.3"),
-    (120, "1.03"),
-    (113, "1.02.3"),
-    (112, "1.02.2"),
-    (111, "1.02.1"),
-    (110, "1.02"),
+# Save version -> (app version, regulation version). Elden Ring reserves a
+# block of 10 save-version numbers per minor app version release: the
+# tens/hundreds digits identify the minor version, the last digit is the
+# patch level within it (e.g. 260 = 1.17, 261 = 1.17.1). The regulation
+# version is the BND4 version of the regulation stored in USER_DATA_11 and
+# can differ from the app version; empty where it is not known.
+SAVE_VERSION_TABLE: list[tuple[int, str, str]] = [
+    (262, "1.17.2", "1.17.3"),
+    (261, "1.17.1", "1.17.1"),
+    (260, "1.17", "1.17"),
+    (252, "1.16.2", "1.16.1"),
+    (251, "1.16.1", "1.16.1"),
+    (250, "1.16", "1.16"),
+    (240, "1.15", ""),
+    (230, "1.14", ""),
+    (222, "1.13.2", ""),
+    (220, "1.13", ""),
+    (213, "1.12.3", ""),
+    (212, "1.12.2", ""),
+    (210, "1.12", ""),
+    (190, "1.10", ""),
+    (181, "1.09.1", ""),
+    (180, "1.09", ""),
+    (171, "1.08.1", ""),
+    (170, "1.08", ""),
+    (161, "1.07.1", ""),
+    (160, "1.07", ""),
+    (150, "1.06", ""),
+    (140, "1.05", ""),
+    (131, "1.04.1", ""),
+    (130, "1.04", ""),
+    (123, "1.03.3", ""),
+    (120, "1.03", ""),
+    (113, "1.02.3", ""),
+    (112, "1.02.2", ""),
+    (111, "1.02.1", ""),
+    (110, "1.02", ""),
 ]
 
 
@@ -75,9 +78,11 @@ class VersionInfoDialog(ctk.CTkToplevel):
             main,
             text=(
                 "Elden Ring reserves a block of 10 save-version numbers per "
-                "minor game version: the tens/hundreds digits identify the "
+                "minor app version: the tens/hundreds digits identify the "
                 "minor version, the last digit is the patch level within it "
-                "(e.g. 260 = 1.17, 261 = 1.17.1)."
+                "(e.g. 260 = 1.17, 261 = 1.17.1). The title screen shows the "
+                "app version and the regulation version, which can differ "
+                "(app 1.17.2 runs regulation 1.17.3)."
             ),
             font=ds.FONT,
             justify="left",
@@ -86,12 +91,12 @@ class VersionInfoDialog(ctk.CTkToplevel):
 
         table = ctk.CTkScrollableFrame(main, fg_color=ds.BOX, height=300)
         table.pack(fill="both", expand=True)
-        for col, text in enumerate(("Save version", "Game version")):
+        for col, text in enumerate(("Save version", "App version", "Regulation")):
             ctk.CTkLabel(table, text=text, font=ds.BOLD, anchor="w").grid(
                 row=0, column=col, sticky="w", padx=(12, 24), pady=(6, 2)
             )
-        for row, (version, game) in enumerate(SAVE_VERSION_TABLE, start=1):
-            for col, text in enumerate((str(version), game)):
+        for row, (version, app, regulation) in enumerate(SAVE_VERSION_TABLE, start=1):
+            for col, text in enumerate((str(version), app, regulation or "-")):
                 ctk.CTkLabel(table, text=text, font=ds.FONT, anchor="w").grid(
                     row=row, column=col, sticky="w", padx=(12, 24), pady=1
                 )
