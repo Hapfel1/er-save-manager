@@ -24,6 +24,7 @@ from er_save_manager.parser.inventory_ops import (
     _next_gaitem_handle,
     add_item,
     deferred_inventory_patch,
+    owns_item,
     remove_item,
     set_quantity,
     validate_upgrade,
@@ -121,6 +122,18 @@ def test_add_goods_and_talismans(sanitized_save):
     add_item(sanitized_save, 0, TALISMAN, quantity=1, location="held")
     with pytest.raises(ValueError):
         add_item(sanitized_save, 0, 0x30000000 | 1, quantity=1)
+
+
+def test_owns_item(sanitized_save):
+    slot = sanitized_save.character_slots[0]
+    assert not owns_item(slot, WEAPON)
+    assert not owns_item(slot, TALISMAN)
+    add_item(sanitized_save, 0, WEAPON + 5, quantity=1, location="storage")
+    add_item(sanitized_save, 0, TALISMAN, quantity=1, location="held")
+    # A +5 copy in storage counts for the base weapon
+    assert owns_item(slot, WEAPON)
+    assert owns_item(slot, TALISMAN)
+    assert not owns_item(slot, ARMOR)
 
 
 def test_add_weapon_counters_follow_entry_positions(sanitized_save):

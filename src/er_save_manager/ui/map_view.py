@@ -172,6 +172,10 @@ _PIN_FILTERS = (
 _KIND_LABELS = {"grace": "Site of Grace", "dungeon": "Dungeon", "small": "Tile"}
 _PLAYER_SIZE = 36
 _NPC_SIZE = 26
+# Sidebar widths (logical px), dragged on the sash next to each panel
+_PANEL_MIN, _PANEL_MAX = 320, 640
+_LEFT_WIDTH_SETTING = "map_left_panel_width"
+_SIDE_WIDTH_SETTING = "map_side_panel_width"
 # Positions a name tag tries, each one row lower, to clear earlier tags
 _TAG_STACK = 3
 _BOSS_SIZE = 40
@@ -438,6 +442,18 @@ def _safe_reader(
 
 def _major_boss(boss: BossSpot) -> bool:
     return any(word in boss.face for word in _MAJOR_REWARDS)
+
+
+def _panel_width(setting: str, default: int) -> int:
+    try:
+        width = int(get_settings().get(setting, default))
+    except (TypeError, ValueError):
+        width = default
+    return max(_PANEL_MIN, min(_PANEL_MAX, width))
+
+
+def _store_panel_width(setting: str, width: int) -> None:
+    get_settings().set(setting, int(width))
 
 
 def _is_invader(pin) -> bool:
@@ -1395,6 +1411,7 @@ class MapWindow:
 
     def set_player(self, player: tuple[int, float, float] | None):
         self._player = player
+        self._find_player_btn.configure(state="normal" if player else "disabled")
         self._schedule_render()
 
     def set_character(self, names: list[str], current: str | None):
@@ -1413,6 +1430,9 @@ class MapWindow:
             self._blood_var.set(f"Bloodstain: {bloodstain[3]}")
         movable = bloodstain is not None and bloodstain[4] > 0
         self._blood_btn.configure(state="normal" if movable else "disabled")
+        self._find_blood_btn.configure(
+            state="normal" if bloodstain is not None else "disabled"
+        )
         self._schedule_render()
 
     def set_grace_callbacks(
@@ -1862,18 +1882,24 @@ class MapWindow:
         body = ctk.CTkFrame(self._win, fg_color="transparent")
         body.pack(fill=tk.BOTH, expand=True)
 
-        side = ctk.CTkFrame(body, width=320, corner_radius=0)
+        side = ctk.CTkFrame(
+            body, width=_panel_width(_SIDE_WIDTH_SETTING, 320), corner_radius=0
+        )
         side.pack(side=tk.RIGHT, fill=tk.Y)
         side.pack_propagate(False)
         self._build_side_panel(side)
+        self._add_sash(body, side, tk.RIGHT, _SIDE_WIDTH_SETTING)
 
-        left = ctk.CTkFrame(body, width=330, corner_radius=0)
+        left = ctk.CTkFrame(
+            body, width=_panel_width(_LEFT_WIDTH_SETTING, 330), corner_radius=0
+        )
         # Swapped for placeholders during a window edge drag, see _pause_view
         self._drag_panels = (bar, side, left)
         self._drag_swaps: list[tuple[ctk.CTkFrame, dict, tk.Canvas]] = []
         left.pack(side=tk.LEFT, fill=tk.Y)
         left.pack_propagate(False)
         self._build_location_list(left)
+        self._add_sash(body, left, tk.LEFT, _LEFT_WIDTH_SETTING)
 
         self._canvas = tk.Canvas(body, highlightthickness=0, bg=_BACKGROUND_HEX)
         self._canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
@@ -2066,6 +2092,25 @@ class MapWindow:
             state="disabled",
         )
         self._blood_btn.pack(fill=tk.X, pady=(4, 0))
+        find_row = ctk.CTkFrame(blood_row, fg_color="transparent")
+        find_row.pack(fill=tk.X, pady=(4, 0))
+        find_row.columnconfigure((0, 1), weight=1, uniform="find")
+        self._find_player_btn = ds.button(
+            find_row,
+            "Go to Character",
+            self._go_to_player,
+            primary=False,
+            state="normal" if self._player else "disabled",
+        )
+        self._find_player_btn.grid(row=0, column=0, sticky="ew", padx=(0, 3))
+        self._find_blood_btn = ds.button(
+            find_row,
+            "Go to Bloodstain",
+            self._go_to_bloodstain,
+            primary=False,
+            state="disabled",
+        )
+        self._find_blood_btn.grid(row=0, column=1, sticky="ew", padx=(3, 0))
 
         grace_row = ctk.CTkFrame(side, fg_color="transparent")
         grace_row.pack(fill=tk.X, pady=(0, 6), **pad)
@@ -4741,6 +4786,51 @@ class MapWindow:
 
     def _blood_selected(self) -> bool:
         return bool(self._pins) and self._pins[0] is self._blood_pin
+
+    def _add_sash(self, body, panel, side: str, setting: str):
+        """Drag handle on the map side of panel that sets its width, stored
+        in the settings under setting."""
+        sash = tk.Frame(body, width=6, cursor="sb_h_double_arrow", bg=_BACKGROUND_HEX)
+        sash.pack(side=side, fill=tk.Y)
+        start: dict[str, float] = {}
+
+        def press(event):
+            start["x"] = event.x_root
+            start["w"] = panel.cget("width")
+
+        def drag(event):
+            if not start:
+                return
+            scale = panel._get_widget_scaling()
+            moved = (event.x_root - start["x"]) / scale
+            width = start["w"] + (moved if side == tk.LEFT else -moved)
+            panel.configure(width=max(_PANEL_MIN, min(_PANEL_MAX, round(width))))
+
+        def release(_event):
+            if start:
+                start.clear()
+                _store_panel_width(setting, panel.cget("width"))
+
+        sash.bind("<ButtonPress-1>", press)
+        sash.bind("<B1-Motion>", drag)
+        sash.bind("<ButtonRelease-1>", release)
+
+    def _go_to_player(self):
+        """Show the character's map and center on the character."""
+        if not self._player:
+            return
+        map_no, mx, my = self._player
+        self._show_map(map_no)
+        self._center_on(mx, my, max(self._zoom, self._fit_zoom() * 4))
+
+    def _go_to_bloodstain(self):
+        """Show the bloodstain's map, center on it and select it."""
+        if self._bloodstain is None:
+            return
+        map_no, mx, my = self._bloodstain[:3]
+        self._show_map(map_no)
+        self._center_on(mx, my, max(self._zoom, self._fit_zoom() * 4))
+        self._select_bloodstain()
 
     def _select_bloodstain(self):
         """Select the bloodstain at its saved position; Teleport Here moves

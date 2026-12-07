@@ -157,35 +157,9 @@ class CharacterMetrics:
 
             for item in metrics_list:
                 metrics[item["character_id"]] = {
-                    "likes": 0,  # Will be overwritten by action counts
+                    "likes": item.get("likes", 0),
                     "downloads": item.get("downloads", 0),
                 }
-
-            # Count likes and downloads from character_actions table
-            # (since character_metrics.likes is not being updated by triggers)
-            actions_list = supabase_api.select(
-                "character_actions", "character_id, action_type", in_=id_filter
-            )
-
-            action_counts: dict[str, dict[str, int]] = {}
-            for action in actions_list:
-                char_id = action["character_id"]
-                action_type = action["action_type"]
-
-                if char_id not in action_counts:
-                    action_counts[char_id] = {"like": 0, "download": 0}
-
-                if action_type in action_counts[char_id]:
-                    action_counts[char_id][action_type] += 1
-
-            for char_id, counts in action_counts.items():
-                if char_id not in metrics:
-                    metrics[char_id] = {"likes": 0, "downloads": 0}
-
-                metrics[char_id]["likes"] = counts["like"]
-                metrics[char_id]["downloads"] = max(
-                    metrics[char_id]["downloads"], counts["download"]
-                )
 
             return metrics
 

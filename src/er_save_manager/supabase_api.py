@@ -2,7 +2,7 @@
 Minimal PostgREST client for the community Supabase project.
 
 Covers the calls the sharing and metrics modules make (select with eq/in
-filters, insert, rpc) over plain HTTP, with the anon key and no
+filters, insert, rpc) over plain HTTP, with the publishable key and no
 authentication. Raises SupabaseError on any non-2xx response; the message
 carries the response body, so callers can match PostgREST error text such
 as "duplicate key".
@@ -15,11 +15,8 @@ from typing import Any
 import requests
 
 SUPABASE_URL = "https://rnsrvcfjzsgrgiwvsbub.supabase.co"
-SUPABASE_ANON_KEY = (
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6"
-    "InJuc3J2Y2ZqenNncmdpd3ZzYnViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0NjM5"
-    "ODgsImV4cCI6MjA4NTAzOTk4OH0.W54LjC-aJs5RgWSQ0O2-UhY6S2kGco9Ra6AgvgJfXHo"
-)
+# Publishable key: safe to ship, gives the anon role only
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable__3TBdgRBADaZQW9O8Re1yg_f0ePpW_u"
 
 TIMEOUT = 15
 
@@ -32,10 +29,7 @@ class SupabaseError(Exception):
 
 
 def _headers() -> dict[str, str]:
-    return {
-        "apikey": SUPABASE_ANON_KEY,
-        "Authorization": f"Bearer {SUPABASE_ANON_KEY}",
-    }
+    return {"apikey": SUPABASE_PUBLISHABLE_KEY}
 
 
 def _quote(value: Any) -> str:
