@@ -99,6 +99,10 @@ def test_ds_appearance_slots_round_trip():
     data = adapter.read_slot(0)
     assert adapter.read_slot(1) is None
     assert adapter.appearance_problem(data) is None
+    from er_save_manager.community_dropbox import body_type_tag
+
+    assert body_type_tag("ds1", data) == "male"
+    assert body_type_tag("er", data) is None
     assert adapter.appearance_problem({"format": "nope"})
     assert adapter.write_slot(data, 0)
     assert applied[0][0] == 0

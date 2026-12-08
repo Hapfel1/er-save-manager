@@ -90,6 +90,33 @@ def problems(sub: Submission) -> list[str]:
     return out
 
 
+def body_type_tag(game: str, appearance: object) -> str | None:
+    """ "male" (Type A) or "female" (Type B) read from a DS appearance dict, the
+    community tag for the body type; None for ER or unreadable data."""
+    try:
+        if game == "ds1":
+            from er_save_manager.games.DSR.appearance import Appearance
+
+            # Stored 1 = Type A, 0 = Type B
+            body = Appearance.from_json(appearance).body_type
+            return {1: "male", 0: "female"}.get(body)
+        if game == "ds3":
+            from er_save_manager.games.DS3.appearance import Appearance
+
+            # Stored 1 = Type A, 0 = Type B
+            body = Appearance.from_json(appearance).body_type
+            return {1: "male", 0: "female"}.get(body)
+        if game == "ds2":
+            from er_save_manager.games.DS2.appearance import GENDER, Appearance
+
+            # Gender byte: 0 = Type A, 1 = Type B
+            block = Appearance.from_json(appearance).block
+            return {0: "male", 1: "female"}.get(block[GENDER])
+    except (ValueError, IndexError, TypeError):
+        return None
+    return None
+
+
 def prepare_image(path: str) -> tuple[bytes, str, str]:
     """(bytes, extension, mime) of an image file, re-encoded as JPEG and scaled
     to IMAGE_MAX_SIDE. Raises DropBoxError for unreadable files."""

@@ -20,7 +20,12 @@ from er_save_manager.ui.dialogs.community_dialogs import (
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import guard_before_write
 from er_save_manager.ui.toast import notify
-from er_save_manager.ui.utils import bind_mousewheel, patch_combo_scroll, pick_file
+from er_save_manager.ui.utils import (
+    bind_mousewheel,
+    patch_combo_scroll,
+    pick_file,
+    trace_variable,
+)
 
 try:
     from PIL import Image
@@ -97,6 +102,8 @@ class AppearanceAdapter(BrowserAdapter):
     apply_text = "Apply to Slot"
     contribute_slot_title = "1) Select appearance preset slot"
     slot_hint = "Slots from the in-game 'Detailed Appearance' menu"
+    # The body type tag is read from the appearance instead of a checkbox
+    reads_body_type = False
 
     def __init__(self, appearance_tab):
         self.appearance_tab = appearance_tab
@@ -490,7 +497,16 @@ class AppearanceAdapter(BrowserAdapter):
                     dropdown_font=ds.FONT,
                     state="readonly",
                 )
-            ).pack(anchor=ctk.W, pady=(0, 20))
+            ).pack(anchor=ctk.W, pady=(0, 4 if self.reads_body_type else 20))
+            if self.reads_body_type:
+                self.body_type_label = ctk.CTkLabel(
+                    left_col, text="", font=ds.SMALL, text_color=ds.MUTED
+                )
+                self.body_type_label.pack(anchor=ctk.W, pady=(0, 16))
+                trace_variable(
+                    self.contrib_slot_var, "w", lambda *_a: self._show_body_type()
+                )
+                self._show_body_type()
 
         ctk.CTkLabel(
             left_col, text="2) Add images (face & body required)", font=ds.TITLE
@@ -576,6 +592,19 @@ class AppearanceAdapter(BrowserAdapter):
                 width=150,
             ).pack(side=ctk.RIGHT, padx=(0, 8))
 
+    def _show_body_type(self) -> None:
+        from er_save_manager.community_dropbox import body_type_tag
+
+        slot = self._slot_index(self.contrib_slot_var)
+        body = None
+        if slot is not None and self.save_loaded():
+            try:
+                body = body_type_tag(self.game, self.read_slot(slot))
+            except Exception:
+                body = None
+        text = f"Body type: {tag_label(body)} (read from the character)" if body else ""
+        self.body_type_label.configure(text=text)
+
     def _file_selector(
         self,
         parent,
@@ -631,7 +660,7 @@ class AppearanceAdapter(BrowserAdapter):
             (preset_name, "Preset name is required"),
             (author, "Author name is required"),
             (description, "Description is required"),
-            (selected_tags, "At least one tag is required"),
+            (selected_tags or self.reads_body_type, "At least one tag is required"),
         ):
             if not value:
                 CTkMessageBox.showerror("Missing Information", text, parent=self.dialog)
@@ -659,6 +688,15 @@ class AppearanceAdapter(BrowserAdapter):
                 parent=self.dialog,
             )
             return
+
+        if self.reads_body_type:
+            from er_save_manager.community_dropbox import body_type_tag
+
+            # The body type tag comes from the data, not from a checkbox
+            body = body_type_tag(self.game, appearance_data)
+            selected_tags = [t for t in selected_tags if t.lower() not in _TAG_LABELS]
+            if body:
+                selected_tags.insert(0, body)
 
         if not via_github:
             from er_save_manager.community_dropbox import Submission
