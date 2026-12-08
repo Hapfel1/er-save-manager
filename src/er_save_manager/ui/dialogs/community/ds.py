@@ -242,9 +242,8 @@ class DSAppearanceAdapter(AppearanceAdapter):
     contribute_slot_title = "1) Select character"
     slot_hint = "The appearance of this character is shared"
     filter_values = ["Type A", "Type B"]
+    reads_body_type = True
     contribute_tags = [
-        "male",
-        "female",
         "cosplay",
         "original",
         "fantasy",
