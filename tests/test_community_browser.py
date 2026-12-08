@@ -87,6 +87,7 @@ def test_ds_appearance_slots_round_trip():
     applied = []
     host = DSHost(
         get_save=lambda: SimpleNamespace(characters=[char, None]),
+        get_save_path=lambda: None,
         apply_appearance=lambda slot, app: applied.append((slot, app)) or True,
         character_tab=None,
     )
@@ -102,3 +103,31 @@ def test_ds_appearance_slots_round_trip():
     assert adapter.write_slot(data, 0)
     assert applied[0][0] == 0
     assert applied[0][1] == dsr_app.Appearance.from_character(char)
+
+
+def test_character_mods():
+    from er_save_manager.ui.dialogs.community.characters import (
+        SEAMLESS,
+        entry_mods,
+        parse_mods,
+    )
+
+    assert parse_mods(" Randomizer , seamless co-op,,  Item  Swap ", True) == [
+        SEAMLESS,
+        "Randomizer",
+        "Item Swap",
+    ]
+    assert parse_mods("", False) == []
+    adapter = _adapter(ERCharacterAdapter, "ds3", {})
+    chars = [
+        {"id": "character_001", "name": "a"},
+        {"id": "character_002", "name": "b", "mods": [SEAMLESS]},
+        {"id": "character_003", "name": "c", "mods": [SEAMLESS, "Randomizer"]},
+    ]
+    for value, ids in (
+        ("Vanilla", ["character_001"]),
+        (SEAMLESS, ["character_002", "character_003"]),
+        ("Other mods", ["character_003"]),
+    ):
+        assert [c["id"] for c in chars if adapter.matches(c, "", value)] == ids
+    assert entry_mods({"mods": "x"}) == []
