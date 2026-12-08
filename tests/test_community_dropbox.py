@@ -1,6 +1,7 @@
 import io
 import json
 import zipfile
+from datetime import datetime, timedelta
 
 import pytest
 from PIL import Image
@@ -85,4 +86,24 @@ def test_submit_flow_and_validation(tmp_path, monkeypatch):
 
     monkeypatch.setattr(supabase_api, "rpc", refuse)
     with pytest.raises(cd.DropBoxError, match="Try again later"):
+        cd.report("er", "appearance", "preset_001", "stolen")
+
+    until = "2026-12-09T15:00:00Z"
+    local = datetime.fromisoformat("2026-12-09T15:00:00+00:00").astimezone()
+    assert cd.retry_time(until, local) == local.strftime("%H:%M")
+    assert cd.retry_time(until, local + timedelta(days=2)) == local.strftime(
+        "%d %b %H:%M"
+    )
+    assert cd.retry_time(None) is None and cd.retry_time("soon") is None
+
+    def refuse_until(fn, params):
+        raise supabase_api.SupabaseError(
+            'HTTP 400: {"code":"P0001","message":"rate limit exceeded",'
+            f'"hint":"{until}"}}'
+        )
+
+    monkeypatch.setattr(supabase_api, "rpc", refuse_until)
+    with pytest.raises(
+        cd.DropBoxError, match=f"Try again after {cd.retry_time(until)}"
+    ):
         cd.report("er", "appearance", "preset_001", "stolen")

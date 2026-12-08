@@ -92,6 +92,7 @@ class AppearanceShareCard:
         on_export: Callable[[], None],
         on_import: Callable[[], None],
         show_toast: Callable[[str], None],
+        on_community: Callable[[], None] | None = None,
     ) -> None:
         self._body = body
         self._source = source
@@ -125,6 +126,10 @@ class AppearanceShareCard:
         ds.button(io, "Import from JSON", on_import, primary=False, width=140).pack(
             side="left"
         )
+        if on_community is not None:
+            ds.button(io, "Browse Community Presets", on_community, width=200).pack(
+                side="left", padx=(8, 0)
+            )
 
     def refresh(self) -> None:
         save = self._get_save()

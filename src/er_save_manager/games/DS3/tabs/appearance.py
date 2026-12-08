@@ -159,12 +159,15 @@ class DS3AppearanceTab:
         parent,
         get_save,
         show_toast,
+        open_community=None,
     ) -> None:
         self.parent = parent
         self._get_save = get_save
         # Slot of the character shown, -1 when none
         self._slot = -1
         self._show_toast = show_toast
+        # Opens the community preset browser, None to leave the button out
+        self._open_community = open_community
         # The FACE block being edited; None until a character is loaded.
         self.face: bytes | None = None
         self._tracker = FieldTracker(self._state)
@@ -325,6 +328,7 @@ class DS3AppearanceTab:
             on_export=self._export_json,
             on_import=self._import_json,
             show_toast=self._show_toast,
+            on_community=self._open_community,
         )
 
     def _fill_group(self, page, grp, heading: bool = True) -> None:
