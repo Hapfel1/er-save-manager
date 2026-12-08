@@ -61,12 +61,15 @@ class DS2CharacterManagementTab:
         reload_save,
         show_toast,
         is_game_running=None,
+        open_community=None,
     ) -> None:
         self.parent = parent
         self.get_save = get_save
         self.get_save_path = get_save_path
         self.reload_save = reload_save
         self.show_toast = show_toast
+        # Opens the community character browser, None to leave the bar out
+        self._open_community = open_community
         self.is_game_running = is_game_running
 
         self.operation_var = None
@@ -94,6 +97,11 @@ class DS2CharacterManagementTab:
         ctk.CTkLabel(
             scroll_frame, text="Character Management", font=("Inter", 16, "bold")
         ).pack(pady=10)
+
+        if self._open_community is not None:
+            from er_save_manager.ui.dialogs.community_dialogs import library_bar
+
+            library_bar(scroll_frame, self._open_community)
 
         selector_frame = ctk.CTkFrame(scroll_frame, corner_radius=10)
         selector_frame.pack(fill="x", padx=20, pady=10)

@@ -13,6 +13,7 @@ import json
 import re
 import zipfile
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from er_save_manager import supabase_api
@@ -120,14 +121,30 @@ def character_package(character_file: Path, metadata: dict) -> bytes:
     return data
 
 
+def retry_time(hint: object, now: datetime | None = None) -> str | None:
+    """Local "HH:MM" (or "DD Mon HH:MM" on another day) of an ISO 8601 UTC
+    rate-limit hint, None when the hint is not a time."""
+    if not isinstance(hint, str):
+        return None
+    try:
+        until = datetime.fromisoformat(hint.replace("Z", "+00:00")).astimezone()
+    except ValueError:
+        return None
+    now = now or datetime.now().astimezone()
+    return until.strftime("%H:%M" if until.date() == now.date() else "%d %b %H:%M")
+
+
 def _server_message(exc: supabase_api.SupabaseError) -> str:
     text = str(exc)
     try:
-        message = json.loads(text.split(": ", 1)[1]).get("message", "")
+        body = json.loads(text.split(": ", 1)[1])
+        message = body.get("message", "")
     except (IndexError, ValueError, AttributeError):
-        message = ""
+        body, message = {}, ""
     if "rate limit" in message:
-        return "Too many submissions or reports from this network. Try again later."
+        until = retry_time(body.get("hint"))
+        when = f"after {until}" if until else "later"
+        return f"Too many submissions or reports from this network. Try again {when}."
     if message:
         return message
     return f"The community server did not accept the request ({text[:120]})"

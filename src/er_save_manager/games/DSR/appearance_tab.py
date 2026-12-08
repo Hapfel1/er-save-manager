@@ -45,12 +45,15 @@ class DSRAppearanceTab:
         parent,
         get_dsr_save,
         show_toast,
+        open_community=None,
     ) -> None:
         self.parent = parent
         self._get_dsr_save = get_dsr_save
         # Slot of the character shown, -1 when none
         self._slot = -1
         self._show_toast = show_toast
+        # Opens the community preset browser, None to leave the button out
+        self._open_community = open_community
         self._tracker = FieldTracker(self._state)
         self._coeffs: list[float] = [0.0] * 100
         self._sliders: list[tuple[FaceControl, ctk.CTkSlider, tk.StringVar]] = []
@@ -179,6 +182,7 @@ class DSRAppearanceTab:
             on_export=self._export_json,
             on_import=self._import_json,
             show_toast=self._show_toast,
+            on_community=self._open_community,
         )
 
     def _build_face(self, parent):

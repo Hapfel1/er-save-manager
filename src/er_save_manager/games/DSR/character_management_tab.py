@@ -39,12 +39,15 @@ class DSRCharacterManagementTab:
         reload_callback,
         show_toast,
         is_game_running=None,
+        open_community=None,
     ) -> None:
         self.parent = parent
         self._get_save = get_dsr_save
         self._get_save_path = get_save_path
         self._reload = reload_callback
         self._show_toast = show_toast
+        # Opens the community character browser, None to leave the bar out
+        self._open_community = open_community
         self.is_game_running = is_game_running
 
         self._operation_var = None
@@ -75,6 +78,11 @@ class DSRCharacterManagementTab:
             font=("Inter", 11),
             text_color=("gray40", "gray70"),
         ).pack(pady=5)
+
+        if self._open_community is not None:
+            from er_save_manager.ui.dialogs.community_dialogs import library_bar
+
+            library_bar(scroll, self._open_community)
 
         selector = ctk.CTkFrame(scroll, corner_radius=10)
         selector.pack(fill=tk.X, padx=20, pady=10)

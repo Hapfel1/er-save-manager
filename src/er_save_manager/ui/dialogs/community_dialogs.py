@@ -239,3 +239,19 @@ def terms_check(parent, variable: ctk.BooleanVar) -> ctk.CTkFrame:
     label.pack(side=tk.LEFT, fill=tk.X, expand=True)
     label.bind("<Button-1>", lambda _e: variable.set(not variable.get()))
     return row
+
+
+def library_bar(parent, command: Callable[[], None]) -> ctk.CTkFrame:
+    """Browse Character Library bar of a Character Management tab."""
+    bar = ctk.CTkFrame(parent, corner_radius=10)
+    bar.pack(fill=tk.X, padx=20, pady=(10, 5))
+    ctk.CTkButton(
+        bar, text="Browse Character Library", command=command, width=250, height=40
+    ).pack(side=tk.LEFT, padx=15, pady=10)
+    ctk.CTkLabel(
+        bar,
+        text="Download complete character builds from the community",
+        font=("Inter", 11),
+        text_color=("gray40", "gray70"),
+    ).pack(side=tk.LEFT, padx=(10, 15))
+    return bar

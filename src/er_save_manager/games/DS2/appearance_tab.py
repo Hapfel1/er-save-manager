@@ -45,12 +45,15 @@ class DS2AppearanceTab:
         parent,
         get_save,
         show_toast,
+        open_community=None,
     ) -> None:
         self.parent = parent
         self._get_save = get_save
         # Slot of the character shown, -1 when none
         self._slot = -1
         self._show_toast = show_toast
+        # Opens the community preset browser, None to leave the button out
+        self._open_community = open_community
         # The appearance block being edited; None until a character is loaded.
         self.block: bytes | None = None
         self._tracker = FieldTracker(self._state)
@@ -86,6 +89,7 @@ class DS2AppearanceTab:
             on_export=self._export_json,
             on_import=self._import_json,
             show_toast=self._show_toast,
+            on_community=self._open_community,
         )
         yield
 

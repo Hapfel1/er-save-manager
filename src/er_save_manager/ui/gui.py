@@ -2139,6 +2139,7 @@ class SaveManagerGUI:
                 reload_callback=self.reload_save,
                 show_toast=self.show_toast,
                 is_game_running=lambda: self._game_blocks(profile),
+                open_community=lambda: self.open_community_browser("character"),
             )
             self._build_tab("Character Management", self.ds3_char_mgmt_tab.setup_ui)
 
@@ -2166,7 +2167,12 @@ class SaveManagerGUI:
                     (
                         "Appearance",
                         lambda p: DS3AppearanceTab(
-                            p, lambda: self.ds3_save, self.show_toast
+                            p,
+                            lambda: self.ds3_save,
+                            self.show_toast,
+                            open_community=lambda: self.open_community_browser(
+                                "appearance"
+                            ),
                         ),
                     )
                 ],
@@ -2277,6 +2283,7 @@ class SaveManagerGUI:
                 ),
                 show_toast=self.show_toast,
                 is_game_running=lambda: self._game_blocks(profile),
+                open_community=lambda: self.open_community_browser("character"),
             )
             self._build_tab("Character Management", self.ds2_management_tab.setup_ui)
 
@@ -2318,7 +2325,12 @@ class SaveManagerGUI:
                     (
                         "Appearance",
                         lambda p: DS2AppearanceTab(
-                            p, lambda: self.ds2_save, self.show_toast
+                            p,
+                            lambda: self.ds2_save,
+                            self.show_toast,
+                            open_community=lambda: self.open_community_browser(
+                                "appearance"
+                            ),
                         ),
                     )
                 ],
@@ -2477,6 +2489,7 @@ class SaveManagerGUI:
                 reload_callback=self.reload_save,
                 show_toast=self.show_toast,
                 is_game_running=lambda: self._game_blocks(profile),
+                open_community=lambda: self.open_community_browser("character"),
             )
             self._build_tab("Character Management", self.dsr_char_mgmt_tab.setup_ui)
 
@@ -2498,7 +2511,12 @@ class SaveManagerGUI:
                     (
                         "Appearance",
                         lambda p: DSRAppearanceTab(
-                            p, lambda: self.dsr_save, self.show_toast
+                            p,
+                            lambda: self.dsr_save,
+                            self.show_toast,
+                            open_community=lambda: self.open_community_browser(
+                                "appearance"
+                            ),
                         ),
                     )
                 ],
