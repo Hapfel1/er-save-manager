@@ -1342,6 +1342,7 @@ class SaveManagerGUI:
         game, _appearance_attr, char_attr = entry
         host = DSHost(
             get_save=self._active_save,
+            get_save_path=lambda: str(self.save_path) if self.save_path else None,
             apply_appearance=self._apply_community_appearance,
             character_tab=getattr(self, char_attr),
         )

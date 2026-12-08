@@ -48,6 +48,29 @@ def _ng_text(character: dict[str, Any], hide_ng: bool) -> str:
     return f" (NG+{ng_plus})" if ng_plus > 0 else ""
 
 
+SEAMLESS = "Seamless Co-op"
+MODS_MAX, MOD_NAME_MAX = 8, 40
+
+
+def entry_mods(character: dict[str, Any]) -> list[str]:
+    """Mods an index entry or its metadata lists."""
+    mods = character.get("mods")
+    if not isinstance(mods, list):
+        return []
+    return [m for m in mods if isinstance(m, str) and m]
+
+
+def parse_mods(text: str, seamless: bool) -> list[str]:
+    """Mod list of a submission: Seamless Co-op first for a .co2 save, then
+    the typed names, without duplicates."""
+    mods = [SEAMLESS] if seamless else []
+    for name in text.split(","):
+        name = " ".join(name.split())[:MOD_NAME_MAX]
+        if name and name.lower() not in {m.lower() for m in mods}:
+            mods.append(name)
+    return mods[:MODS_MAX]
+
+
 class CharacterAdapter(BrowserAdapter):
     """Character files: stats preview, import into a slot, contribute a slot."""
 
@@ -59,7 +82,7 @@ class CharacterAdapter(BrowserAdapter):
     noun_plural = "characters"
     unnamed = "Unnamed"
 
-    filter_values: list[str] = []
+    filter_values = ["Vanilla", SEAMLESS, "Other mods"]
     filter_width = 150
     sort_values = ["Recent", "Likes", "Downloads", "Name", "Level"]
     cell_height = 214
@@ -114,13 +137,19 @@ class CharacterAdapter(BrowserAdapter):
         """Write the character file into slot, return the character name."""
         raise NotImplementedError
 
+    def save_path(self) -> str:
+        """Path of the loaded save; a .co2 file means Seamless Co-op."""
+        return ""
+
     def card_tags(self, character: dict[str, Any]) -> list[str]:
         """Short labels for the grid card (DLC, mods)."""
-        return []
+        mods = entry_mods(character)
+        return [", ".join(mods)] if mods else []
 
     def notes(self, character: dict[str, Any]) -> list[tuple[str, str]]:
         """(text, color) lines shown under the preview and in the import prompt."""
-        return []
+        mods = entry_mods(character)
+        return [(f"Made with mods: {', '.join(mods)}", ds.WARNING)] if mods else []
 
     def build_contribute_extra(self, parent) -> None:
         """Game-specific fields above the submit button."""
@@ -145,6 +174,13 @@ class CharacterAdapter(BrowserAdapter):
             )
             if search not in searchable:
                 return False
+        mods = entry_mods(entry)
+        if filter_value == "Vanilla":
+            return not mods
+        if filter_value == SEAMLESS:
+            return SEAMLESS in mods
+        if filter_value == "Other mods":
+            return any(m != SEAMLESS for m in mods)
         return True
 
     def sort_key(self, mode: str, entry: dict[str, Any]):
@@ -667,6 +703,19 @@ class CharacterAdapter(BrowserAdapter):
         self.char_tags_var = ctk.StringVar()
         self.labeled_entry(left, "Tags (comma-separated):", self.char_tags_var)
 
+        self.other_mods_var = ctk.StringVar()
+        self.labeled_entry(
+            left, "Other mods (comma-separated, optional):", self.other_mods_var
+        )
+        if self.seamless_save():
+            ctk.CTkLabel(
+                left,
+                text=f"{SEAMLESS} is listed as a mod: the save is a .co2 file.",
+                font=ds.SMALL,
+                text_color=ds.MUTED,
+                anchor="w",
+            ).pack(fill=ctk.X, pady=(0, 12))
+
         ctk.CTkLabel(right, text="Screenshots (required):", font=ds.TITLE).pack(
             anchor=ctk.W, pady=(0, 6)
         )
@@ -738,6 +787,9 @@ class CharacterAdapter(BrowserAdapter):
         file_label.pack(side=ctk.LEFT, fill=ctk.X, expand=True)
         return file_label
 
+    def seamless_save(self) -> bool:
+        return self.save_path().lower().endswith(".co2")
+
     @staticmethod
     def labeled_entry(parent, label: str, var: ctk.StringVar) -> None:
         ctk.CTkLabel(parent, text=label, font=ds.FONT).pack(anchor=ctk.W, pady=(0, 4))
@@ -793,6 +845,9 @@ class CharacterAdapter(BrowserAdapter):
 
             metadata = self.extract_metadata(slot_index)
             self.contribute_metadata(metadata)
+            metadata["mods"] = parse_mods(
+                self.other_mods_var.get(), self.seamless_save()
+            )
 
             temp_dir = Path(tempfile.gettempdir()) / "er_character_export"
             temp_dir.mkdir(exist_ok=True)
@@ -875,7 +930,7 @@ def _has_overhaul(character: dict[str, Any]) -> bool:
 
 class ERCharacterAdapter(CharacterAdapter):
     game = "er"
-    filter_values = ["Overhaul Mod", "No Overhaul"]
+    filter_values = ["Overhaul Mod", "No Overhaul", SEAMLESS, "Other mods"]
     stat_names = [
         "vigor",
         "mind",
@@ -929,6 +984,9 @@ class ERCharacterAdapter(CharacterAdapter):
             return not _has_overhaul(entry)
         return True
 
+    def save_path(self) -> str:
+        return str(getattr(self.save_file, "_original_filepath", "") or "")
+
     def card_tags(self, character: dict[str, Any]) -> list[str]:
         tags = []
         if character.get("has_dlc"):
@@ -942,7 +1000,7 @@ class ERCharacterAdapter(CharacterAdapter):
             version = mod_info.get("version", "")
             name = mod_info.get("name", "Mod")
             tags.append(f"{name} {version}" if version else name)
-        return tags
+        return tags + super().card_tags(character)
 
     def notes(self, character: dict[str, Any]) -> list[tuple[str, str]]:
         notes = []
@@ -951,7 +1009,7 @@ class ERCharacterAdapter(CharacterAdapter):
         mod_text = _mod_text(character, "Requires Convergence mod")
         if mod_text:
             notes.append((mod_text, ds.WARNING))
-        return notes
+        return notes + super().notes(character)
 
     def import_warnings(self, character: dict[str, Any]) -> list[str]:
         warnings = super().import_warnings(character)

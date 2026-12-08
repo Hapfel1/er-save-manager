@@ -31,6 +31,7 @@ class DSHost:
     """What the DS adapters need from the main window."""
 
     get_save: Callable[[], Any]
+    get_save_path: Callable[[], str | None]
     # Stage the appearance on the Appearance page of slot and Apply All
     apply_appearance: Callable[[int, Any], bool]
     # Character Management tab with import_file(path, slot, parent) -> bool
@@ -310,6 +311,9 @@ class DSCharacterAdapter(CharacterAdapter):
         self.file_suffix = self.spec.file_suffix
         self.window_title = f"Community Character Library - {self.spec.title}"
         super().__init__(host.character_tab, host.get_save())
+
+    def save_path(self) -> str:
+        return str(self.host.get_save_path() or "")
 
     def slot_display_names(self) -> list[str]:
         labels = _slot_labels(self.spec, self.host.get_save())
