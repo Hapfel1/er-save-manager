@@ -64,7 +64,7 @@
   },
   {
    "map": "m10_01",
-   "label": "Door",
+   "label": "Door 1",
    "keys": [],
    "flags": [
     61010512
@@ -72,7 +72,7 @@
   },
   {
    "map": "m10_01",
-   "label": "Door",
+   "label": "Door 2",
    "keys": [],
    "flags": [
     61010513

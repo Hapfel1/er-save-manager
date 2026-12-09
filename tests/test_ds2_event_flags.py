@@ -1,5 +1,5 @@
-"""DS2 event flag storage: global flags, their partial second copy and the
-per-map flag blocks."""
+"""DS2 event flag storage: global flags, the per-map flag blocks and their
+second copies."""
 
 from __future__ import annotations
 
@@ -45,8 +45,17 @@ def test_map_flags():
     data, flags = _flags()
     flags.set_flag(110000170, True)
     # m10_10 is the second record, so the second 25-byte block
-    assert data[MAP_BLOCKS + 25 + 170 // 8] == 0x80 >> (170 % 8)
+    offset = MAP_BLOCKS + 25 + 170 // 8
+    assert data[offset] == data[offset + COPY_DISTANCE] == 0x80 >> (170 % 8)
     assert flags.get_flag(110000170)
+    # A zero copy of a block that holds flags stays zero
+    flags.set_flag(110000171, True)
+    data[offset + COPY_DISTANCE] = 0
+    flags.set_flag(110000000, True)
+    assert data[MAP_BLOCKS + 25] == 0x80
+    assert not any(
+        data[MAP_BLOCKS + 25 + COPY_DISTANCE : MAP_BLOCKS + 50 + COPY_DISTANCE]
+    )
     # m10_00 has no record
     assert not flags.is_stored(104000050)
 

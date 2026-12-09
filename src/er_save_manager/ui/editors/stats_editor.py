@@ -19,6 +19,7 @@ from er_save_manager.data.grace_data import (
     grace_from_last_rested,
     last_rested_grace_value,
 )
+from er_save_manager.editors import flasks
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import FieldTracker, StageError
 from er_save_manager.ui.utils import (
@@ -179,6 +180,13 @@ class StatsEditor:
         self.scadutree_blessing_var = None
         self.revered_spirit_ash_var = None
         self.memory_stone_var = None
+        self.crimson_var = None
+        self.cerulean_var = None
+        self._flask_entries: list[ctk.CTkEntry] = []
+        self._flask_label = None
+        # Charges the character owns, and why the split cannot be edited
+        self._flask_total = 0
+        self._flask_block = ""
         # Field name -> (variable, limit, label, hint) for the 0..limit fields;
         # the label shows the hint, or the error while the value is invalid.
         self._range_fields: dict[str, tuple[tk.StringVar, int, ctk.CTkLabel, str]] = {}
@@ -200,6 +208,8 @@ class StatsEditor:
                 "scadutree": "Scadutree Blessing",
                 "revered_spirit_ash": "Revered Spirit Ash Blessing",
                 "memory_stones": "Memory Stones",
+                "flask_crimson": "Crimson flask charges",
+                "flask_cerulean": "Cerulean flask charges",
                 "matchmaking": "Matchmaking level",
             },
         )
@@ -492,6 +502,45 @@ class StatsEditor:
             self._range_fields[key] = (var, limit, hint, f"0-{limit}")
             trace_variable(var, "w", lambda *_a, k=key: self._on_range_change(k))
 
+        # Flask charge split
+        flask_frame = ctk.CTkFrame(self.frame, fg_color=("gray86", "gray25"))
+        flask_frame.pack(fill=ctk.X, pady=5, padx=10)
+
+        ctk.CTkLabel(
+            flask_frame,
+            text="Flask charges",
+            font=("Inter", 12, "bold"),
+            text_color=("black", "white"),
+        ).grid(row=0, column=0, columnspan=3, sticky=ctk.W, padx=5, pady=(5, 0))
+
+        self.crimson_var = tk.StringVar(value="0")
+        self.cerulean_var = tk.StringVar(value="0")
+        self._flask_entries = []
+        for row, (label, var) in enumerate(
+            (
+                ("Flask of Crimson Tears:", self.crimson_var),
+                ("Flask of Cerulean Tears:", self.cerulean_var),
+            ),
+            start=1,
+        ):
+            ctk.CTkLabel(flask_frame, text=label, text_color=("black", "white")).grid(
+                row=row, column=0, sticky=ctk.W, padx=5, pady=5
+            )
+            entry = ctk.CTkEntry(flask_frame, textvariable=var, width=80)
+            entry.grid(row=row, column=1, sticky=ctk.W, padx=5, pady=5)
+            self._flask_entries.append(entry)
+            trace_variable(var, "w", lambda *_a: self._on_flask_change())
+        self._flask_label = ctk.CTkLabel(
+            flask_frame,
+            text="",
+            text_color=("gray50", "gray70"),
+            font=("Inter", 9),
+            justify="left",
+        )
+        self._flask_label.grid(
+            row=1, column=2, rowspan=2, sticky=ctk.W, padx=5, pady=(5, 10)
+        )
+
         # Last rested grace
         grace_frame = ctk.CTkFrame(self.frame, fg_color=("gray86", "gray25"))
         grace_frame.pack(fill=ctk.X, pady=5, padx=10)
@@ -674,6 +723,7 @@ class StatsEditor:
         self.scadutree_blessing_var.set(str(char.scadutree_blessing))
         self.revered_spirit_ash_var.set(str(char.revered_spirit_ash_blessing))
         self.memory_stone_var.set(str(char.memory_stone_count))
+        self._load_flasks(save_file, slot_idx)
         self._refresh_matchmaking_min(slot)
         for attr, label in self._online_labels.items():
             label.configure(text=f"{getattr(char, attr):,}")
@@ -692,6 +742,8 @@ class StatsEditor:
             "great_rune": self.great_rune_id_var,
             "grace_region": self.grace_region_var,
             "grace": self.last_grace_var,
+            "flask_crimson": self.crimson_var,
+            "flask_cerulean": self.cerulean_var,
         }
         state = {}
         for key, var in variables.items():
@@ -905,6 +957,56 @@ class StatsEditor:
             text_color="red" if error else ("gray50", "gray70"),
         )
 
+    def _load_flasks(self, save_file, slot_idx: int) -> None:
+        split = flasks.read(save_file, slot_idx)
+        self._flask_total = split.total
+        if split.total == 0:
+            self._flask_block = "The character has no flask charges yet."
+        else:
+            self._flask_block = flasks.split_problem(save_file, slot_idx, split) or ""
+        self.crimson_var.set(str(split.crimson))
+        self.cerulean_var.set(str(split.cerulean))
+        state = "disabled" if self._flask_block else "normal"
+        for entry in self._flask_entries:
+            entry.configure(state=state)
+        self._on_flask_change()
+
+    def _flask_values(self) -> tuple[int, int] | None:
+        try:
+            return int(self.crimson_var.get().strip()), int(
+                self.cerulean_var.get().strip()
+            )
+        except ValueError:
+            return None
+
+    def _flask_error(self) -> str:
+        """Why the entered split is invalid, "" if it is valid."""
+        values = self._flask_values()
+        if values is None:
+            return "Charges must be whole numbers."
+        if min(values) < 0:
+            return "Charges cannot be negative."
+        if sum(values) != self._flask_total:
+            return f"Crimson and Cerulean must add up to {self._flask_total}."
+        return ""
+
+    def _on_flask_change(self) -> None:
+        if self._flask_label is None:
+            return
+        error = "" if self._flask_block else self._flask_error()
+        if self._flask_block:
+            text = self._flask_block
+        elif error:
+            text = error
+        else:
+            text = (
+                f"{self._flask_total} charges in total. Moving charges "
+                "refills both flasks, as resting at a grace does."
+            )
+        self._flask_label.configure(
+            text=text, text_color="red" if error else ("gray50", "gray70")
+        )
+
     def _range_value(self, key: str) -> int:
         return int(self._range_fields[key][0].get().strip())
 
@@ -998,6 +1100,21 @@ class StatsEditor:
         if any(self._attr_error_labels[k].cget("text") for k in _ATTR_KEYS):
             raise StageError("Fix the attributes marked in red before applying.")
 
+        loaded_split = flasks.read(save_file, slot_idx)
+        split = None
+        if not self._flask_block:
+            error = self._flask_error()
+            if error:
+                self._on_flask_change()
+                raise StageError(error)
+            split = flasks.FlaskSplit(*self._flask_values())
+            if split == loaded_split:
+                split = None
+            else:
+                problem = flasks.split_problem(save_file, slot_idx, split)
+                if problem:
+                    raise StageError(problem)
+
         try:
             runes = int(self.runes_var.get().strip())
         except ValueError:
@@ -1052,6 +1169,8 @@ class StatsEditor:
             if isinstance(save_file._raw_data, bytes):
                 save_file._raw_data = bytearray(save_file._raw_data)
             char = slot.player_game_data
+            if split is not None:
+                flasks.write(save_file, slot_idx, split)
             for key, value in stats.items():
                 setattr(char, key, value)
 

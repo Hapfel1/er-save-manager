@@ -295,6 +295,19 @@ session state that the game writes as 0.
 `int((x + 0.1) * (L + 81)^2) + 1` with `x = max(0, (L - 11) * 0.02)`. The class start level is the level of
 the CharaInitParam row of `archetype`.
 
+**Flask charges:** 0xF9 and 0xFA hold the charges allotted to each flask kind. The held inventory has one
+goods entry per kind:
+
+| Charges left | Goods id | Quantity |
+|---|---|---|
+| 1 or more | filled flask (odd id: 1001 + 2 * level Crimson, 1051 + 2 * level Cerulean) | charges left |
+| 0, or none allotted | empty flask (the even id below) | 1 |
+
+Reallocating charges at a Site of Grace rewrites 0xF9 / 0xFA and refills both entries; the entry that gains
+charges gets a new acquisition index. EquippedArmamentsAndItems quick and pouch slots hold the goods id of
+the entry and follow the switch between filled and empty. EquippedItems keeps the +0 filled flask handle
+(1001 / 1051) at every level.
+
 ### SPEffect (16 bytes, 13 entries)
 
 | Offset | Type | Field |
@@ -488,6 +501,12 @@ event 1800 sets slot 0 together with event flag 9420; event 1801 sets slot 1 to 
 Accepting the Frenzied Flame sets 9430 and 9431 together (both overrides) and flag 108. common.emevd
 event 920 clears 9431. The slot `FACE` block keeps the base appearance; the game applies the override when
 drawing the character, and only the ProfileSummary copy holds the result.
+
+**Appearance presets:** a preset (USER_DATA_10) holds a 0x14-byte header (0x08 = 1 on a used slot, 0x09
+body type), the marker and the `FACE` block from its magic up to 0x118 bytes. Loading a preset at a mirror
+copies those 0x118 bytes into the slot FaceData (0x004) and into the ProfileSummary copy. The marker, the
+padding at 0x11C, the override fields and the body type (PlayerGameData 0xB6, ProfileSummary 0x242) stay
+as they were, also when the preset header holds the other body type.
 
 ---
 

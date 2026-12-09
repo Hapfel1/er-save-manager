@@ -104,6 +104,9 @@ class AppearanceAdapter(BrowserAdapter):
     slot_hint = "Slots from the in-game 'Detailed Appearance' menu"
     # The body type tag is read from the appearance instead of a checkbox
     reads_body_type = False
+    # Contribute source for the selected character's own face, None if the
+    # game has none
+    current_face_label: str | None = None
 
     def __init__(self, appearance_tab):
         self.appearance_tab = appearance_tab
@@ -123,6 +126,10 @@ class AppearanceAdapter(BrowserAdapter):
 
     def read_slot(self, slot: int) -> dict[str, Any] | None:
         """Appearance dict of a slot, None when the slot holds none."""
+        raise NotImplementedError
+
+    def read_current_face(self) -> dict[str, Any] | None:
+        """Appearance dict of the selected character's face, None without one."""
         raise NotImplementedError
 
     def appearance_problem(self, appearance: Any) -> str | None:
@@ -469,9 +476,20 @@ class AppearanceAdapter(BrowserAdapter):
         self.contrib_slot_var = ctk.StringVar(value=labels[0] if labels else "")
         if self.slot_radios:
             slot_grid = ds.box(left_col, pady=(0, 20))
-            last_row = (len(labels) - 1) // 5
+            first = 0
+            if self.current_face_label:
+                first = 1
+                ctk.CTkRadioButton(
+                    slot_grid,
+                    text=self.current_face_label,
+                    variable=self.contrib_slot_var,
+                    value=self.current_face_label,
+                    font=ds.FONT,
+                ).grid(row=0, column=0, columnspan=5, sticky="w", padx=(12, 0), pady=10)
+            last_row = first + (len(labels) - 1) // 5
             for i, label in enumerate(labels):
                 row, col = divmod(i, 5)
+                row += first
                 ctk.CTkRadioButton(
                     slot_grid,
                     text=f"{i + 1}",
@@ -671,13 +689,20 @@ class AppearanceAdapter(BrowserAdapter):
             )
             return
 
+        from_face = (
+            self.current_face_label is not None
+            and self.contrib_slot_var.get() == self.current_face_label
+        )
         slot_index = self._slot_index(self.contrib_slot_var)
-        if not self.save_loaded() or slot_index is None:
+        if not self.save_loaded() or (slot_index is None and not from_face):
             notify(self.dialog, "No save file loaded", "warning")
             return
 
         try:
-            appearance_data = self.read_slot(slot_index)
+            if from_face:
+                appearance_data = self.read_current_face()
+            else:
+                appearance_data = self.read_slot(slot_index)
         except Exception as exc:
             appearance_data = None
             print(f"[Preset Submit] Reading the slot failed: {exc}")
@@ -747,6 +772,7 @@ class AppearanceAdapter(BrowserAdapter):
 class ERAppearanceAdapter(AppearanceAdapter):
     game = "er"
     num_slots = 15
+    current_face_label = "Current face"
 
     def slot_labels(self) -> list[str]:
         return [f"Slot {i + 1}" for i in range(self.num_slots)]
@@ -761,6 +787,9 @@ class ERAppearanceAdapter(AppearanceAdapter):
         if not presets_data or slot >= len(presets_data.presets):
             return None
         return presets_data.presets[slot].to_dict()
+
+    def read_current_face(self) -> dict[str, Any] | None:
+        return self.appearance_tab.current_face_dict()
 
     def appearance_problem(self, appearance: Any) -> str | None:
         from er_save_manager.parser.character_presets import FacePreset

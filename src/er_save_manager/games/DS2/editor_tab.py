@@ -737,8 +737,7 @@ class DS2EditorTab:
             if torch_seconds is not None:
                 character.torch_seconds = torch_seconds
             character.set_stat("level", entered_level)
-            for stat_name, value in stat_values.items():
-                character.set_stat(stat_name, value)
+            character.set_attributes(stat_values)
             added = character.sync_soul_memory()
             if added:
                 return [f"Soul memory raised by {added:,} to cover the level."]

@@ -378,11 +378,17 @@ CHR_END = 0xFFFFFFFF
 
 # Bonfire state lives in the per-map object records of each visited map, not
 # in the event flags: a 20-byte record u32 BONFIRE_RECORD_TYPE, u32 bonfire
-# entity id, u32 kindle value (0 unlit, 10 lit, 20/30/40 kindled), then state
-# bytes. A character has one record per bonfire of each map it visited.
+# entity id, u32 kindle value, then state bytes. The value is 0 unlit, 10 lit,
+# and each kindling adds 10 up to 40. Bonfires the map script registers with
+# a kindle bonus (firekeeper bonfires) start above 10. The u8 at
+# BONFIRE_STAGE_OFFSET is either 0 or value // 10. A character has one record
+# per bonfire of each map it visited.
 BONFIRE_RECORD_TYPE = 0x0B
 BONFIRE_LEVEL_OFFSET = 8
+BONFIRE_STAGE_OFFSET = 14
 BONFIRE_LIT_LEVEL = 10
+BONFIRE_LEVEL_STEP = 10
+BONFIRE_MAX_LEVEL = 40
 FLAG_SECTION_SIZE = 128
 
 # Starting stats per class: (base_level, vit, atn, end, str, dex, int, fth, res)
@@ -1450,9 +1456,15 @@ class DSRCharacter:
         return out
 
     def bonfire_bits(self, entity: int) -> set[tuple[int, int]]:
-        """The kindle value's bits; empty when the map is not visited."""
+        """Bits of the kindle value and its stage byte; empty when the map is
+        not visited."""
         off = self._bonfire_record(entity)
-        return set() if off < 0 else _u32_bits(off + BONFIRE_LEVEL_OFFSET)
+        if off < 0:
+            return set()
+        stage = off + BONFIRE_STAGE_OFFSET
+        return _u32_bits(off + BONFIRE_LEVEL_OFFSET) | {
+            (stage, 1 << bit) for bit in range(8)
+        }
 
     def ng_plus_bits(self) -> set[tuple[int, int]]:
         return _u32_bits(self._ng_cycle_offset())
@@ -1492,12 +1504,25 @@ class DSRCharacter:
     def set_bonfire_lit(self, entity: int, lit: bool) -> bool:
         """Light (kindle value 10, kept when already kindled) or unlight
         (0) a bonfire. False when its map has not been visited."""
+        level = self.bonfire_level(entity)
+        if level is None:
+            return False
+        return self.set_bonfire_level(
+            entity, (level or BONFIRE_LIT_LEVEL) if lit else 0
+        )
+
+    def set_bonfire_level(self, entity: int, level: int) -> bool:
+        """Write the kindle value (0 or 10 to 40 in steps of 10) and its
+        stage byte when that byte is in use. False when the bonfire's map
+        has not been visited."""
+        if level < 0 or level > BONFIRE_MAX_LEVEL or level % BONFIRE_LEVEL_STEP:
+            raise ValueError(f"Invalid kindle value {level}")
         off = self._bonfire_record(entity)
         if off < 0:
             return False
-        level = struct.unpack_from("<I", self._data, off + BONFIRE_LEVEL_OFFSET)[0]
-        new = (level or BONFIRE_LIT_LEVEL) if lit else 0
-        struct.pack_into("<I", self._data, off + BONFIRE_LEVEL_OFFSET, new)
+        struct.pack_into("<I", self._data, off + BONFIRE_LEVEL_OFFSET, level)
+        if self._data[off + BONFIRE_STAGE_OFFSET]:
+            self._data[off + BONFIRE_STAGE_OFFSET] = level // BONFIRE_LEVEL_STEP
         return True
 
     # --- CHR block -------------------------------------------------------- #

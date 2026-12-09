@@ -110,7 +110,10 @@ Offset  Size  Field
         +1 universal vessel: 11456 bytes; the game still writes the header
           counts and every preset that fits (97 of 100), but loads no
           presets, so the stored presets survive in the file.
-  Further variable-size world data (not parsed), then the same tail as an
+  E = end of the loadout chunk (offset + 8 + chunk_size):
+    E + 0x1F108  0xFF x 5, 6 bytes, 0xFF x 4
+    E + 0x1F128  event flag buffer, 1785 blocks of 125 bytes (event_flags.py)
+  Further world data (not parsed), then the same tail as an
   ER slot, located by a unique scan from the end of the loadout chunk:
     weather (u16 area, u16 type, u32 timer, u32 0)
     time (u32 hour, u32 minute, u32 second)
@@ -186,6 +189,7 @@ from datetime import datetime
 from pathlib import Path
 
 from er_save_manager import aes_cbc
+from er_save_manager.games.NR import event_flags
 from er_save_manager.own_writes import atomic_write
 from er_save_manager.validation.names import utf16_len
 
@@ -237,6 +241,10 @@ _SLOT_PLAY_TIME_OFFSET = 0x0C
 # Offsets relative to the end of the ItemEntry array
 _ACQ_COUNTER_REL = 0x6A  # next acquisition_id (u32)
 _LOADOUT_REL = 0x21A  # relic loadout chunk header
+_FLAGS_REL = 0x1F128  # event flag buffer, from the loadout chunk end
+# 0xFF runs a game-written slot holds before the flag buffer: (offset from
+# the buffer, length)
+_FLAGS_GUARD = ((-0x20, 5), (-0x15, 4))
 
 _SLOT_VERSION = 0x4  # u32 slot version in the slot header
 _STEAM64_MIN = 0x0110000100000000
@@ -733,6 +741,7 @@ class NightreignSlot:
     entry_offset: int = -1
     acq_counter_offset: int = -1
     steam_id_offset: int = -1  # -1 when the slot tail cannot be located
+    flags_offset: int = -1  # event flag buffer; -1 when not located
 
     # Vessel/loadout
     loadout: LoadoutInfo | None = None
@@ -765,6 +774,34 @@ class NightreignSlot:
         """Slot holds data but no relic loadout chunk where the parse expects
         it, so the parsed offsets do not match its layout."""
         return self.loadout is None and not self.is_empty()
+
+    @property
+    def flags_error(self) -> str | None:
+        """None when event flags can be read and written, else why not."""
+        if self.flags_offset >= 0:
+            return None
+        if self.loadout is None:
+            return "the slot has no relic loadout chunk to locate the flags from"
+        return "the event flag data is not where the slot layout puts it"
+
+    def _flag_pos(self, flag_id: int) -> tuple[int, int]:
+        if self.flags_offset < 0:
+            raise ValueError(f"Event flags unavailable: {self.flags_error}")
+        byte, mask = event_flags.flag_position(flag_id)
+        return self.flags_offset + byte, mask
+
+    def get_flag(self, flag_id: int) -> bool:
+        """State of flag_id. ValueError when the flags cannot be read or the
+        save does not store flag_id."""
+        byte, mask = self._flag_pos(flag_id)
+        return bool(self.decrypted[byte] & mask)
+
+    def set_flag(self, flag_id: int, on: bool) -> None:
+        byte, mask = self._flag_pos(flag_id)
+        if on:
+            self.decrypted[byte] |= mask
+        else:
+            self.decrypted[byte] &= ~mask & 0xFF
 
     @property
     def player_name(self) -> str:
@@ -1004,6 +1041,18 @@ def _find_steam_id_offset(dec: bytearray, start: int) -> int:
     return found
 
 
+def _find_flags_offset(dec: bytearray, info: LoadoutInfo) -> int:
+    """Offset of the event flag buffer, or -1 when the slot does not hold
+    it where the layout puts it."""
+    base = info.offset + 8 + info.chunk_size + _FLAGS_REL
+    if base + event_flags.buffer_size() > len(dec):
+        return -1
+    for rel, length in _FLAGS_GUARD:
+        if dec[base + rel : base + rel + length] != b"\xff" * length:
+            return -1
+    return base
+
+
 def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
     """
     Parse a decrypted character slot into a NightreignSlot.
@@ -1056,6 +1105,7 @@ def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
     if info is None:
         return slot  # empty slot or unknown chunk layout
     slot.loadout = info
+    slot.flags_offset = _find_flags_offset(dec, info)
     slot.steam_id_offset = _find_steam_id_offset(dec, info.offset + 8 + info.chunk_size)
     if info.presets_rel > info.chunk_size:
         return slot  # vessel data alone exceeds the chunk; layout unknown
