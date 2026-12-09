@@ -27,6 +27,7 @@ from er_save_manager.data.summoning_pools_data import (
 from er_save_manager.parser.event_flags import EventFlags
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui import palette
+from er_save_manager.ui.flag_range import MAX_SPAN, parse_range
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import StageError, guard_before_write
 from er_save_manager.ui.popups import reopenable
@@ -108,6 +109,9 @@ class EventFlagsTab:
         self.flag_states = {}
         self.flag_rows = {}  # flag_id -> tree row of every displayed flag
         self.current_event_flags = None
+        # Id range shown by Browse by id range, None while a category or
+        # search is shown
+        self._range = None
         self._search_after_id = None
         self._fit_job = None
         self._flag_row_px = None
@@ -123,6 +127,7 @@ class EventFlagsTab:
         self.subcategory_var.set("")
         self.subcat_combo.configure(values=[], state="disabled")
         self.search_var.set("")
+        self._range = None
 
     def refresh(self):
         """A new save: drop the old character's flags."""
@@ -348,6 +353,31 @@ class EventFlagsTab:
             search_inner, text="Clear", command=self.clear_search, width=90
         ).pack(side=tk.LEFT)
 
+        range_frame = ctk.CTkFrame(main_frame, corner_radius=10)
+        range_frame.pack(fill=tk.X, padx=15, pady=(0, 10))
+        range_inner = ctk.CTkFrame(range_frame, fg_color="transparent")
+        range_inner.pack(fill=tk.X, padx=12, pady=12)
+        ctk.CTkLabel(
+            range_inner, text="Browse by id range", font=("Inter", 12, "bold")
+        ).pack(side=tk.LEFT, padx=(0, 16))
+        ctk.CTkLabel(range_inner, text="From:").pack(side=tk.LEFT, padx=(0, 8))
+        self.range_from = ctk.CTkEntry(range_inner, width=130)
+        self.range_from.pack(side=tk.LEFT, padx=(0, 12))
+        ctk.CTkLabel(range_inner, text="To:").pack(side=tk.LEFT, padx=(0, 8))
+        self.range_to = ctk.CTkEntry(range_inner, width=130)
+        self.range_to.pack(side=tk.LEFT, padx=(0, 12))
+        for entry in (self.range_from, self.range_to):
+            entry.bind("<Return>", lambda _e: self.show_range())
+        range_button = ctk.CTkButton(
+            range_inner, text="Show", command=self.show_range, width=90
+        )
+        range_button.pack(side=tk.LEFT)
+        add_tooltip(
+            range_button,
+            f"Lists every id from From to To, at most {MAX_SPAN:,}. Ids the "
+            "save does not store are left out.",
+        )
+
         flags_frame = ctk.CTkFrame(main_frame, corner_radius=10)
         flags_frame.pack(fill=tk.BOTH, expand=True, padx=15, pady=(0, 15))
 
@@ -414,6 +444,18 @@ class EventFlagsTab:
             text_color=("gray50", "gray70"),
         )
         self.status_label.pack(side=tk.LEFT)
+        ctk.CTkButton(
+            action_frame,
+            text="Clear Selected",
+            command=lambda: self._set_selected(False),
+            width=130,
+        ).pack(side=tk.RIGHT)
+        ctk.CTkButton(
+            action_frame,
+            text="Set Selected",
+            command=lambda: self._set_selected(True),
+            width=130,
+        ).pack(side=tk.RIGHT, padx=6)
 
     def load_slot(self, slot_idx: int) -> None:
         """Load the event flags of the character in slot_idx; -1 or an empty
@@ -448,7 +490,9 @@ class EventFlagsTab:
         )
         if not same_slot:
             self._reset_filters()
-        if self.search_var.get().strip():
+        if self._range is not None:
+            self._display_range(self._range)
+        elif self.search_var.get().strip():
             self._run_search(self.search_var.get().strip().lower())
         elif self.category_var.get():
             if self.subcategory_var.get():
@@ -467,6 +511,7 @@ class EventFlagsTab:
         category = self.category_var.get()
         if not category:
             return
+        self._range = None
 
         # Update subcategories, hiding Convergence-only ones for other saves
         subcats = get_subcategories(category, include_convergence=self._is_cnv_save())
@@ -512,6 +557,47 @@ class EventFlagsTab:
 
         label = f"{category} > {subcategory}" if subcategory else category
         self.status_label.configure(text=f"Showing {len(flags)} flags in {label}")
+
+    def show_range(self):
+        """List the flags of the typed id range."""
+        if self.current_event_flags is None:
+            notify(self.parent, "Load event flags for a character first.", "warning")
+            return
+        try:
+            ids = parse_range(self.range_from.get(), self.range_to.get())
+        except ValueError as exc:
+            notify(self.parent, str(exc), "warning")
+            return
+        self._reset_filters()
+        self._range = ids
+        self._display_range(ids)
+
+    def _display_range(self, ids):
+        self._clear_flag_view()
+        self.flags_tree.configure(displaycolumns=("state", "flag_id", "name"))
+        cnv = self._is_cnv_save()
+        skipped = 0
+        for flag_id in ids:
+            if not EventFlags.has_flag(flag_id):
+                skipped += 1
+                continue
+            name = get_flag_name(flag_id)
+            if name == f"Flag {flag_id}" or (is_convergence(flag_id) and not cnv):
+                name = ""
+            try:
+                self._insert_flag_row(flag_id, name)
+            except ValueError:
+                skipped += 1
+        text = f"Showing {len(self.flag_rows)} flags with ids {ids[0]} to {ids[-1]}"
+        if skipped:
+            text += f" ({skipped} ids not stored in the save)"
+        self.status_label.configure(text=text)
+
+    def _set_selected(self, state: bool):
+        if self.current_event_flags is None:
+            return
+        for row in self.flags_tree.selection():
+            self._set_flag_state(int(self.flags_tree.set(row, "flag_id")), state)
 
     def _insert_flag_row(self, flag_id, name, location=""):
         """Add a flag to the list, showing its pending state if it has one."""
@@ -629,6 +715,9 @@ class EventFlagsTab:
             return
 
         query = self.search_var.get().strip().lower()
+        if self._range is not None and not query:
+            return
+        self._range = None
         if not query:
             self._clear_flag_view()
             self.status_label.configure(text="Select a category or search for flags")

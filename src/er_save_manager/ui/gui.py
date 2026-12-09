@@ -285,6 +285,10 @@ class SaveManagerGUI:
         error_report.install(root)
         self.root.title("Elden Ring Save Manager")
         self.root.geometry("1200x1000")
+        if sys.platform.startswith("linux"):
+            # Hidden until _restore_window_state places it: KWin under
+            # Xwayland can ignore a move of a window it already placed
+            self.root.withdraw()
 
         try:
             if getattr(sys, "frozen", False):
@@ -802,20 +806,24 @@ class SaveManagerGUI:
             w, h, x, y = (int(state[k]) for k in ("width", "height", "x", "y"))
         except (KeyError, TypeError, ValueError):
             w = h = x = y = None
-        if w is None:
-            center_window(self.root, 1200, 1000)
-        elif sys.platform != "win32":
+        size = (1200, 1000)
+        if w is not None and sys.platform != "win32":
             if fit_size_to_work_area(self.root, w, h) == (w, h):
-                center_window(self.root, w, h)
-            else:
-                center_window(self.root, 1200, 1000)
-        elif self._fits_work_area(w, h, x, y):
+                size = (w, h)
+        elif w is not None and self._fits_work_area(w, h, x, y):
+            size = None
             self.root.geometry(f"{w}x{h}+{x}+{y}")
-        else:
-            center_window(self.root, 1200, 1000)
+        if size is not None:
+            center_window(self.root, *size)
+        if sys.platform.startswith("linux"):
+            self.root.deiconify()
         if state.get("maximized"):
             # After the first map; CTk shows the window once mainloop starts
             self.root.after(50, self._maximize)
+        # Where the window manager put the window, for placement reports
+        self.root.after(
+            2000, lambda: _log.debug("main window at %s", self.root.geometry())
+        )
 
     def _fits_work_area(self, width: int, height: int, x: int, y: int) -> bool:
         """Whether the framed window at (x, y) lies inside one monitor's work area."""
@@ -2438,6 +2446,7 @@ class SaveManagerGUI:
                 DS2DoorsPanel,
                 DS2FlagsPanel,
                 DS2ItemsPanel,
+                DS2RangePanel,
             )
 
             def ds2_page(cls, tab: str, holder: str, sub: str, **kwargs):
@@ -2532,6 +2541,7 @@ class SaveManagerGUI:
                         ("Flags", DS2FlagsPanel),
                         ("Doors", DS2DoorsPanel),
                         ("Item Pickups", DS2ItemsPanel),
+                        ("Range", DS2RangePanel),
                     )
                 ],
             )

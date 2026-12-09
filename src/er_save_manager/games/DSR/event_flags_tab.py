@@ -3,7 +3,7 @@ DSR Event Flags Tab.
 
 Boss kills and NPC state flags are edited in the NPCs & Bosses tab.
 Sub-tabs: Flags (named list and a flag id row) | Doors | Shortcuts |
-Item Pickups.
+Item Pickups | Range (every id in a typed range).
 
 Session/cycle flags in Flags are marked with * and noted as set by event
 scripts at session start. Their saved value is the between-session state.
@@ -22,7 +22,10 @@ from pathlib import Path
 import customtkinter as ctk
 
 from er_save_manager.games.DSR.world_flags import (
+    DOORS,
     EVENTS,
+    PICKUPS,
+    SHORTCUTS,
     FlagState,
     flag_state,
 )
@@ -33,6 +36,7 @@ from er_save_manager.games.DSR.world_flags_pages import (
 )
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui import palette
+from er_save_manager.ui.flag_range import StagedFlagRange
 from er_save_manager.ui.pending import Change, PendingPage, StageError, claim
 from er_save_manager.ui.utils import bind_mousewheel
 
@@ -47,6 +51,20 @@ def _load_flags_db() -> dict:
             (_DATA_DIR / "dsr_named_flags.json").read_text(encoding="utf-8")
         )
     return _FLAGS_DB
+
+
+def _range_names() -> dict[int, str]:
+    """Flag id -> name for the Range page, from every DSR flag list."""
+    db = _load_flags_db()
+    names = {f["id"]: f["name"] for f in (*db["utility"], *db["gestures"])}
+    for group in (*EVENTS, *DOORS, *SHORTCUTS):
+        for flag in group.flags:
+            names.setdefault(flag, group.label)
+    for pickup in PICKUPS:
+        names.setdefault(pickup.flag, pickup.items)
+        if pickup.chest_flag is not None:
+            names.setdefault(pickup.chest_flag, f"{pickup.items} (chest)")
+    return names
 
 
 def _state_color(on: bool) -> tuple[str, str]:
@@ -72,6 +90,7 @@ _PAGE_NAMES = {
     "Doors": "Doors",
     "Shortcuts": "Shortcuts",
     "Item Pickups": "Item pickups",
+    "Range": "Flag range",
 }
 
 
@@ -122,6 +141,17 @@ class DSREventFlagsTab:
                 ("Item Pickups", DSRPickupsPage),
             )
         }
+        # Flag ids of different groups can name the same bit: claims are the
+        # stored bits, as on the other pages
+        self._range = StagedFlagRange(
+            self._tabs.add("Range"),
+            _PAGE_NAMES["Range"],
+            self._range_flags,
+            _range_names(),
+            keys=lambda char, ids: char.flag_bits(ids),
+            register_pending=self._register_pending,
+            show=lambda: self._show("Range"),
+        )
         for p, t in [
             (self._world_parent, "Load a character to view event flags."),
             *(
@@ -134,6 +164,7 @@ class DSREventFlagsTab:
         self.parent.bind("<Map>", lambda _e: self._refresh_states(), add="+")
 
         if self._register_pending is None:
+            self._range.setup_ui()
             return
         self._register_pending(
             PendingPage(
@@ -160,6 +191,7 @@ class DSREventFlagsTab:
                     drop_claims=page.drop_claims,
                 )
             )
+        self._range.setup_ui()
 
     def _show(self, tab: str) -> None:
         self._tabs.set(tab)
@@ -557,6 +589,7 @@ class DSREventFlagsTab:
                     del self._staged[row]
         for page in self._pages.values():
             page.drop_staged(applied_only=same)
+        self._range.load_slot(slot_idx)
         self._on_tab_change()
 
     def _refresh_states(self) -> None:
@@ -566,6 +599,16 @@ class DSREventFlagsTab:
             self._update_badges()
         elif tab in self._pages:
             self._pages[tab].refresh_states()
+        elif tab == "Range":
+            self._range.view.refresh_states()
+
+    def _range_flags(self):
+        char = self._char()
+        if char is None:
+            raise StageError("No character loaded.")
+        if char.flag_base() < 0:
+            raise StageError("Event flag data not found in this character.")
+        return char
 
     def _char(self):
         save = self._get_dsr_save()

@@ -261,6 +261,29 @@ def test_repair_leaves_a_deleted_character_deleted(ps_folder):
     assert 0 in DS3Save.from_file(ps_folder / "userdata0000").deleted
 
 
+def test_base_hp_off_the_curve_is_found_and_fixed(ps_folder):
+    from er_save_manager.games import save_check
+
+    path = ps_folder / "userdata0000"
+
+    def hp_issues():
+        return [
+            (i.slot, i.fixable)
+            for i in save_check.check("dark_souls_3", path)
+            if "HP" in i.text
+        ]
+
+    assert hp_issues() == []
+    save = DS3Save.from_file(path)
+    base = save.characters[0].hp
+    save.characters[0].set_base_resource("hp", base + 100)
+    save.save_to_file(path)
+    assert hp_issues() == [(0, True)]
+    save_check.repair("dark_souls_3", path, 0)
+    assert DS3Save.from_file(path).characters[0].hp == base
+    assert hp_issues() == []
+
+
 def test_swap_moves_a_deleted_character_with_its_slot(ps_folder):
     _delete_on_load_screen(ps_folder, 0)
     save = DS3Save.from_file(ps_folder / "userdata0000")
