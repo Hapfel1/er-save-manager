@@ -8,12 +8,15 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import tkinter
+import tkinter.font
 import webbrowser
 from pathlib import Path
 
 import customtkinter as ctk
+from PIL import ImageTk
 
 _log = logging.getLogger(__name__)
 
@@ -893,6 +896,44 @@ def _entry_init(self, *args, **kwargs):
 
 # Depends on CTkEntry internals (customtkinter 5.2.x).
 ctk.CTkEntry.__init__ = _entry_init
+
+
+# Tk objects whose finalizer ran on a worker thread, finalized later on the
+# main thread
+_deferred_finalizers: list = []
+
+
+def _main_thread_finalizer(finalize):
+    """Wrap a Tk object's __del__ so it only runs on the main thread.
+
+    Garbage collection can free a Tk variable, image or font on any thread.
+    Its __del__ makes a Tk call, which a worker hands to the main thread and
+    waits for: a deadlock while the main thread waits on that worker (map
+    image build). Off the main thread the object is kept and finalized by
+    the next finalizer that runs on the main thread.
+    """
+
+    def __del__(self):
+        if threading.current_thread() is not threading.main_thread():
+            _deferred_finalizers.append((finalize, self))
+            return
+        while _deferred_finalizers:
+            pending, obj = _deferred_finalizers.pop()
+            with contextlib.suppress(Exception):
+                pending(obj)
+        finalize(self)
+
+    return __del__
+
+
+for _cls in (
+    tkinter.Variable,
+    tkinter.Image,
+    tkinter.font.Font,
+    ImageTk.PhotoImage,
+    ImageTk.BitmapImage,
+):
+    _cls.__del__ = _main_thread_finalizer(_cls.__del__)
 
 
 def bind_mousewheel(widget, target_widget=None):
