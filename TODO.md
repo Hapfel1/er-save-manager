@@ -1,3 +1,5 @@
+add where npcs are to the world state plus show item pickups visibly there done
+
 make wrong game data tooltip for ds3 more apparent done
 
 make nr relic spawner and editor layout look better, maybe visual editor w icons? also better way to show the full perks since they are quite long done
@@ -8,7 +10,7 @@ unified info about characters on save inspector, also show Issues detected or OK
 
 other faceparamoverides and editing them done (eye overrides + Frenzied Flame mark)
 
-DS2 event flag storage layout (single-action pairs + flagdiff.py)
+DS2 event flag storage layout (single-action pairs + flagdiff.py) done
 
 Sekiro save editing
 
@@ -84,7 +86,7 @@ DS2 attunement editor done
 
 DS3 visited regions / warp unlocks done
 
-in-game checks at the end: U Apply All write, V region unlock + Convergence map art + grace positions, W2 NR relic rows and curse picker in the real app
+in-game checks at the end: U Apply All write, V region unlock + Convergence map art + grace positions, W2 NR relic rows and curse picker in the real app done
 
 Windows build: Backup Manager button does not open and the whole tool stops responding done
 
@@ -438,7 +440,7 @@ Just do a find and return the locations)
 or like a warning that the save file may disappear if the launcher exe is removed from steam
 done
 
-Backup-Manager: !
+Backup-Manager: done
 - Think about how to handle different save files with the same name that may get replaced: Maybe attach a name to a save file that gets saved with it so you can also load different save files and back them up?
 - Make the category tabs like filename and size etc togglable to be sorted after it, so for example file name, alphabetic from a to z and the other way round
 
@@ -451,10 +453,10 @@ Character Editor: done
 - Also calculate characterlevel and change it based on changing attributes, give a warning if it is not the same before applying and recommend setting it to the actual level (Example: you change vigor from 12 to 15, so your character level should go from 9 to 12 which needs to be changed too)
 - Make Health/FP/Stamina only the max values editable, the active values have no need for that
 
-- Implement Equipment Editor item spawner, remove seamless items
-- Implement Character Info
+- Implement Equipment Editor item spawner, remove seamless items done
+- Implement Character Info done
 
-Appearance:
+Appearance: done
 - Give option to delete presets/edit them in there too done
 - Implement Tab for preset browser with presets (coming in the future) (The other difficult thing i am still unsure if i want to do is a character preset database where users can contribute presets to me which can be put in a database. Main issue is displaying how the preset looks nicely, Actually good idea - humm just screenshot from the game is enough i think, Yeah, gonna have to give users a good way to contribute (i will have to check every contribution manually anyways) and a way for me to update the db wo having to update the tool, i'm sure i can host it somewhere) done
 
@@ -471,17 +473,17 @@ Event Flags: done
 Gestures&Regions: done
 - Implement together with documentation and unlocking features
 
-Hex Editor:
+Hex Editor: done
 - Make it scrollable and editable
 
 Save File Fixer: done
 - make sure to implement the disable dlc flag function
 - make sure all the fixes work
 
-Security:
+Security: done
 - add manifest and version_info file
 
--- change design so that you don't have to expand the window that much sometimes to see everything
+-- change design so that you don't have to expand the window that much sometimes to see everything done
 
 -- ng + state editor/changer done
 
