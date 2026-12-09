@@ -816,6 +816,10 @@ class SaveManagerGUI:
         if state.get("maximized"):
             # After the first map; CTk shows the window once mainloop starts
             self.root.after(50, self._maximize)
+        # Where the window manager put the window, for placement reports
+        self.root.after(
+            2000, lambda: _log.debug("main window at %s", self.root.geometry())
+        )
 
     def _fits_work_area(self, width: int, height: int, x: int, y: int) -> bool:
         """Whether the framed window at (x, y) lies inside one monitor's work area."""
