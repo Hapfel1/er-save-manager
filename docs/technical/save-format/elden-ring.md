@@ -1,12 +1,14 @@
-# Save File Structure
+# Elden Ring
 
-Technical reference for the Elden Ring save file.
+Technical reference for the Elden Ring save file (`ER0000.sl2`). Containers, encryption and write rules shared with the other games are on the
+[overview](index.md).
 
 - All values are little-endian.
 - Offsets inside a character slot are relative to the start of the character data (after the PC checksum).
 - The slot is one sequential structure with several variable-length blocks. A fixed offset is only valid up
   to the first variable block; everything after it has to be located by reading the slot in order.
 - Field names are the parser's names. `unk` fields are not understood; their observed values are given.
+- MapId values are 4 bytes `[DD, CC, BB, AA]` naming map `mAA_BB_CC_DD`.
 
 ---
 
@@ -69,20 +71,37 @@ USER_DATA_11 (regulation). Total size 28,967,888 bytes (0x1BA03D0).
 | 0x14 | uint32 | file offset of the entry name |
 | 0x18 | uint64 | 0 |
 
+A slot is empty when its version (first uint32 of the slot data) is 0. USER_DATA_11 holds the regulation
+and is never edited.
+
 ### PlayStation
 
-PlayStation saves (exported `memory.dat`) are not a BND4 archive:
+PS4 and PS5 saves have to be decrypted on the console and exported as `memory.dat` (Apollo and Save Wizard
+produce the same file). Switch saves dumped with JKSV take the same form. These files are not a BND4
+archive:
 
 | | PC | PlayStation |
 |---|---|---|
 | Magic | `42 4E 44 34` (`BND4`) | `CB 01 9C 2C` |
-| Header | 0x300 bytes | 0x70 bytes |
+| Header | 0x300 bytes (magic + 0x2FC) | 0x70 bytes (magic + 0x6C) |
 | Slot size | 0x10 MD5 + 0x280000 | 0x280000, no checksum |
 | Slot k | 0x300 + k x 0x280010 | 0x70 + k x 0x280000 |
 | USER_DATA_10 | MD5 + 0x60000 | 0x60000, no checksum, no PCOptionData |
 | SteamID in slots | account Steam64 | 0 |
 
-Everything inside a slot is identical on both platforms.
+Switch 2 saves hold the PlayStation entries without the header, one file per entry:
+`ER_____0000_userdata0000` to `0009` (slots, 0x280000 each), `0010` (USER_DATA_10, 0x60000) and `0011`
+(USER_DATA_11, 0x240010). There are no checksums and the SteamID fields are 0.
+
+Everything inside a slot is identical on every platform. The missing checksums shift every file offset, so
+slot positions come from the parse, not from the PC constants.
+
+### SteamID
+
+The account's Steam64 (range 0x0110000100000000 to 0x01100001FFFFFFFF) is stored as a uint64 in
+USER_DATA_10 right after its uint32 version, and in each slot right after
+[BaseVersion](#baseversion-0x10). Every valid Steam64 has the same upper 4 bytes, so a byte scan for
+`01 00 10 01` finds every copy. On PlayStation and Switch the slot copies are 0.
 
 ---
 
@@ -93,70 +112,70 @@ slot carries the MD5 of its data like any other.
 
 Fields in file order:
 
-| Field | Type | Size |
-|---|---|---|
-| version | uint32 | 4 |
-| map_id | MapId | 4 |
-| play_time_ms | uint64 | 8 |
-| unk0x10 | bytes | 16 |
-| gaitem_map | Gaitem[5118 or 5120] | variable |
-| player_game_data | PlayerGameData | 0x1B0 |
-| sp_effects | SPEffect[13] | 0xD0 |
-| equipped_items_equip_index | EquipmentSlots | 0x58 |
-| active_weapon_slots_and_arm_style | ActiveWeaponSlotsAndArmStyle | 0x1C |
-| equipped_items_item_id | EquipmentSlots | 0x58 |
-| equipped_items_gaitem_handle | EquipmentSlots | 0x58 |
-| inventory_held | Inventory | 0x9010 |
-| equipped_spells | EquippedSpells | 0x74 |
-| equipped_items | EquippedItems | 0x8C |
-| equipped_gestures | uint32[6] | 0x18 |
-| acquired_projectiles | AcquiredProjectiles | variable |
-| equipped_armaments_and_items | EquippedArmamentsAndItems | 0x9C |
-| equipped_physics | EquippedPhysics | 0xC |
-| face_data | FaceData | 0x12F |
-| inventory_storage_box | Inventory | 0x6010 |
-| gestures | uint32[64] | 0x100 |
-| unlocked_regions | Regions | variable |
-| horse | RideGameData | 0x28 |
-| has_bloodstain | uint8 | 1 |
-| blood_stain | BloodStain | 0x44 |
-| clear_count | uint32 | 4 |
-| unk_gamedataman_0x88 | uint32 | 4 |
-| menu_profile_save_load | MenuSaveLoad | variable |
-| trophy_equip_data | TrophyEquipData | 0x34 |
-| gaitem_game_data | GaitemGameData | 0x1B588 |
-| tutorial_data | TutorialData | variable |
-| request_full_recovery, gameman_0x8d, gameman_0x8e | uint8 x 3 | 3 |
-| total_deaths_count | uint32 | 4 |
-| post_map_load_chr_type | int32 | 4 |
-| in_online_session_flag | uint8 | 1 |
-| character_type_online | uint32 | 4 |
-| last_rested_grace | uint32 | 4 |
-| not_alone_flag | uint8 | 1 |
-| in_game_countdown_timer | uint32 | 4 |
-| random_appear_lot_slot | uint32 | 4 |
-| event_flags | bytes | 0x1BF99F |
-| event_flags_terminator | uint8 | 1 |
-| field_area | FieldArea | variable |
-| world_area | WorldArea | variable |
-| world_geom_man | WorldGeomMan | variable |
-| world_geom_man2 | WorldGeomMan | variable |
-| rend_man | RendMan | variable |
-| player_coordinates | PlayerCoordinates | 0x3D |
-| game_man_0x5be, 0x5bf | uint8 x 2 | 2 |
-| spawn_point_entity_id | uint32 | 4 |
-| game_man_0xb64 | uint32 | 4 |
-| temp_spawn_point_entity_id | uint32 (version >= 66) | 4 or 0 |
-| game_man_0xcb3 | uint8 (version >= 67) | 1 or 0 |
-| net_man | NetMan | 0x20004 |
-| world_area_weather | WorldAreaWeather | 0xC |
-| world_area_time | WorldAreaTime | 0xC |
-| base_version | BaseVersion | 0x10 |
-| steam_id | uint64 | 8 |
-| ps5_activity | uint8[32] | 0x20 |
-| dlc | DLC | 0x32 |
-| player_data_hash | PlayerGameDataHash | 0x80 |
-| rest | bytes | to 0x280000 |
+| Field | Type | Size | Notes |
+|---|---|---|---|
+| version | uint32 | 4 | 0 = empty slot; some field counts depend on it |
+| map_id | MapId | 4 | load screen map |
+| play_time_ms | uint64 | 8 | milliseconds |
+| unk0x10 | bytes | 16 | new value on every write of the slot |
+| gaitem_map | Gaitem[5118 or 5120] | variable | 0x13FE entries if version <= 81, else 0x1400 |
+| player_game_data | PlayerGameData | 0x1B0 | stats, name, class, flasks, passwords |
+| sp_effects | SPEffect[13] | 0xD0 | 13 x (int32 id, float time left, 2 x uint32 0) |
+| equipped_items_equip_index | EquipmentSlots | 0x58 | 22 x uint32 inventory index per equip slot |
+| active_weapon_slots_and_arm_style | ActiveWeaponSlotsAndArmStyle | 0x1C | 7 x uint32 |
+| equipped_items_item_id | EquipmentSlots | 0x58 | same 22 slots, item ids |
+| equipped_items_gaitem_handle | EquipmentSlots | 0x58 | same 22 slots, handles |
+| inventory_held | Inventory | 0x9010 | 0xA80 common + 0x180 key |
+| equipped_spells | EquippedSpells | 0x74 | 14 x (uint32 id, int32), then active index |
+| equipped_items | EquippedItems | 0x8C | 10 quick + 6 pouch (handle, equip index), active index, Great Rune handle and key item index |
+| equipped_gestures | uint32[6] | 0x18 | gesture wheel, 6 x uint32 |
+| acquired_projectiles | AcquiredProjectiles | variable | auto-refill settings: uint32 count + count x (uint32 id, uint32 on) |
+| equipped_armaments_and_items | EquippedArmamentsAndItems | 0x9C | 39 x uint32 item ids |
+| equipped_physics | EquippedPhysics | 0xC | two tears + int32 -1 |
+| face_data | FaceData | 0x12F | appearance and face param overrides |
+| inventory_storage_box | Inventory | 0x6010 | 0x780 common + 0x80 key |
+| gestures | uint32[64] | 0x100 | unlocked gestures, 64 x uint32 |
+| unlocked_regions | Regions | variable | uint32 count + count x uint32 region id |
+| horse | RideGameData | 0x28 | Torrent: position, map, angle, HP, state |
+| has_bloodstain | uint8 | 1 | blood_stain is read only when set |
+| blood_stain | BloodStain | 0x44 | death position, runes lost |
+| clear_count | uint32 | 4 | NG+ cycle |
+| unk_gamedataman_0x88 | uint32 | 4 | |
+| menu_profile_save_load | MenuSaveLoad | variable | map menu data: beacons, markers, map cursor |
+| trophy_equip_data | TrophyEquipData | 0x34 | Legendary trophy progress |
+| gaitem_game_data | GaitemGameData | 0x1B588 | item history |
+| tutorial_data | TutorialData | variable | uint16 174, uint16 1, uint32 size, tutorial ids |
+| request_full_recovery, gameman_0x8d, gameman_0x8e | uint8 x 3 | 3 | |
+| total_deaths_count | uint32 | 4 | this field and the next seven: 0x1A bytes in all |
+| post_map_load_chr_type | int32 | 4 | |
+| in_online_session_flag | uint8 | 1 | |
+| character_type_online | uint32 | 4 | |
+| last_rested_grace | uint32 | 4 | |
+| not_alone_flag | uint8 | 1 | |
+| in_game_countdown_timer | uint32 | 4 | |
+| random_appear_lot_slot | uint32 | 4 | |
+| event_flags | bytes | 0x1BF99F | |
+| event_flags_terminator | uint8 | 1 | |
+| field_area | FieldArea | variable | world state blocks: each starts with an int32 size |
+| world_area | WorldArea | variable | |
+| world_geom_man | WorldGeomMan | variable | |
+| world_geom_man2 | WorldGeomMan | variable | |
+| rend_man | RendMan | variable | |
+| player_coordinates | PlayerCoordinates | 0x3D | position, map, angle, second position |
+| game_man_0x5be, 0x5bf | uint8 x 2 | 2 | |
+| spawn_point_entity_id | uint32 | 4 | |
+| game_man_0xb64 | uint32 | 4 | |
+| temp_spawn_point_entity_id | uint32 (version >= 66) | 4 or 0 | |
+| game_man_0xcb3 | uint8 (version >= 67) | 1 or 0 | |
+| net_man | NetMan | 0x20004 | uint32 2, then a chunk chain |
+| world_area_weather | WorldAreaWeather | 0xC | uint16 area, uint16 type, uint32 timer, uint32 0 |
+| world_area_time | WorldAreaTime | 0xC | time of day: hour, minute, second |
+| base_version | BaseVersion | 0x10 | copy, base, is latest, 0 |
+| steam_id | uint64 | 8 | must match USER_DATA_10 on PC; 0 on consoles |
+| ps5_activity | uint8[32] | 0x20 | |
+| dlc | DLC | 0x32 | DLC flags |
+| player_data_hash | PlayerGameDataHash | 0x80 | |
+| rest | bytes | to 0x280000 | stale serializer buffer, never parsed |
 
 The gaitem map has 5118 entries when `version <= 81`, 5120 otherwise. `rest` is leftover serializer
 buffer: it is never read by the game and absorbs size changes of the blocks before it. It holds zeros or
@@ -311,16 +330,33 @@ The item instance table. Entry size depends on the handle, so the table has to b
 | 0x9 | armor | 16 |
 | 0xC | Ash of War | 8 |
 
-**Handle bits:** 28-31 category, 16-23 generation (0x80-0xFF, +1 every time the index wraps), 0-15 index into
-the game's gaitem array. The index is below 0x1400 and unique across categories; an index of 0x1400 or more
-crashes the game on load. Talismans and goods have no gaitem entry: their handle is the item id with the
-category nibble 0xA (talisman) or 0xB (goods).
+**Handle bits:** 28-31 category, 16-23 generation (a ring from 0x80 to 0xFF, +1 every time the index
+wraps; not a platform marker), 0-15 index into the game's gaitem array. The index is below the map size
+(0x1400) and unique across categories; the game skips used indices when allocating. An index of 0x1400 or
+more crashes the game on load, which a max + 1 allocator reaches on bulk additions. Talismans and goods
+(including spells) have no gaitem entry: their handle is the item id with the category nibble 0xA
+(talisman) or 0xB (goods).
 
-`gem_gaitem_handle` points to the Ash of War's own 0xC entry; that entry does not point back.
+`gem_gaitem_handle` is a live link to the Ash of War's own 0xC entry, so the two have to stay in sync;
+that entry does not point back.
 
-**Item ids:** a weapon id is `base + upgrade`, with the affinity in `(id // 100) % 100`. Armor ids carry
-`0x10000000`, talismans `0x20000000`, goods `0x40000000`, Ashes of War `0x80000000` where a category tag is
-used.
+Growing or shrinking a gaitem entry (for example turning an empty 8-byte entry into a 21-byte weapon) moves
+every later block of the slot. The slot stays 0x280000 bytes, so the growth is taken from the `rest` buffer
+at the end, which is leftover serializer data and safe to trim.
+
+**Item ids:**
+
+| Category bits | Kind | Stored as |
+|---|---|---|
+| 0x00000000 | weapon | `base + upgrade level`; affinity is `(id // 100) % 100` |
+| 0x10000000 | armor | full id |
+| 0x20000000 | talisman | direct handle `0xA...` |
+| 0x40000000 | goods, spells | direct handle `0xB...` |
+| 0x80000000 | Ash of War | base id only in the gaitem; the category comes from the 0xC handle |
+
+The category tag is used where an id has to name its category (item history, tagged equipment ids). An
+affinity other than Standard requires an applied Ash of War; an infused weapon without one is not a state
+the game produces.
 
 ### Inventory
 
@@ -337,12 +373,19 @@ Held inventory and storage box share the layout:
 
 **InventoryItem (12 bytes):** `uint32 gaitem_handle` (0 = empty), `uint32 quantity`, `uint32 acquisition_index`.
 
-- The counts are the number of occupied entries.
-- `equip_index_counter` is the highest entry index in use: key items use 0 to len(key) - 1, common items
-  len(key) + position. The game never goes above 3071 (held) or 2047 (storage).
-- New acquisition indices are `max(highest index in both inventories, acquisition_index_counter) + 1`. The
-  game renumbers all acquisition indices by a constant on every save.
-- The list (key or common) an item sits in does not always follow its item classification.
+| | Common capacity | Key capacity |
+|---|---|---|
+| Held | 0xA80 (2688) | 0x180 (384) |
+| Storage | 0x780 (1920) | 0x80 (128) |
+
+- The counts are the number of occupied entries, not a running add counter.
+- `equip_index_counter` is a high-water mark of entry indices: key items use 0 to len(key) - 1, common items
+  len(key) + position. The game never goes above 3071 (held) or 2047 (storage); a held counter of 3161 with
+  a count of 2689 crashes the game on load.
+- New acquisition indices are `max(highest index in both inventories, acquisition_index_counter) + 1`, not
+  computed from the items alone. The game renumbers all acquisition indices by a constant on every save.
+- The list (key or common) an item sits in does not always follow its item classification, so lookups scan
+  both.
 
 ### EquipmentSlots (0x58)
 
@@ -425,7 +468,7 @@ Wondrous Physick tears: slot 1, slot 2, int32 -1.
 | 0x112 | 1 | eye effect (255 = Frenzied Flame); only set in the ProfileSummary copy |
 | 0x113 | 17 | padding |
 | 0x124 | 1 | uint8 1: the four override fields below follow (read from version 42) |
-| 0x125 | 1 | uint8 override slot 0 enabled: 1 shown, 0 hidden. The Face Edit option Eye Alterations sets it |
+| 0x125 | 1 | uint8 override slot 0 enabled (Eye Alterations): 1 shown, 0 hidden. The Face Edit option Eye Alterations sets it |
 | 0x126 | 1 | uint8 override slot 1 enabled: 1 shown, 0 hidden (read from version 55, 1 before) |
 | 0x127 | 4 | int32 face param override slot 0 (FaceParam id, -1 = none) |
 | 0x12B | 4 | int32 face param override slot 1 (FaceParam id, -1 = none) |
@@ -636,13 +679,13 @@ For flag N:
 2. `byte = bst[block] * 125 + index // 8`
 3. `bit = 7 - index % 8` (the lowest flag of a byte is the most significant bit)
 
-A block that is not in the tree has no storage.
+A block that is not in the tree has no storage, and setting a flag there does nothing.
 
 **Flag semantics:**
 
 | Flags | Meaning |
 |---|---|
-| NPC base .. base+19 | each NPC owns a 20-flag block: base..base+4 life state (one at a time, dead = base+3), base+5..base+17 location and quest state, base+18 init latch. Quest progress is skipped while base is off |
+| NPC base .. base+19 | each NPC owns a 20-flag block driven by common.emevd event base+19: base..base+4 life state (one at a time, dead = base+3), base+5..base+17 location and quest state, base+18 init latch. Quest progress is skipped while base is off |
 | boss defeat | first flag of each boss entry; reward pickup flags are separate |
 | ItemLotParam `getItemFlagId` | item pickup collected |
 | ShopLineupParam `eventFlag_forStock` | purchase counter: `bit_length(sellQuantity)` flags, LSB first, value = number bought; clearing them restocks the item |
@@ -651,10 +694,14 @@ A block that is not in the tree has no storage.
 | 82001 | Underground entered; the map menu offers the Underground map only once it is set |
 | 62002, 82002 | Realm of Shadow entered; the map menu offers the Realm of Shadow map only once they are set |
 | 9800-9809 | exactly one is set, picked at random by common.emevd event 980; used to choose between alternative NPC placements |
+| WorldMapPieceParam `openEventFlagId` (62004-62012, 62020-62084) | map piece revealed on the map menu (see [map pieces](#menusaveload-variable)) |
 
 DLC NPC blocks: Igon 4260, St. Trina 4280, Priestess 4300, Jolan 4320, Queelign 4340, Hornsent 4360, Moore
 4380, Ansbach 4400, Freyja 4420, Leda 4440, Thiollier 4460, Grandam 4480, Ymir 4500, Dane 4560. Kenneth
-Haight is 3580; Irina and Hyetta share 3380.
+Haight is 3580; Irina and Hyetta are one NPC at 3380.
+
+Miquella-charmed NPCs in the DLC vanish through a separate per-location map flag, set on any damage
+(common_func 90005749).
 
 ---
 
@@ -704,7 +751,8 @@ world tiles next to it. `count` is usually 0.
 8 zero bytes.
 
 **Entry (uint32):** bits 0-1 state (3 = killed or disabled; 1 and 2 are rare and not understood), bits 2-15
-MSB part instance, bits 16-29 character model, bit 30 always 1. `0x50D78CAB` is `c4311_9002` in state 3.
+MSB part instance, bits 16-29 character model, bit 30 always 1: `1 << 30 | model << 16 | instance << 2 | state`
+names the MSB enemy part `cMODEL_INSTANCE`. `0x50D78CAB` is `c4311_9002` in state 3.
 
 Entries are regular enemies killed since the last rest plus parts kept dead or disabled by map events
 (defeated field bosses, NPCs that are elsewhere). Kills are dropped when the player rests; event-driven
@@ -725,11 +773,11 @@ entries, including every part of a defeated boss, are written again whenever the
 | 0x00 | MapId | map (0xFFFFFFFF = terminator) |
 | 0x04 | uint32 | record size (16 + 8n) |
 | 0x08 | uint32 | n |
-| 0x0C | uint32 | number of asset instances in the loaded map block; entries are written only for instances with a state |
+| 0x0C | uint32 | number of asset instances in the loaded map block (constant per map); entries are written only for instances with a state |
 | 0x10 | 8n | entries |
 
 **Entry:** `uint32 key = instance << 15 | state`, `uint32 model = 10000000 + AEG id` (AEG id = AssetEnvironmentGeometryParam
-row, `AEGxxx_yyy` = xxx * 1000 + yyy). Key `0x11940003` with model 10099720 is `AEG099_720_9000`.
+row, `AEGxxx_yyy` = xxx * 1000 + yyy); the pair names the MSB asset `AEGxxx_yyy_instance`. Key `0x11940003` with model 10099720 is `AEG099_720_9000`.
 
 | Block | State | Meaning |
 |---|---|---|
@@ -885,12 +933,12 @@ different order on each save.
 ### WorldAreaWeather (0xC)
 
 `uint16 area_id`, `uint16 weather_type`, `uint32 timer`, `uint32 0`. `area_id == 0` while the character is
-in a real location indicates corruption.
+in a real location, or a timer above 100000, indicates corruption.
 
 ### WorldAreaTime (0xC)
 
-`uint32 hour, minute, second`: the in-game time of day (new characters start at about 08:00). Values
-outside 0-23 / 0-59 are corrupt.
+`uint32 hour, minute, second`: the in-game clock (new characters start at about 08:00), not play time.
+An hour above 23 or a minute or second above 59 is corrupt.
 
 ### BaseVersion (0x10)
 
@@ -1153,16 +1201,34 @@ def slot_checksum(slot_entry: bytes) -> bytes:
   state block moves every later block. The slot stays 0x280000 bytes: growth is taken from `rest`,
   shrinking pads it. Afterwards the slot has to be parsed again before anything else is written.
 - **Rebuilds need a faithful parse.** Re-serializing a slot from parsed fields is only safe when the slot
-  round-trips byte-identical; on a misparsed slot it writes the misread structures back.
+  round-trips byte-identical; on a misparsed slot (a torn field area, for example) it writes the misread
+  structures back and destroys data, so it is never used as a fallback.
 - **Keep copies in sync.** ProfileSummary (name, level, play time, runes memory, map, equipment, body
   type, class, gift), PlayerGameDataHash and the checksums have to be rewritten after an edit.
 - **NetMan repair.** CSNetMan.bin, the clean NetMan replacement, covers the 4 bytes before the NetMan
   region as well (the top 3 bytes of `temp_spawn_point_entity_id` and `game_man_0xcb3`); only its bytes
   from offset 4 are written. A damaged chunk can be replaced on its own, keeping the intact ones.
-  A damaged message chunk can be rebuilt from its own bytes: kind, size and the `FACE` block identify
-  every whole entry, so only the damaged entries are lost.
+  A damaged message chunk can be rebuilt from its own bytes: kind, size and the `FACE` block at its fixed
+  offset (0xB8 in own messages, 0x74 in cached ones, 0x70 in 602-byte entries) identify every whole
+  entry, so only the damaged entries are lost.
 - **Atomic writes.** Write to a temporary file and rename it over the save.
+
+### Known corruption
+
+The save file fixer detects and repairs these:
+
+- Torrent at HP 0 with state 13 (infinite loading screen)
+- weather area id 0 or a timer above 100000
+- time of day out of range
+- damaged NetMan chunk chain (only the damaged chunks are replaced)
+- event flag blocks with bytes cut out or inserted (deep scan). The event flag length is checked against
+  the world block chain after it: WorldArea, WorldGeomMan and WorldGeomMan2 data start with `CHR `, `MOEG`
+  and `FOEG` (or are empty), and the FieldArea size is at least 4
+- non-zero bytes in the unused DLC flag range
+- inventory counters out of range (see [Inventory](#inventory))
+- torn writes, where part of a slot comes from an older save (deep scan)
+- bad MD5 checksums
 
 ---
 
-[← Back to Home](../index.md)
+[← Save File Format](index.md)

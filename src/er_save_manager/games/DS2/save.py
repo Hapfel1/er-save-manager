@@ -62,6 +62,7 @@ from __future__ import annotations
 import struct
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
 from functools import cached_property
@@ -422,6 +423,42 @@ _CACHE_CLASS_FROM_NAME = 0x4C
 _CACHE_APPEARANCE_FROM_NAME = -0x18A
 
 
+# Claim keys (ui.pending.claim) of the stored values that staged edits write,
+# one spelling per value for every page. An event flag is its flag id, which
+# names the bit in both copies of a global flag; the other values are tuples.
+LAST_RESTED_KEY = ("last rested",)
+
+
+def bonfire_key(bonfire_id: int) -> tuple:
+    """Lit byte and Ascetic count of a bonfire, in every copy."""
+    return ("bonfire", bonfire_id)
+
+
+def event_value_key(value_id: int) -> tuple:
+    """Global event value, both copies."""
+    return ("event value", value_id)
+
+
+def generator_row_key(map_id: int, row: int) -> tuple:
+    """Kill count, enemy id and state of one generator row in a map record."""
+    return ("generator row", map_id, row)
+
+
+def object_key(instance_id: int) -> tuple:
+    """Map object state, in the blocks and the live list."""
+    return ("object", instance_id)
+
+
+def treasure_key(instance_id: int) -> tuple:
+    """Treasure state, in the blocks and the live list."""
+    return ("treasure", instance_id)
+
+
+def bytes_key(offset: int, length: int) -> tuple:
+    """Bytes of the slot's large entry outside the structures above."""
+    return ("bytes", offset, length)
+
+
 def _map_records(data: bytes | bytearray, anchor: int) -> list[tuple[int, int]]:
     """(map id, record offset) of every per-map record, in save order."""
     records = []
@@ -640,14 +677,20 @@ class NpcStates:
                 touched = True
         return touched
 
+    def _kill_rows(self, entry: NpcEntry) -> list[tuple[int, int]]:
+        """(map id, row) of the entry's generators in the maps with a record."""
+        return [
+            (map_id, row)
+            for generator in entry.generators
+            for map_id, row in GENERATOR_ROWS.get(generator, ())
+            if map_id in self._map_records
+        ]
+
     def _kill_count_offsets(self, entry: NpcEntry) -> list[int]:
-        offsets = []
-        for generator in entry.generators:
-            for map_id, row in GENERATOR_ROWS.get(generator, ()):
-                record = self._map_records.get(map_id)
-                if record is not None:
-                    offsets.append(record + _MAP_KILL_COUNTS_IN_RECORD + row)
-        return offsets
+        return [
+            self._map_records[map_id] + _MAP_KILL_COUNTS_IN_RECORD + row
+            for map_id, row in self._kill_rows(entry)
+        ]
 
     def _extra_record_spans(self, entry: NpcEntry) -> list[tuple[int, int]]:
         if entry.name != "Blacksmith Lenigrast":
@@ -679,6 +722,27 @@ class NpcStates:
                 self._data[tail] = 0
             touched = True
         return touched
+
+    def claim_keys(self, entry: NpcEntry, calm: bool = False) -> set:
+        """Claim keys of what revive (or calm) writes for the entry."""
+        keys: set = set(entry.hostile_flags)
+        if calm:
+            return keys
+        keys.update(entry.death_flags)
+        keys.update(generator_row_key(m, r) for m, r in self._kill_rows(entry))
+        spans = self._extra_record_spans(entry)
+        keys.update(bytes_key(o, n) for o, n in spans)
+        tail = self._anchor + _LENIGRAST_RECORD_TAIL
+        if spans and tail < len(self._data):
+            keys.add(bytes_key(tail, 1))
+        return keys
+
+    def invader_claim_keys(self, invader: Invader) -> set:
+        """Claim keys of what reset_invaders writes for the invader."""
+        rows = self._generator_rows(invader.map_id, invader.generators) or []
+        return set(invader.flags) | {
+            generator_row_key(invader.map_id, row) for _record, row in rows
+        }
 
     def states(self) -> list[NpcState]:
         return [
@@ -1093,17 +1157,15 @@ class BossStates:
             offsets.append(span[0])
         return all(0 <= o < len(self._data) for o in offsets)
 
-    def _arena_rows(self, fight: BossFight) -> list[tuple[int, int, int]]:
-        """(kill count, enemy record, record state) offsets of the fight's boss
-        and enemies that its map's record lists."""
-        generators = ARENA_GENERATORS.get(fight.row_id)
-        if not generators:
-            return []
+    def _arena_generator_rows(self, fight: BossFight) -> tuple[int, list[int]]:
+        """Map id and the record rows of the fight's boss and enemies that the
+        map's record lists."""
         flag = fight.killed_flag
         map_id = flag // 100_000_000 * 10 << 24 | flag // 1_000_000 % 100 << 16
+        generators = ARENA_GENERATORS.get(fight.row_id)
         record = self._map_records.get(map_id)
-        if record is None:
-            return []
+        if not generators or record is None:
+            return map_id, []
         count = struct.unpack_from(
             "<I", self._data, record + _MAP_GENERATOR_COUNT_IN_RECORD
         )[0]
@@ -1112,19 +1174,34 @@ class BossStates:
             self._data,
             record + _MAP_RECORD_HEADER,
         )
-        rows = []
-        for g in generators:
-            if g not in listed:
-                continue
-            row = listed.index(g)
-            rows.append(
-                (
-                    record + _MAP_KILL_COUNTS_IN_RECORD + row,
-                    record + _MAP_ENEMY_IDS_IN_RECORD + 4 * row,
-                    record + _MAP_ENEMY_STATES_IN_RECORD + 4 * row,
-                )
+        return map_id, [listed.index(g) for g in generators if g in listed]
+
+    def _arena_rows(self, fight: BossFight) -> list[tuple[int, int, int]]:
+        """(kill count, enemy record, record state) offsets of the fight's boss
+        and enemies that its map's record lists."""
+        map_id, rows = self._arena_generator_rows(fight)
+        if not rows:
+            return []
+        record = self._map_records[map_id]
+        return [
+            (
+                record + _MAP_KILL_COUNTS_IN_RECORD + row,
+                record + _MAP_ENEMY_IDS_IN_RECORD + 4 * row,
+                record + _MAP_ENEMY_STATES_IN_RECORD + 4 * row,
             )
-        return rows
+            for row in rows
+        ]
+
+    def claim_keys(self, row_ids: Iterable[int]) -> set:
+        """Claim keys of every record of the selected bosses: the defeat
+        count, both defeated flags and the arena's generator rows."""
+        keys: set = set()
+        for fight in self._selected(row_ids):
+            map_id, rows = self._arena_generator_rows(fight)
+            keys.update((fight.once_killed_flag, fight.killed_flag))
+            keys.add(event_value_key(fight.defeat_value))
+            keys.update(generator_row_key(map_id, row) for row in rows)
+        return keys
 
     def _arena_kills(self, fight: BossFight) -> int:
         """How many of the fight's boss and enemies are marked killed, or keep
@@ -2829,6 +2906,18 @@ class DS2Save:
             return None
         maps = [map_id for map_id, _ in _map_records(data, view.anchor)]
         return WorldObjects(data, view.anchor, maps)
+
+    @contextmanager
+    def scratch_slot(self, slot_index: int) -> Iterator[None]:
+        """Within the block, views of the slot's large entry read and change a
+        copy of it; the entry is put back at exit."""
+        index = BIG_ENTRY_START + slot_index
+        entry = self.container.get_entry(index)
+        self.container.set_entry(index, bytearray(entry))
+        try:
+            yield
+        finally:
+            self.container.set_entry(index, entry)
 
     def bosses(self, slot_index: int) -> BossStates | None:
         """The slot's boss records, or None when the slot holds no bonfire data

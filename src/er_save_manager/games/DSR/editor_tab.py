@@ -61,6 +61,18 @@ _CLASSES = [
     "Cleric",
     "Deprived",
 ]
+# Item of CharaInitParam row 2400 + gift index
+_GIFTS = [
+    "None",
+    "Divine Blessing",
+    "Black Firebomb",
+    "Twin Humanities",
+    "Binoculars",
+    "Pendant",
+    "Master Key",
+    "Tiny Being's Ring",
+    "Old Witch's Ring",
+]
 _COVENANTS = [
     "None",
     "Way of White",
@@ -97,6 +109,7 @@ class DSREditorTab:
         self._class_var = tk.StringVar(value=_CLASSES[0])
         self._covenant_var = tk.StringVar(value=_COVENANTS[0])
         self._playtime_var = tk.StringVar(value="--")
+        self._gift_var = tk.StringVar(value="--")
         self._offering_vars = {c: tk.StringVar() for c in COVENANT_OFFERING_ORDER}
         self.inventory = None
         self._rank_vars = {c: tk.StringVar() for c in COVENANT_OFFERING_ORDER}
@@ -302,6 +315,12 @@ class DSREditorTab:
         ctk.CTkLabel(cf, textvariable=self._playtime_var).grid(
             row=len(rows) + 1, column=1, sticky="w", padx=5, pady=5
         )
+        ctk.CTkLabel(cf, text="Starting gift:").grid(
+            row=len(rows) + 2, column=0, sticky="w", padx=5, pady=5
+        )
+        ctk.CTkLabel(cf, textvariable=self._gift_var).grid(
+            row=len(rows) + 2, column=1, sticky="w", padx=5, pady=5
+        )
 
         ctk.CTkLabel(
             frame,
@@ -430,6 +449,7 @@ class DSREditorTab:
             var.set("")
         self._name_var.set("")
         self._playtime_var.set("--")
+        self._gift_var.set("--")
         if hasattr(self, "_class_note"):
             self._class_note.configure(text="")
         self._load_equipment()
@@ -475,6 +495,8 @@ class DSREditorTab:
         self._class_var.set(_CLASSES[cls] if cls < len(_CLASSES) else str(cls))
         cov = int(char.covenant)
         self._covenant_var.set(_COVENANTS[cov] if cov < len(_COVENANTS) else str(cov))
+        gift = char.starting_gift
+        self._gift_var.set(_GIFTS[gift] if gift < len(_GIFTS) else f"Unknown ({gift})")
         self._identity_tracker.mark_clean()
 
     def _fill_covenants(self, char) -> None:

@@ -1,0 +1,395 @@
+"""
+DS3 Event Flags tab: named flags and a lookup by flag id.
+
+Set and Clear stage the change; Apply All writes it with the other edits.
+Staging claims the flag id (pending.claim), so the newest staged edit of a
+flag wins over another page's.
+Boss kills, NPC states and bonfires are edited as a whole in their own tabs,
+which also change other flags and map state; here one flag changes alone.
+"""
+
+from __future__ import annotations
+
+import customtkinter as ctk
+
+from er_save_manager.games.DS3.event_flags import flag_infos
+from er_save_manager.games.DS3.slot import DS3Slot
+from er_save_manager.games.DS3.tabs.style import make_tree
+from er_save_manager.ui import dialog_style as ds
+from er_save_manager.ui.pending import PendingPage, StageError, claim
+from er_save_manager.ui.utils import patch_combo_scroll
+from er_save_manager.validation.numbers import parse_whole
+
+_ALL_CATEGORIES = "All categories"
+_HINT = ("gray40", "gray60")
+_PAGE = "Event flags"
+
+
+def _state_text(on: bool) -> str:
+    return "On" if on else "Off"
+
+
+class DS3EventFlagsTab:
+    def __init__(self, parent, get_save, register_pending=None) -> None:
+        self.parent = parent
+        self._get_save = get_save
+        self._register_pending = register_pending
+        self._current_slot = -1
+        self._infos = flag_infos()
+        # Flag id -> staged state, only for flags that differ from the save
+        self._staged: dict[int, bool] = {}
+        self._rows: dict[int, str] = {}
+        self._checked_id: int | None = None
+
+    # --- Layout ------------------------------------------------------------ #
+
+    def setup_ui(self) -> None:
+        outer = ctk.CTkFrame(self.parent, corner_radius=12)
+        outer.pack(fill="both", expand=True, pady=(0, 10))
+
+        header = ctk.CTkFrame(outer, fg_color="transparent")
+        header.pack(fill="x", padx=10, pady=(10, 0))
+        ctk.CTkLabel(header, text="Event Flags", font=("Inter", 16, "bold")).pack(
+            side="left"
+        )
+        ds.wrap_to_width(
+            ctk.CTkLabel(
+                outer,
+                text="Flags the app has names for, plus any other flag by id. "
+                "Set and Clear change one flag; Apply All writes them. Boss "
+                "kills, NPC states and bonfires are edited as a whole in NPCs "
+                "& Bosses and World State.",
+                font=("Inter", 10),
+                text_color=_HINT,
+                justify="left",
+            )
+        ).pack(fill="x", padx=10, pady=(2, 6))
+
+        filters = ctk.CTkFrame(outer, fg_color="transparent")
+        filters.pack(fill="x", padx=10, pady=(0, 6))
+        ctk.CTkLabel(filters, text="Category:").pack(side="left", padx=(0, 6))
+        categories = list(dict.fromkeys(info.category for info in self._infos.values()))
+        self._category_var = ctk.StringVar(value=_ALL_CATEGORIES)
+        category_combo = ctk.CTkComboBox(
+            filters,
+            values=[_ALL_CATEGORIES, *categories],
+            variable=self._category_var,
+            state="readonly",
+            width=160,
+            command=lambda _v: self._fill(),
+        )
+        category_combo.pack(side="left")
+        patch_combo_scroll(category_combo)
+        self._search_var = ctk.StringVar()
+        self._search_var.trace_add("write", lambda *_: self._fill())
+        ctk.CTkLabel(filters, text="Search:").pack(side="left", padx=(12, 6))
+        ctk.CTkEntry(filters, textvariable=self._search_var, width=220).pack(
+            side="left"
+        )
+        self._count_label = ctk.CTkLabel(
+            filters, text="", font=("Inter", 10), text_color=_HINT
+        )
+        self._count_label.pack(side="right")
+
+        # Packed before the list so a short window shrinks the list
+        id_row = ctk.CTkFrame(outer, fg_color="transparent")
+        id_row.pack(side="bottom", fill="x", padx=10, pady=(0, 10))
+        ctk.CTkLabel(id_row, text="Flag id:").pack(side="left", padx=(0, 4))
+        self._id_var = ctk.StringVar()
+        self._id_var.trace_add("write", lambda *_: self._on_id_typed())
+        id_entry = ctk.CTkEntry(id_row, textvariable=self._id_var, width=130)
+        id_entry.pack(side="left")
+        id_entry.bind("<Return>", lambda _e: self._on_check_id())
+        ctk.CTkButton(id_row, text="Check", width=80, command=self._on_check_id).pack(
+            side="left", padx=(6, 0)
+        )
+        self._id_state = ctk.CTkLabel(id_row, text="", anchor="w")
+        self._id_state.pack(side="left", fill="x", expand=True, padx=8)
+        self._id_clear = ctk.CTkButton(
+            id_row, text="Clear", width=80, command=lambda: self._on_set_id(False)
+        )
+        self._id_clear.pack(side="right")
+        self._id_set = ctk.CTkButton(
+            id_row, text="Set", width=80, command=lambda: self._on_set_id(True)
+        )
+        self._id_set.pack(side="right", padx=6)
+
+        buttons = ctk.CTkFrame(outer, fg_color="transparent")
+        buttons.pack(side="bottom", fill="x", padx=10, pady=(0, 6))
+        self._set_button = ctk.CTkButton(
+            buttons,
+            text="Set Selected",
+            width=120,
+            command=lambda: self._on_set_selected(True),
+        )
+        self._set_button.pack(side="left")
+        self._clear_button = ctk.CTkButton(
+            buttons,
+            text="Clear Selected",
+            width=120,
+            command=lambda: self._on_set_selected(False),
+        )
+        self._clear_button.pack(side="left", padx=6)
+        self._status = ctk.CTkLabel(
+            buttons, text="", font=("Inter", 10), text_color=_HINT
+        )
+        self._status.pack(side="left", padx=8)
+
+        frame, self._tree = make_tree(
+            outer,
+            [
+                ("name", "Name", 380, "w"),
+                ("flag", "Flag", 100, "center"),
+                ("category", "Category", 100, "w"),
+                ("area", "Area", 220, "w"),
+                ("state", "State", 70, "center"),
+            ],
+            height=14,
+        )
+        frame.pack(fill="both", expand=True, padx=10, pady=(0, 6))
+        self._tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
+        self._tree.bind("<Double-1>", self._on_double_click)
+        # Quest Progress writes flags at once; Apply All writes staged ones
+        self.parent.bind("<Map>", lambda _e: self._refresh_states(), add="+")
+
+        if self._register_pending is not None:
+            self._register_pending(
+                PendingPage(
+                    _PAGE,
+                    self.flag_changes,
+                    self.prepare_flags,
+                    self.discard_flags,
+                    details=self.flag_details,
+                    claims=lambda: set(self._staged),
+                    drop_claims=self._drop_flags,
+                )
+            )
+        self._fill()
+
+    # --- Loading ----------------------------------------------------------- #
+
+    def refresh(self) -> None:
+        self.load_slot(self._current_slot)
+
+    def load_slot(self, slot_idx: int) -> None:
+        """Show the character in slot_idx; -1 or an empty slot clears the tab.
+        Staged flags are dropped when the slot changes."""
+        save = self._get_save()
+        if save is None or not (
+            0 <= slot_idx < len(save.characters) and save.characters[slot_idx]
+        ):
+            slot_idx = -1
+        if slot_idx != self._current_slot:
+            self._staged.clear()
+        self._current_slot = slot_idx
+        self._drop_applied()
+        self._fill()
+
+    def _char(self):
+        """The loaded character when its flags can be read, else None."""
+        save = self._get_save()
+        if save is None or self._current_slot < 0:
+            return None
+        char = save.characters[self._current_slot]
+        if char is None or char.flags_error:
+            return None
+        return char
+
+    def _drop_applied(self) -> None:
+        """Forget staged states the save already holds (after Apply All or a
+        write from another tab)."""
+        char = self._char()
+        if char is None:
+            self._staged.clear()
+            return
+        for flag, state in list(self._staged.items()):
+            if char.get_flag(flag) == state:
+                del self._staged[flag]
+
+    def _shown(self, char, flag: int) -> bool:
+        state = self._staged.get(flag)
+        return char.get_flag(flag) if state is None else state
+
+    def _fill(self) -> None:
+        tree = self._tree
+        tree.delete(*tree.get_children())
+        self._rows = {}
+        char = self._char()
+        if char is None:
+            save = self._get_save()
+            error = None
+            if save is not None and self._current_slot >= 0:
+                loaded = save.characters[self._current_slot]
+                error = loaded.flags_error if loaded is not None else None
+            self._count_label.configure(text="")
+            self._status.configure(
+                text=f"Unavailable: {error}" if error else "No character loaded."
+            )
+            self._update_buttons()
+            self._update_id()
+            return
+        self._status.configure(text="")
+        category = self._category_var.get()
+        query = self._search_var.get().strip().lower()
+        for flag, info in sorted(
+            self._infos.items(),
+            key=lambda item: (item[1].category, item[1].area, item[0]),
+        ):
+            if category != _ALL_CATEGORIES and info.category != category:
+                continue
+            if (
+                query
+                and query not in info.label.lower()
+                and query not in (info.area.lower())
+            ):
+                continue
+            if not DS3Slot.flag_stored(flag):
+                continue
+            self._rows[flag] = tree.insert(
+                "",
+                "end",
+                iid=str(flag),
+                values=(
+                    info.label,
+                    flag,
+                    info.category,
+                    info.area,
+                    self._row_state(char, flag),
+                ),
+            )
+        self._count_label.configure(text=f"{len(self._rows)} flags")
+        self._update_buttons()
+        self._update_id()
+
+    def _refresh_states(self) -> None:
+        char = self._char()
+        if char is None:
+            return
+        for flag, row in self._rows.items():
+            self._tree.set(row, "state", self._row_state(char, flag))
+        self._update_buttons()
+        self._update_id()
+
+    def _row_state(self, char, flag: int) -> str:
+        text = _state_text(self._shown(char, flag))
+        return f"{text} *" if flag in self._staged else text
+
+    # --- Staging ----------------------------------------------------------- #
+
+    def _stage(self, flags: list[int], on: bool) -> None:
+        char = self._char()
+        if char is None:
+            return
+        for flag in flags:
+            if char.get_flag(flag) == on:
+                self._staged.pop(flag, None)
+            else:
+                self._staged[flag] = on
+            row = self._rows.get(flag)
+            if row is not None:
+                self._tree.set(row, "state", self._row_state(char, flag))
+        self._update_buttons()
+        self._update_id()
+        claim(_PAGE, set(flags))
+
+    def _drop_flags(self, keys: set) -> None:
+        for flag in keys:
+            self._staged.pop(flag, None)
+        self._refresh_states()
+
+    def _selected(self) -> list[int]:
+        return [int(iid) for iid in self._tree.selection()]
+
+    def _on_set_selected(self, on: bool) -> None:
+        self._stage(self._selected(), on)
+
+    def _on_double_click(self, event) -> None:
+        row = self._tree.identify_row(event.y)
+        char = self._char()
+        if row and char is not None:
+            flag = int(row)
+            self._stage([flag], not self._shown(char, flag))
+
+    def _update_buttons(self) -> None:
+        char = self._char()
+        picked = self._selected() if char is not None else []
+        shown = [self._shown(char, f) for f in picked]
+        self._set_button.configure(
+            state="normal" if any(not s for s in shown) else "disabled"
+        )
+        self._clear_button.configure(state="normal" if any(shown) else "disabled")
+
+    # --- Flag id lookup ---------------------------------------------------- #
+
+    def _id_value(self) -> int | None:
+        try:
+            return parse_whole(self._id_var.get())
+        except ValueError:
+            return None
+
+    def _on_id_typed(self) -> None:
+        self._checked_id = None
+        self._update_id()
+
+    def _on_check_id(self) -> None:
+        self._checked_id = self._id_value()
+        if self._checked_id is None and self._id_var.get().strip():
+            self._id_state.configure(text="Not a flag id")
+            return
+        self._update_id()
+
+    def _update_id(self) -> None:
+        """Show the checked flag's state and name; Set and Clear act on it."""
+        char = self._char()
+        flag = self._checked_id
+        stored = char is not None and flag is not None and DS3Slot.flag_stored(flag)
+        if flag is None or char is None:
+            text = ""
+        elif not stored:
+            text = "Not stored in the save"
+        else:
+            text = _state_text(self._shown(char, flag))
+            if flag in self._staged:
+                text += " (unapplied)"
+            if flag in self._infos:
+                text += f" - {self._infos[flag].label}"
+        self._id_state.configure(text=text)
+        on = stored and self._shown(char, flag)
+        self._id_set.configure(state="normal" if stored and not on else "disabled")
+        self._id_clear.configure(state="normal" if on else "disabled")
+
+    def _on_set_id(self, on: bool) -> None:
+        if self._checked_id is not None:
+            self._stage([self._checked_id], on)
+
+    # --- Apply All --------------------------------------------------------- #
+
+    def flag_changes(self) -> int:
+        return len(self._staged) if self._char() is not None else 0
+
+    def flag_details(self):
+        char = self._char()
+        if char is None:
+            return []
+        rows = []
+        for flag, on in self._staged.items():
+            info = self._infos.get(flag)
+            name = f"{info.label} ({flag})" if info else f"Flag {flag}"
+            rows.append((name, _state_text(not on), _state_text(on)))
+        return rows
+
+    def discard_flags(self) -> None:
+        self._staged.clear()
+        self._fill()
+
+    def prepare_flags(self):
+        char = self._char()
+        if char is None:
+            raise StageError("No event flags loaded.")
+        staged = dict(self._staged)
+
+        def commit() -> None:
+            for flag, on in staged.items():
+                char.set_flag(flag, on)
+
+        return commit

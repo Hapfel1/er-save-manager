@@ -647,7 +647,7 @@ class DS2CharacterManagementTab:
         name = save.slot_display_name(slot)
         shown = f"'{name}'" if name else "(no name)"
         if not CTkMessageBox.askyesno(
-            "Confirm Delete",
+            "Delete Character",
             f"Delete character {shown} from Slot {slot + 1}?\n\n"
             "This will create a backup first.",
             parent=self.parent,

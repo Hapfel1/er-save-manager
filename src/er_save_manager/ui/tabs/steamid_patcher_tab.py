@@ -523,7 +523,7 @@ class SteamIDPatcherTab:
             return
 
         if confirm and not CTkMessageBox.askyesno(
-            "Confirm Patch",
+            "Patch SteamID",
             f"Patch all character slots to SteamID: {new_steamid}?\n\nA backup will be created.",
             parent=self.parent,
         ):
@@ -684,7 +684,7 @@ class SteamIDPatcherTab:
 
         def _ask():
             result = CTkMessageBox.askyesno(
-                "Confirm Patch",
+                "Patch SteamID",
                 f"Patch SteamID in:\n{save_path}\n\nNew SteamID: {new_steamid}\n\nA backup will be created.",
                 parent=self.parent,
             )

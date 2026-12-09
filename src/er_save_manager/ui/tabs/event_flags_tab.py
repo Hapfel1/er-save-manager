@@ -890,7 +890,7 @@ class EventFlagsTab:
                 f"saves and will be skipped.\n\n{summary}"
             )
         result = CTkMessageBox.askyesno(
-            "Confirm Import",
+            "Import Flags",
             f"{summary} flags on Slot {self.current_slot + 1}?{skipped_text}",
             parent=self.parent,
         )

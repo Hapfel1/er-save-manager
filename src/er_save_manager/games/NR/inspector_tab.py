@@ -101,21 +101,32 @@ class NRInspectorTab:
             self._junk_note.pack(fill="x", padx=16, pady=(0, 4), after=self._hint_frame)
 
         issues = self._get_issues() if self._get_issues else None
-        rows = [
-            CharacterRow(
-                slot_idx,
-                slot.player_name,
-                {
-                    "currency": f"{slot.murk:,}",
-                    "playtime": format_playtime(slot.play_time_ms / 1000),
-                    "sigils": f"{slot.marks_of_night:,}",
-                    "relics": str(len(slot.relic_states)),
-                },
-                slot_issues(issues, slot_idx),
-            )
-            for slot_idx, slot in enumerate(save.slots)
-            if slot.entry_count > 0 or slot.player_name
-        ]
+        rows = []
+        for slot_idx, slot in enumerate(save.slots):
+            if save.entries[slot_idx].wiped:
+                # All-zero data decrypts to noise; its values mean nothing.
+                values = dict.fromkeys(
+                    ("currency", "playtime", "sigils", "relics"), "-"
+                )
+                rows.append(
+                    CharacterRow(
+                        slot_idx, "Wiped slot", values, slot_issues(issues, slot_idx)
+                    )
+                )
+            elif slot.entry_count > 0 or slot.player_name:
+                rows.append(
+                    CharacterRow(
+                        slot_idx,
+                        slot.player_name,
+                        {
+                            "currency": f"{slot.murk:,}",
+                            "playtime": format_playtime(slot.play_time_ms / 1000),
+                            "sigils": f"{slot.marks_of_night:,}",
+                            "relics": str(len(slot.relic_states)),
+                        },
+                        slot_issues(issues, slot_idx),
+                    )
+                )
         cols = columns(
             "Murk",
             level=False,

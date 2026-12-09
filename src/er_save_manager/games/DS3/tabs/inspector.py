@@ -80,6 +80,7 @@ class DS3InspectorTab:
                 "level": str(char.level),
                 "class": classes[cls].name if cls < len(classes) else f"Class {cls}",
                 "currency": f"{char.souls:,}",
+                "soul_memory": f"{char.soul_memory:,}",
                 "ng": "Unknown" if char.layout_error else f"NG+{char.ng_plus}",
                 "playtime": format_playtime(char.play_time_ms / 1000),
             }
@@ -87,7 +88,9 @@ class DS3InspectorTab:
             rows.append(
                 CharacterRow(slot_idx, name, values, slot_issues(issues, slot_idx))
             )
-        self.list.show(columns("Souls"), rows)
+        self.list.show(
+            columns("Souls", extras=(("soul_memory", "Soul Memory", 110),)), rows
+        )
 
     def _view_issues(self) -> None:
         if self.selected_slot is None:

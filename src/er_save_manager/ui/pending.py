@@ -107,6 +107,12 @@ class PendingPage:
     show: brings the page to the front (top-level tab and sub-tab).
     details: the changed fields with old and new values; without it the
         page is listed as its name and change count.
+    claims: the stored bits the staged edits write, as keys every page of
+        the game spells the same way (event flag ids, or offsets and masks
+        for data outside the flag table). Pages that stage overlapping bits
+        call claim() after each edit, and the bar drops the other pages'
+        edits on those bits through drop_claims, so no two pages hold the
+        same bit and the commit order does not change the written save.
     """
 
     name: str
@@ -115,6 +121,18 @@ class PendingPage:
     discard: Callable[[], None]
     show: Callable[[], None] | None = None
     details: Callable[[], list[Change]] | None = None
+    claims: Callable[[], set] | None = None
+    drop_claims: Callable[[set], None] | None = None
+
+
+def claim(page_name: str, keys: set) -> None:
+    """Report that page_name staged (or unstaged) an edit of the stored
+    bits keys; other pages drop their staged edits on any of them. Call it
+    for every staging action, also one that returns a row to its saved
+    value, so the newest action decides each bit."""
+    handler = _hooks.get("claim")
+    if handler is not None and keys:
+        handler(page_name, set(keys))
 
 
 def show_value(value) -> str:
@@ -395,9 +413,43 @@ class PendingBar(ctk.CTkFrame):
         self._label = ctk.CTkLabel(self, text="", font=ds.BOLD, anchor="w")
         self._label.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=14, pady=8)
         self._poll_job = self.after(_POLL_MS, self._poll)
+        _hooks["claim"] = self._claim
 
     def register(self, page: PendingPage) -> None:
         self._pages.append(page)
+
+    def _claim(self, page_name: str, keys: set) -> None:
+        dropped = []
+        for page in self._pages:
+            if page.name == page_name or page.claims is None:
+                continue
+            if page.drop_claims is None:
+                continue
+            overlap = page.claims() & keys
+            if not overlap:
+                continue
+            before = self._field_names(page)
+            page.drop_claims(overlap)
+            after = self._field_names(page)
+            names = [n for n in before if n not in after]
+            dropped.append(f"{page.name}: {', '.join(names)}" if names else page.name)
+        self._update()
+        if dropped:
+            self._show_toast(
+                f"Unstaged on {'; '.join(dropped)}. The edit on {page_name} "
+                "changes the same data.",
+                duration=6000,
+                type="warning",
+            )
+
+    @staticmethod
+    def _field_names(page: PendingPage) -> list[str]:
+        if page.details is None:
+            return []
+        try:
+            return [field for field, _old, _new in page.details() if field]
+        except Exception:
+            return []
 
     def clear_pages(self) -> None:
         self._pages.clear()
@@ -407,6 +459,8 @@ class PendingBar(ctk.CTkFrame):
         if self._poll_job is not None:
             self.after_cancel(self._poll_job)
             self._poll_job = None
+        if _hooks.get("claim") == self._claim:
+            del _hooks["claim"]
         super().destroy()
 
     # ------------------------------------------------------------------

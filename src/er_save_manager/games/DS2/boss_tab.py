@@ -1,11 +1,12 @@
 """
-DS2 boss panel: shows each boss's state, repairs invalid records and returns
-defeated bosses to their arenas.
+DS2 boss panel: shows each boss's state and stages repairing invalid records,
+returning defeated bosses to their arenas, kills and defeat counts for Apply
+All.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
+from collections.abc import Callable
 
 import customtkinter as ctk
 
@@ -13,29 +14,19 @@ from er_save_manager.games.DS2.bonfire_database import BONFIRES
 from er_save_manager.games.DS2.save import (
     BOSS_MAX_DEFEATS,
     BossState,
+    BossStates,
     BossStatus,
     DS2Save,
     SlotState,
 )
-from er_save_manager.games.DS2.wording import counted
+from er_save_manager.games.DS2.staged import StagedPanel, marked
 from er_save_manager.ui import dialog_style as ds
-from er_save_manager.ui.messagebox import CTkMessageBox
-from er_save_manager.ui.pending import save_writable, write_failed
+from er_save_manager.ui.pending import Change, StageError
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
-from er_save_manager.ui.utils import game_blocks_write
 from er_save_manager.validation.numbers import parse_whole
 
-
-def _game_blocks_write(parent) -> bool:
-    return game_blocks_write(parent, "darksoulsii.exe", "Dark Souls II")
-
-
-def _slot_locked(parent, save: DS2Save, slot: int) -> bool:
-    """Show why the slot cannot be edited and return True, if it cannot."""
-    reason = save.slot_lock_reason(slot)
-    if reason:
-        CTkMessageBox.showerror("Slot Locked", reason, parent=parent)
-    return reason is not None
+# What a staged boss is compared by: defeats, gone from arena, status, problem
+_Target = tuple[int, bool, BossStatus, str | None]
 
 
 def _state_text(state: BossState) -> str:
@@ -44,24 +35,53 @@ def _state_text(state: BossState) -> str:
     return state.status.value
 
 
-class DS2BossPanel:
+def _target(state: BossState) -> _Target:
+    return state.defeats, state.gone_from_arena, state.status, state.problem
+
+
+def _by_row(bosses: BossStates) -> dict[int, BossState]:
+    return {s.fight.row_id: s for s in bosses.states()}
+
+
+def _realize(bosses: BossStates, targets: dict[int, _Target]) -> None:
+    """Change the records of each boss in targets to reach its target state:
+    kill or respawn, then repair, then the defeat count."""
+    now = _by_row(bosses)
+    bosses.kill([r for r, t in targets.items() if t[1] and not now[r].gone_from_arena])
+    bosses.respawn(
+        [r for r, t in targets.items() if not t[1] and now[r].gone_from_arena]
+    )
+    now = _by_row(bosses)
+    bosses.repair(
+        [
+            r
+            for r, t in targets.items()
+            if t[2] is not BossStatus.INVALID and now[r].status is BossStatus.INVALID
+        ]
+    )
+    now = _by_row(bosses)
+    for row_id, target in targets.items():
+        if target[0] >= 1 and now[row_id].defeats != target[0]:
+            bosses.set_defeats([row_id], target[0])
+
+
+class DS2BossPanel(StagedPanel):
     """
     Args:
         parent: parent widget the panel is built into.
         get_save: callable returning the current DS2Save, or None if unloaded.
         get_slot_index: callable returning the currently selected slot index.
-        get_save_path: callable returning the current save file path.
-        show_toast: callable(message, duration) for transient status messages.
+        register_pending: callable(PendingPage) that adds the page to the
+            main window's Apply All bar.
     """
 
-    def __init__(
-        self, parent, get_save, get_slot_index, get_save_path, show_toast
-    ) -> None:
+    page_name = "Bosses"
+
+    def __init__(self, parent, get_save, get_slot_index, register_pending=None) -> None:
         self.parent = parent
         self.get_save = get_save
         self.get_slot_index = get_slot_index
-        self.get_save_path = get_save_path
-        self.show_toast = show_toast
+        self._init_staging(register_pending)
 
     def setup_ui(self) -> None:
         header = ctk.CTkFrame(self.parent, fg_color="transparent")
@@ -110,23 +130,38 @@ class DS2BossPanel:
         )
         self._set_defeats_button.pack(side="left", padx=6)
 
+        # Per-button details live in tooltips so the list keeps its rows in a
+        # short window
+        repair_tip = (
+            "Completes the records of a partly credited kill, for example one "
+            "made in another player's world, so the boss counts as defeated. "
+            "Also brings back fight enemies that stay missing while their boss "
+            "is alive, which leaves health on the boss bar after everything is "
+            "dead."
+        )
+        add_tooltip(self._repair_button, repair_tip)
+        add_tooltip(self._repair_all_button, repair_tip)
+        add_tooltip(
+            self._respawn_button,
+            "Puts a defeated boss back in its arena like a Bonfire Ascetic, "
+            "without raising the bonfire's intensity.",
+        )
+        add_tooltip(
+            self._kill_button,
+            "Records a win and removes the boss from its arena, without souls, "
+            "drops or other rewards.",
+        )
+        add_tooltip(
+            self._set_defeats_button,
+            f"Changes the kill counter (1 to {BOSS_MAX_DEFEATS}) and marks the "
+            "boss as defeated without removing it from its arena.",
+        )
         ctk.CTkLabel(
             self.parent,
             text=(
-                "Repair completes the records of a partly credited kill, for "
-                "example one made in another player's world, so the boss counts "
-                "as defeated. A bonfire accepts Bonfire Ascetics only once every boss "
-                "listed with it is defeated; the Ascetic Bonfire column names the "
-                "ones still missing. Repair also "
-                "brings back fight enemies that stay missing while their boss is "
-                "alive, which leaves health on the boss bar after everything is "
-                "dead. Respawn "
-                "puts a defeated boss back in its arena like a Bonfire Ascetic, "
-                "without raising the bonfire's intensity. Kill records a win and "
-                "removes the boss from its arena, without souls, drops or other "
-                "rewards. Set Defeats changes the "
-                f"kill counter (1 to {BOSS_MAX_DEFEATS}) and marks the boss as "
-                "defeated without removing it from its arena."
+                "A bonfire accepts Bonfire Ascetics only once every boss listed "
+                "with it is defeated; the Ascetic Bonfire column names the ones "
+                "still missing. Hover a button for what it changes."
             ),
             text_color=("gray40", "gray60"),
             font=("Inter", 11),
@@ -158,25 +193,51 @@ class DS2BossPanel:
         self.refresh()
 
     def refresh(self) -> None:
+        save = self._sync_staged()
         self._tree.delete(*self._tree.get_children())
-        save: DS2Save | None = self.get_save()
         bosses = save.bosses(self.get_slot_index()) if save is not None else None
 
+        self._saved: dict[int, BossState] = {}
         self._states = []
+        self._has_character = False
         if bosses is None:
             self._summary_label.configure(text="No boss data in this slot")
-            self._has_character = False
             self._update_buttons()
             return
 
-        self._states = bosses.states()
+        self._saved = _by_row(bosses)
+        for _state in self._saved.values():
+            self._tree.insert("", "end", values=("", "", "", ""))
+        slot = self.get_slot_index()
+        self._has_character = (
+            save.slot_state(slot) is SlotState.CHARACTER
+            and save.slot_lock_reason(slot) is None
+        )
+        self._states = self._preview()
+        self._render()
+
+    def _preview(self, op: Callable[[BossStates], object] | None = None):
+        """Boss states with the staged changes and then op applied, worked
+        out on a copy of the slot."""
+        save: DS2Save = self.get_save()
+        slot = self.get_slot_index()
+        if not self._staged and op is None:
+            return list(self._saved.values())
+        with save.scratch_slot(slot):
+            bosses = save.bosses(slot)
+            _realize(bosses, self._staged)
+            if op is not None:
+                op(bosses)
+            return bosses.states()
+
+    def _render(self) -> None:
         # The Ascetic of a bonfire is refused until every boss sharing its
         # bonfire id has a defeat count
         undefeated: dict[int, list[str]] = {}
         for state in self._states:
             if not state.defeats:
                 undefeated.setdefault(state.fight.bonfire_id, []).append(state.name)
-        for state in self._states:
+        for row, state in zip(self._tree.get_children(), self._states, strict=True):
             bonfire = BONFIRES.get(state.fight.bonfire_id, "")
             missing = [
                 name
@@ -185,12 +246,11 @@ class DS2BossPanel:
             ]
             if bonfire and missing and state.defeats:
                 bonfire += f" (needs {', '.join(missing)})"
-            self._tree.insert(
-                "",
-                "end",
+            self._tree.item(
+                row,
                 values=(
                     state.name,
-                    _state_text(state),
+                    marked(_state_text(state), state.fight.row_id in self._staged),
                     state.defeats,
                     bonfire,
                 ),
@@ -201,12 +261,6 @@ class DS2BossPanel:
         if invalid:
             summary += f", {invalid} invalid"
         self._summary_label.configure(text=summary)
-
-        slot = self.get_slot_index()
-        self._has_character = (
-            save.slot_state(slot) is SlotState.CHARACTER
-            and save.slot_lock_reason(slot) is None
-        )
         self._update_buttons()
 
     def _selected(self) -> list[BossState]:
@@ -241,50 +295,33 @@ class DS2BossPanel:
             return None
         return value if 1 <= value <= BOSS_MAX_DEFEATS else None
 
-    def _apply(self, title: str, message: str, operation: str, mutate) -> None:
-        """Confirm, then run mutate(bosses) to change boss data, back up and
-        write. mutate returns how many bosses it changed."""
-        if _game_blocks_write(self.parent):
-            return
+    def _claim_view(self, save: DS2Save, slot: int):
+        return save.bosses(slot)
 
-        save: DS2Save | None = self.get_save()
-        if save is None:
-            self.show_toast("No save file loaded", duration=2000)
-            return
-        if _slot_locked(self.parent, save, self.get_slot_index()):
-            return
-        bosses = save.bosses(self.get_slot_index())
-        if bosses is None:
-            self.show_toast("No boss data in this slot", duration=2000)
-            return
-        if not CTkMessageBox.askyesno(title, message, parent=self.parent):
-            return
-        if not save_writable():
-            return
+    def _row_keys(self, view, row: int, value) -> set:
+        return set() if view is None else view.claim_keys([row])
 
-        changed = mutate(bosses)
-        save_path = self.get_save_path()
-        if save_path:
-            try:
-                self._backup(save_path, f"before_{operation}", operation)
-                save.save_to_file(save_path)
-            except Exception as exc:
-                write_failed(exc, self.parent)
-                return
-        self.refresh()
-        self.show_toast(f"Changed {counted(changed, 'boss', 'bosses')}", duration=2500)
+    def _stage(self, op: Callable[[BossStates], object], row_ids: list[int]) -> None:
+        """Apply op to the bosses row_ids on top of the staged changes and
+        stage every boss whose state then differs from the save."""
+        if self.get_save() is None or not self._saved:
+            return
+        self._states = self._preview(op)
+        for state in self._states:
+            row_id = state.fight.row_id
+            if _target(state) == _target(self._saved[row_id]):
+                self._staged.pop(row_id, None)
+            else:
+                self._staged[row_id] = _target(state)
+        before = set(self._staged)
+        self._claim(dict.fromkeys(row_ids))
+        if set(self._staged) != before:
+            self._states = self._preview()
+        self._render()
 
     def _repair(self, states: list[BossState]) -> None:
         row_ids = [s.fight.row_id for s in states]
-        self._apply(
-            "Repair Bosses",
-            f"Repair {counted(len(row_ids), 'boss', 'bosses')}?\n\n"
-            "A boss with a partly recorded win is recorded as defeated. A boss "
-            "still in its arena stays there, and enemies of its fight marked "
-            "killed spawn again. A backup is made first.",
-            "repair_bosses",
-            lambda bosses: bosses.repair(row_ids),
-        )
+        self._stage(lambda bosses: bosses.repair(row_ids), row_ids)
 
     def _on_repair(self) -> None:
         self._repair([s for s in self._selected() if s.status is BossStatus.INVALID])
@@ -294,47 +331,59 @@ class DS2BossPanel:
 
     def _on_kill(self) -> None:
         row_ids = [s.fight.row_id for s in self._selected() if not s.gone_from_arena]
-        self._apply(
-            "Kill Bosses",
-            f"Kill {counted(len(row_ids), 'selected boss', 'selected bosses')}?\n\nEach is recorded as defeated "
-            "and removed from its arena. No souls, boss soul or other drops are "
-            "given. A backup is made first.",
-            "kill_bosses",
-            lambda bosses: bosses.kill(row_ids),
-        )
+        self._stage(lambda bosses: bosses.kill(row_ids), row_ids)
 
     def _on_respawn(self) -> None:
         row_ids = [s.fight.row_id for s in self._selected() if s.gone_from_arena]
-        self._apply(
-            "Respawn Bosses",
-            f"Respawn {counted(len(row_ids), 'selected boss', 'selected bosses')}?\n\n"
-            "Their defeat counts are kept. A backup is made first.",
-            "respawn_bosses",
-            lambda bosses: bosses.respawn(row_ids),
-        )
+        self._stage(lambda bosses: bosses.respawn(row_ids), row_ids)
 
     def _on_set_defeats(self) -> None:
         defeats = self._defeats_value()
         if defeats is None:
             return
         row_ids = [s.fight.row_id for s in self._selected()]
-        self._apply(
-            "Set Defeats",
-            f"Set the defeat count of "
-            f"{counted(len(row_ids), 'selected boss', 'selected bosses')} to "
-            f"{defeats}?\n\nEach is recorded as defeated. A boss still in its "
-            "arena stays there. A backup is made first.",
-            "set_boss_defeats",
-            lambda bosses: bosses.set_defeats(row_ids, defeats),
-        )
+        self._stage(lambda bosses: bosses.set_defeats(row_ids, defeats), row_ids)
 
-    def _backup(self, save_path, description: str, operation: str) -> None:
-        """Raises when the backup fails, so the write does not go ahead."""
-        from er_save_manager.backup.manager import BackupManager
+    # --- Apply All --------------------------------------------------------- #
 
-        try:
-            BackupManager(Path(save_path)).create_backup(
-                description=description, operation=operation
+    def _drop_applied(self, save: DS2Save, slot: int) -> None:
+        bosses = save.bosses(slot)
+        if bosses is None:
+            self._staged.clear()
+            return
+        for row_id, state in _by_row(bosses).items():
+            if self._staged.get(row_id) == _target(state):
+                del self._staged[row_id]
+
+    @staticmethod
+    def _detail_text(state: BossState) -> str:
+        return f"{_state_text(state)}, {state.defeats} defeats"
+
+    def staged_details(self) -> list[Change]:
+        if self.get_save() is None:
+            return []
+        return [
+            (
+                state.name,
+                self._detail_text(self._saved[state.fight.row_id]),
+                self._detail_text(state),
             )
-        except Exception as exc:
-            raise RuntimeError(f"Backup failed: {exc}") from exc
+            for state in self._states
+            if state.fight.row_id in self._staged
+        ]
+
+    def _commit(self, save: DS2Save, slot: int):
+        if save.bosses(slot) is None:
+            raise StageError("No boss data in this slot.")
+        targets = dict(self._staged)
+        reached = {s.fight.row_id: _target(s) for s in self._preview()}
+        if any(reached.get(row_id) != t for row_id, t in targets.items()):
+            raise StageError(
+                "The staged boss changes no longer match the save. Discard "
+                "them and make them again."
+            )
+
+        def commit() -> None:
+            _realize(save.bosses(slot), targets)
+
+        return commit

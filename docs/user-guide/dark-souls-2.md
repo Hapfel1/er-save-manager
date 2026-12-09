@@ -1,6 +1,6 @@
 # Dark Souls II
 
-Save editing for Dark Souls II: Scholar of the First Sin: stats, equipment and attunement, inventory with visual item picker and editor, appearance, Souls Planner build import, bonfires, doors, item pickup respawn, event flags, bosses, NPCs and quest progress.
+Save editing for Dark Souls II: Scholar of the First Sin: stats, equipment and attunement, inventory with visual item picker and editor, appearance, Souls Planner build import, bonfires, bosses, NPCs, invaders, quest progress, doors, item pickup respawn and event flags.
 
 ## Overview
 
@@ -10,9 +10,9 @@ DS2 support uses these tabs:
 - Character Management
 - Character Editor (Stats, Equipment and Inventory sub-tabs)
 - Appearance
-- World State (bonfires)
-- World Flags (doors, item pickups, event flags)
-- NPCs & Bosses
+- World State (Bonfires page)
+- NPCs & Bosses (NPCs, Invaders and Bosses pages)
+- Event Flags (Flags, Doors and Item Pickups pages)
 - SteamID Patcher
 - Backup Manager (top-level button)
 - Settings
@@ -35,11 +35,15 @@ The **Character** bar under the file row picks the character for every tab that 
 
 Edits are staged until they are applied. The unapplied-changes bar names the changed fields, and **Review** lists each one with its old and new value: **Apply All** writes all of them in one save write with one backup, **Discard** drops them. Switching characters, loading another save, switching games or closing the window with unapplied changes asks whether to apply or discard them first.
 
+The buttons of World State, NPCs & Bosses and Event Flags stage their change the same way: the row shows ` *` after its state until **Apply All** writes it. When two pages stage the same stored data, such as a door on Doors and its flag on Flags, the newest edit replaces the older one and a message names the page and rows that were unstaged. **Quest Progress** writes at once, so opening it with unapplied changes asks to apply or discard them first.
+
 ---
 
 ## Save Inspector
 
-Lists every character as a card with slot, level, class, souls, NG+ and play time, and a status on the right: **OK**, or the number of issues detected (hover for the list). **View All Issues** lists them for the whole save. Select a character and click **Edit Character** to open it in the Character Editor.
+Lists every character as a card with slot, level, class, souls, NG+ and play time, and a status on the right: **OK**, or the number of issues detected (hover for the list). Select a character and click **View All Issues** to list its issues and those of the save file; **Fix All Issues** repairs the fixable ones for that character and the save file after a backup, and leaves the other characters as stored. **Edit Character** opens the selected character in the Character Editor.
+
+Besides the load-screen copies and over-upgraded items, the check covers boss records that block Bonfire Ascetic use (fixed as **Repair Selected** on the Bosses page does) and Soul Memory below what the level and souls need or a cycle Soul Memory short of the total (fixed as the Character Editor does; both only raise values). A checksum mismatch is reported as possibly damaged data and is not fixable; a damaged character is not checked further and stays locked for edits.
 
 ---
 
@@ -104,10 +108,31 @@ Light or unlight bonfires, set their intensity (1 to 8), or **Unlock All Bonfire
 
 ---
 
-## World Flags
+## NPCs & Bosses
 
-Each page has an **Area** filter. A backup is made before every write.
+### NPCs
 
+Lists each NPC with its state (alive, hostile or dead). **Revive Selected** clears the NPC's dead and hostile flags and the kill counts that keep a killed NPC from spawning; **Calm Selected** clears only the hostile flags. Quest progress is left as it is.
+
+**Quest Progress** (NPCs page header) lists each NPC's quest steps (moves to Majula, places they can appear, rescues, rewards) and shows which are done. **Apply** sets one step; **Undo** clears an applied step. DS2 steps do not depend on each other, so each one is set on its own. A backup is made first.
+
+### Invaders
+
+Lists the NPC invaders and Forlorn with their area and whether they are marked killed. **Reset Selected** clears the invader's kill count in that area, so the invasion can happen again; in game, rest at a bonfire or reload the area, then enter it in human form.
+
+### Bosses
+
+Lists each boss with its state, defeat count and the Ascetic bonfire of its area. **Respawn Selected** returns defeated bosses to their arenas, **Kill Selected** marks them defeated and **Set Defeats** sets the defeat count. **Repair Selected** and **Repair All Invalid** fix boss records that block Bonfire Ascetic use, such as bosses killed in another player's world. A bonfire accepts an Ascetic only once every boss listed with it is defeated (the Pursuer and the Last Giant both belong to Cardinal Tower); the Ascetic bonfire column names the bosses still missing.
+
+Some fights include enemies that only spawn a limited number of times (for example in the Prowling Magus and Congregation fight). Respawn also resets their kill counts, so they return with the boss; a boss whose adds are counted as killed while the boss is alive is listed as invalid, and Repair resets them.
+
+---
+
+## Event Flags
+
+Each page has an **Area** filter.
+
+- **Flags** - the named flags (doors, fog gates and other named events) by area, with a **Category** filter, name search and **Show internal flags** for script state flags, and **Set Selected** and **Clear Selected**. Any other flag can be read with the **Flag id** row: **Check** shows its state, **Set** and **Clear** change it.
 - **Doors** - every door, gate and bridge the game opens with a key, lever or event, with its
   state. **Open Selected** sets the door's event flag and its open state, as the game does when it
   is unlocked; the key is not used up. **Close Selected** returns both to their initial values.
@@ -116,25 +141,6 @@ Each page has an **Area** filter. A backup is made before every write.
   (the game records an area's pickups on its first visit), taken or in place. **Respawn Selected**
   and **Respawn All in Area** put taken pickups back and close their chests, so they can be picked
   up again. Enemy drops are not listed.
-- **Event Flags** - the named flags (doors and fog gates) by area, with **Set Selected** and
-  **Clear Selected**. Any other flag can be read with the **Flag id** field: **Check** shows its
-  state, **Set** and **Clear** change it.
-
----
-
-## NPCs & Bosses
-
-### NPCs
-
-Lists each NPC with its state (alive, hostile or dead). **Revive** clears the NPC's dead and hostile flags and the kill counts that keep a killed NPC from spawning; **Calm** clears only the hostile flags. Quest progress is left as it is.
-
-**Quest Progress** lists each NPC's quest steps (moves to Majula, places they can appear, rescues, rewards) and shows which are done. **Apply** sets one step; **Undo** clears an applied step. DS2 steps do not depend on each other, so each one is set on its own. A backup is made first.
-
-### Bosses
-
-Lists each boss with its state, defeat count and the Ascetic bonfire of its area. **Respawn Selected** returns defeated bosses to their arenas, **Kill Selected** marks them defeated and **Set Defeats** sets the defeat count. **Repair Selected** and **Repair All Invalid** fix boss records that block Bonfire Ascetic use, such as bosses killed in another player's world. A bonfire accepts an Ascetic only once every boss listed with it is defeated (the Pursuer and the Last Giant both belong to Cardinal Tower); the Ascetic bonfire column names the bosses still missing.
-
-Some fights include enemies that only spawn a limited number of times (for example in the Prowling Magus and Congregation fight). Respawn also resets their kill counts, so they return with the boss; a boss whose adds are counted as killed while the boss is alive is listed as invalid, and Repair resets them.
 
 ---
 
@@ -146,7 +152,7 @@ Transfer a DS2 save between Steam accounts, same mechanism as the Elden Ring ver
 
 ## Safety
 
-Every edit creates a backup first, and the game must be closed while editing.
+Every write creates a backup first, and the game must be closed while editing.
 
 ---
 

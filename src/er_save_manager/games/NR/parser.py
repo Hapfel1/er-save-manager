@@ -374,6 +374,9 @@ class BND4Entry:
     iv: bytes  # original IV (needed for re-encryption); PS: empty
     decrypted: bytearray = field(default_factory=bytearray)
     is_ps: bool = False
+    # Every stored byte zero, IV included: the data is gone from the file and
+    # decrypts to a repeating block. Writes keep such an entry as it is.
+    wiped: bool = False
 
     def patch_and_encrypt(self) -> bytes:
         """Patch checksum and return re-encrypted bytes (same IV).
@@ -435,6 +438,7 @@ def _parse_bnd4_entries(raw: bytes) -> list[BND4Entry]:
                 data_offset=data_offset,
                 iv=iv,
                 decrypted=dec,
+                wiped=not any(enc),
             )
         )
     return entries
@@ -1239,6 +1243,8 @@ class NightreignSave:
         """Re-encrypt all modified entries (PS: write plain bodies) and save."""
         out = bytearray(self.raw)
         for entry in self.entries:
+            if entry.wiped:
+                continue
             enc = entry.patch_and_encrypt()
             if len(enc) != entry.size:
                 raise ValueError(

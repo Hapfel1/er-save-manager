@@ -2,7 +2,10 @@
 Save integrity check and repair for DS3, DSR, DS2 and Nightreign.
 
 check() reads the file and reports problems; repair() fixes the ones marked
-fixable and writes the file in place. Callers make the backup.
+fixable and writes the file in place. Callers make the backup. Given a slot,
+repair() fixes that slot's issues and the save-wide ones and leaves the
+stored bytes of every other slot as they were (a write re-encrypts and
+re-checksums every slot otherwise).
 
 Checked per game:
   all       entry checksums (the game rejects a save with a bad one)
@@ -11,9 +14,15 @@ Checked per game:
   DS3       slot layout resolves (inventory, gestures, NG+ offsets);
             storage box indices (items the game hides); characters deleted
             on the load screen (restorable, never repaired automatically)
-  DS2       load screen caches (entries 0 and 22) match name, level, class;
-            weapons and armor upgraded past the level a blacksmith allows
-  NR        no bytes past the last BND4 entry (left by old relic spawns)
+  DS2       checksum mismatches are reported, not repaired (the data may be
+            damaged); content of a damaged slot is not checked;
+            load screen caches (entries 0 and 22) match name, level, class;
+            weapons and armor upgraded past the level a blacksmith allows;
+            boss records that disagree with each other or the arena;
+            soul memory below what the level and souls held need, and a
+            first-playthrough cycle count short of the total
+  NR        no bytes past the last BND4 entry (left by old relic spawns);
+            entries zeroed out (only a copy of the file restores them)
 """
 
 from __future__ import annotations
@@ -46,6 +55,10 @@ def _utf16(data: bytes) -> str:
     while end + 1 < len(data) and data[end : end + 2] != b"\x00\x00":
         end += 2
     return data[:end].decode("utf-16-le", errors="replace")
+
+
+def _picked(index: int, slot: int | None) -> bool:
+    return slot is None or index == slot
 
 
 # --- Dark Souls III ----------------------------------------------------------
@@ -120,16 +133,17 @@ def _check_ds3(path: Path) -> list[Issue]:
     return issues
 
 
-def _repair_ds3(path: Path) -> None:
+def _repair_ds3(path: Path, slot: int | None) -> None:
     from er_save_manager.games.DS3.character_ops import _sync_dir_name_level
     from er_save_manager.games.DS3.save import DS3Save
 
     save = DS3Save.from_file(path)
     for i, _ in _ds3_dir_mismatches(save):
-        char = save.characters[i]
-        _sync_dir_name_level(save, i, char.name, char.level)
-    for char in save.characters:
-        if char is not None and not char.layout_error:
+        if _picked(i, slot):
+            char = save.characters[i]
+            _sync_dir_name_level(save, i, char.name, char.level)
+    for i, char in enumerate(save.characters):
+        if char is not None and not char.layout_error and _picked(i, slot):
             char.fix_storage_indices()
     save.save_to_file(path)
 
@@ -197,16 +211,18 @@ def _check_dsr(path: Path) -> list[Issue]:
     return issues
 
 
-def _repair_dsr(path: Path) -> None:
+def _repair_dsr(path: Path, slot: int | None) -> None:
     from er_save_manager.games.DSR.character_ops import _sync_dir_name_level
     from er_save_manager.games.DSR.save import DSRSave
 
     save = DSRSave.from_file(path)
     for i, _ in _dsr_dir_mismatches(save):
-        char = save.characters[i]
-        _sync_dir_name_level(save, i, char.name, char.level)
+        if _picked(i, slot):
+            char = save.characters[i]
+            _sync_dir_name_level(save, i, char.name, char.level)
     for i in _dsr_flag0_set(save):
-        save.characters[i].set_flag(0, False)
+        if _picked(i, slot):
+            save.characters[i].set_flag(0, False)
     save.save_to_file(path)
 
 
@@ -282,6 +298,37 @@ def _ds2_over_upgraded(save) -> list[tuple[int, list]]:
     return out
 
 
+def _ds2_boss_problems(save) -> list[tuple[int, list]]:
+    """Per character, the boss states marked invalid."""
+    from er_save_manager.games.DS2 import save as ds2
+
+    out = []
+    for i, char in enumerate(save.characters):
+        if not ds2._is_valid_name(char.name):
+            continue
+        bosses = save.bosses(i)
+        if bosses is None:
+            continue
+        invalid = [s for s in bosses.states() if s.status is ds2.BossStatus.INVALID]
+        if invalid:
+            out.append((i, invalid))
+    return out
+
+
+def _ds2_soul_memory_problems(char) -> list[str]:
+    required = char.required_soul_memory()
+    out = []
+    if required is not None and required > char.soul_memory:
+        out.append(
+            f"Soul memory {char.soul_memory:,} is below the {required:,} "
+            "its level and souls need"
+        )
+    missing = char.missing_cycle_soul_memory()
+    if missing:
+        out.append(f"Soul memory this cycle is {missing:,} short of the total")
+    return out
+
+
 def _check_ds2(path: Path) -> list[Issue]:
     from er_save_manager.games.DS2 import save as ds2
     from er_save_manager.games.ps_userdata import is_ps_userdata
@@ -292,12 +339,32 @@ def _check_ds2(path: Path) -> list[Issue]:
     for i in range(ds2.TOTAL_ENTRIES if raw else 0):
         size, offset = ds2._read_entry_header(raw, i)
         blob = raw[offset : offset + size]
+        # Writes keep a damaged entry's bytes (DS2Container.save_to_file), so
+        # these are reported, never repaired.
         if _md5(blob[16:]) != blob[:16]:
-            slot = i - ds2.PROFILE_ENTRY_START
-            if 0 <= slot < ds2.CHARACTER_SLOTS:
-                issues.append(Issue("Invalid character data checksum", True, slot))
+            slot = next(
+                (
+                    i - start
+                    for start in (ds2.PROFILE_ENTRY_START, ds2.BIG_ENTRY_START)
+                    if 0 <= i - start < ds2.CHARACTER_SLOTS
+                ),
+                None,
+            )
+            if slot is not None:
+                issues.append(
+                    Issue(
+                        "Invalid character data checksum (data may be damaged)",
+                        False,
+                        slot,
+                    )
+                )
             else:
-                issues.append(Issue(f"Invalid checksum in save entry {i}", True))
+                issues.append(
+                    Issue(
+                        f"Invalid checksum in save entry {i} (data may be damaged)",
+                        False,
+                    )
+                )
     save = ds2.DS2Save.from_file(path)
     issues += [Issue(text, True, i) for i, text in _ds2_cache_mismatches(save)]
     from er_save_manager.games.DS2.item_database import build_item_db
@@ -312,25 +379,46 @@ def _check_ds2(path: Path) -> list[Issue]:
                 else f"{name} +{item.upgrade} cannot be upgraded in game"
             )
             issues.append(Issue(text, True, i))
-    return issues
+    for i, states in _ds2_boss_problems(save):
+        issues += [Issue(f"{s.name}: {s.problem}", True, i) for s in states]
+    for i, char in enumerate(save.characters):
+        if ds2._is_valid_name(char.name):
+            issues += [Issue(t, True, i) for t in _ds2_soul_memory_problems(char)]
+    # A damaged slot is locked for edits; its content is not checked.
+    damaged = set(save.damaged_slots())
+    return [i for i in issues if not (i.fixable and i.slot in damaged)]
 
 
-def _repair_ds2(path: Path) -> None:
+def _repair_ds2(path: Path, slot: int | None) -> None:
     from er_save_manager.games.DS2 import save as ds2
 
     save = ds2.DS2Save.from_file(path)
+    damaged = set(save.damaged_slots())
+
+    def ok(i: int) -> bool:
+        return _picked(i, slot) and i not in damaged
+
     # The container only rewrites entries that were opened, so open them all
     # to have every checksum recomputed.
     for i in range(ds2.TOTAL_ENTRIES):
         save.container.get_entry(i)
     for i, char in enumerate(save.characters):
-        if ds2._is_valid_name(char.name):
+        if ds2._is_valid_name(char.name) and ok(i):
             save.sync_class_cache(i)
     for i, over in _ds2_over_upgraded(save):
+        if not ok(i):
+            continue
         char = save.characters[i]
         for item, cap in over:
             item.upgrade = cap
             char.write_inventory_slot(item)
+    for i, states in _ds2_boss_problems(save):
+        if ok(i):
+            save.bosses(i).repair(s.fight.row_id for s in states)
+    for i, char in enumerate(save.characters):
+        if ds2._is_valid_name(char.name) and ok(i):
+            char.sync_soul_memory()
+            char.fix_cycle_soul_memory()
     save.save_to_file(path)
 
 
@@ -344,6 +432,20 @@ def _check_nr(path: Path) -> list[Issue]:
     issues = []
     # PS memory.dat stores no checksums
     for entry in [] if save.is_ps else save.entries:
+        if entry.wiped:
+            slot = entry.index if entry.index < 10 else None
+            where = (
+                "Character data" if slot is not None else f"Save entry {entry.index}"
+            )
+            issues.append(
+                Issue(
+                    f"{where} is wiped (all zero bytes); only an older copy "
+                    "of the save can restore it",
+                    False,
+                    slot,
+                )
+            )
+            continue
         dec = entry.decrypted
         end = len(dec) - _CHECKSUM_TAIL
         if _md5(bytes(dec[4:end])) != bytes(dec[end : end + 16]):
@@ -360,7 +462,7 @@ def _check_nr(path: Path) -> list[Issue]:
     return issues
 
 
-def _repair_nr(path: Path) -> None:
+def _repair_nr(path: Path, _slot: int | None) -> None:
     from er_save_manager.games.NR.parser import NightreignSave
 
     NightreignSave.from_file(path).write_file(path)
@@ -391,9 +493,85 @@ def check(game_key: str, path: str | Path) -> list[Issue]:
         return [Issue("The save could not be read. It is cut off or damaged.", False)]
 
 
-def repair(game_key: str, path: str | Path) -> None:
-    """Fix every fixable issue and write the save in place."""
-    _GAMES[game_key][1](Path(path))
+def repair(game_key: str, path: str | Path, slot: int | None = None) -> None:
+    """Fix the fixable issues of one slot and the save-wide ones, or every
+    fixable issue when slot is None, and write the save in place."""
+    path = Path(path)
+    before = path.read_bytes() if slot is not None else b""
+    _GAMES[game_key][1](path, slot)
+    if slot is not None:
+        _keep_other_slots(game_key, path, before, slot)
+
+
+def _slot_ranges(game_key: str, path: Path, raw: bytes) -> list[list[tuple[int, int]]]:
+    """Per character slot, the (start, end) file ranges holding its stored
+    data. Empty for console files: they carry no checksum and their writers
+    leave unchanged files as they are."""
+    from er_save_manager.games.ps_userdata import is_userdata_file
+
+    if is_userdata_file(path) or raw[:4] != b"BND4":
+        return []
+
+    def entries(read_header, indices):
+        out = []
+        for i in indices:
+            size, offset = read_header(raw, i)
+            out.append((offset, offset + size))
+        return out
+
+    if game_key == "dark_souls_3":
+        from er_save_manager.games.DS3.parser import _read_entry_header
+
+        return [entries(_read_entry_header, [i]) for i in range(10)]
+    if game_key == "dark_souls_2":
+        from er_save_manager.games.DS2 import save as ds2
+
+        return [
+            entries(
+                ds2._read_entry_header,
+                [ds2.PROFILE_ENTRY_START + i, ds2.BIG_ENTRY_START + i],
+            )
+            for i in range(ds2.CHARACTER_SLOTS)
+        ]
+    if game_key == "dark_souls_remastered":
+        from er_save_manager.games.DSR import save as dsr
+
+        return [
+            [
+                (
+                    dsr.SLOTS_OFFSET + i * dsr.SLOT_SIZE,
+                    dsr.SLOTS_OFFSET + (i + 1) * dsr.SLOT_SIZE,
+                )
+            ]
+            for i in range(10)
+        ]
+    if game_key == "nightreign":
+        from er_save_manager.games.NR.parser import _parse_bnd4_entries
+
+        return [
+            [(e.data_offset, e.data_offset + e.size)]
+            for e in _parse_bnd4_entries(raw)[:10]
+        ]
+    return []
+
+
+def _keep_other_slots(game_key: str, path: Path, before: bytes, slot: int) -> None:
+    """Put back the stored bytes of every slot but slot."""
+    from er_save_manager.own_writes import atomic_write
+
+    after = bytearray(path.read_bytes())
+    old = _slot_ranges(game_key, path, before)
+    if not old:
+        return
+    if old != _slot_ranges(game_key, path, bytes(after)):
+        raise ValueError("The repair moved character data; other slots not kept.")
+    for i, ranges in enumerate(old):
+        if i == slot:
+            continue
+        for start, end in ranges:
+            after[start:end] = before[start:end]
+    if after != path.read_bytes():
+        atomic_write(path, after, loaded=True)
 
 
 def restore(game_key: str, path: str | Path, slot: int) -> str:

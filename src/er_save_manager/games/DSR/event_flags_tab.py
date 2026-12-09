@@ -1,20 +1,23 @@
 """
 DSR Event Flags Tab.
 
-Boss kills are edited in the NPCs & Bosses tab.
-Sub-tabs: NPC States | World Flags | Doors | Shortcuts | Item Pickups |
-Flag Lookup.
+Boss kills and NPC state flags are edited in the NPCs & Bosses tab.
+Sub-tabs: Flags (named list and a flag id row) | Doors | Shortcuts |
+Item Pickups.
 
-Session/cycle flags in World Flags are marked with * and noted as set by event
+Session/cycle flags in Flags are marked with * and noted as set by event
 scripts at session start. Their saved value is the between-session state.
+
+Every page stages its changes (shown with " *" after the state); Apply All
+writes them.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import tkinter as tk
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import customtkinter as ctk
 
@@ -22,7 +25,6 @@ from er_save_manager.games.DSR.world_flags import (
     EVENTS,
     FlagState,
     flag_state,
-    set_flags,
 )
 from er_save_manager.games.DSR.world_flags_pages import (
     DSRDoorsPage,
@@ -31,19 +33,8 @@ from er_save_manager.games.DSR.world_flags_pages import (
 )
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui import palette
-from er_save_manager.ui.pending import save_writable, write_failed
-from er_save_manager.ui.toast import notify
-from er_save_manager.ui.utils import bind_mousewheel, game_blocks_write
-
-
-def _game_blocks_write(parent) -> bool:
-    return game_blocks_write(
-        parent, "darksoulsremastered.exe", "Dark Souls: Remastered"
-    )
-
-
-if TYPE_CHECKING:
-    pass
+from er_save_manager.ui.pending import Change, PendingPage, StageError, claim
+from er_save_manager.ui.utils import bind_mousewheel
 
 _DATA_DIR = Path(__file__).parent / "data"
 _FLAGS_DB: dict | None = None
@@ -58,27 +49,47 @@ def _load_flags_db() -> dict:
     return _FLAGS_DB
 
 
-def _backup_and_save(dsr_save, save_path: Path, op: str) -> None:
-    from er_save_manager.backup.manager import BackupManager
-
-    BackupManager(save_path).create_backup(operation=op, save=None)
-    dsr_save.save_to_file(save_path)
-
-
 def _state_color(on: bool) -> tuple[str, str]:
     """Badge text color: green for set flags and taught gestures, else muted."""
     return ds.FOUND if on else ds.MUTED
 
 
+class _StagedView:
+    """A character's flags with the staged values in place, for flag_state."""
+
+    def __init__(self, char, staged: dict[int, bool]) -> None:
+        self._char = char
+        self._staged = staged
+
+    def get_flag(self, flag_id: int) -> bool:
+        state = self._staged.get(flag_id)
+        return self._char.get_flag(flag_id) if state is None else state
+
+
+# Sub-tab -> Apply All page name
+_PAGE_NAMES = {
+    "Flags": "Event flags",
+    "Doors": "Doors",
+    "Shortcuts": "Shortcuts",
+    "Item Pickups": "Item pickups",
+}
+
+
 class DSREventFlagsTab:
-    def __init__(self, parent, get_dsr_save, get_save_path, show_toast) -> None:
+    def __init__(self, parent, get_dsr_save, register_pending=None) -> None:
         self.parent = parent
         self._get_dsr_save = get_dsr_save
-        self._get_save_path = get_save_path
-        self._show_toast = show_toast
-        self._current_slot = 0
-        self._npc_built = False
+        self._register_pending = register_pending
+        self._current_slot = -1
         self._world_built = False
+        # Flags page row (its flags: one, or a world event's) -> staged
+        # state, only for rows whose flags differ from it in the save
+        self._staged: dict[tuple[int, ...], bool] = {}
+        # Flag id -> name in the Apply All list; gesture flags read inverted
+        self._flag_names: dict[int, str] = {}
+        self._gesture_ids: set[int] = set()
+        # (flags, gesture, badge) per Flags row
+        self._badges: list[tuple[tuple[int, ...], bool, ctk.CTkLabel]] = []
         self._lookup_id_var: tk.StringVar | None = None
         self._lookup_result_var: tk.StringVar | None = None
 
@@ -102,42 +113,64 @@ class DSREventFlagsTab:
         )
         self._tabs.pack(fill="both", expand=True, padx=10, pady=(0, 10))
 
-        self._npc_parent = self._tabs.add("NPC States")
-        self._world_parent = self._tabs.add("World Flags")
+        self._world_parent = self._tabs.add("Flags")
         self._pages = {
-            name: page(
-                self._tabs.add(name), self._get_char, _backup_and_save, self._show_toast
-            )
+            name: page(self._tabs.add(name), self._char, _PAGE_NAMES[name])
             for name, page in (
                 ("Doors", DSRDoorsPage),
                 ("Shortcuts", DSRShortcutsPage),
                 ("Item Pickups", DSRPickupsPage),
             )
         }
-        self._lookup_parent = self._tabs.add("Flag Lookup")
-
         for p, t in [
-            (self._npc_parent, "Load a character to view NPC state flags."),
-            (self._world_parent, "Load a character to view world flags."),
+            (self._world_parent, "Load a character to view event flags."),
             *(
                 (page.parent, f"Load a character to view {name.lower()}.")
                 for name, page in self._pages.items()
             ),
         ]:
             ctk.CTkLabel(p, text=t, text_color=("gray50", "gray60")).pack(pady=40)
+        # The Quest Progress dialog writes flags to the save at once
+        self.parent.bind("<Map>", lambda _e: self._refresh_states(), add="+")
 
-        self._build_lookup_ui()
+        if self._register_pending is None:
+            return
+        self._register_pending(
+            PendingPage(
+                _PAGE_NAMES["Flags"],
+                self._flag_changes,
+                self._prepare_flags,
+                self._discard_flags,
+                show=lambda: self._show("Flags"),
+                details=self._flag_details,
+                claims=self._flag_claims,
+                drop_claims=self._drop_flag_claims,
+            )
+        )
+        for tab, page in self._pages.items():
+            self._register_pending(
+                PendingPage(
+                    _PAGE_NAMES[tab],
+                    page.changes,
+                    page.prepare,
+                    page.discard,
+                    show=lambda t=tab: self._show(t),
+                    details=page.details,
+                    claims=page.claims,
+                    drop_claims=page.drop_claims,
+                )
+            )
+
+    def _show(self, tab: str) -> None:
+        self._tabs.set(tab)
+        self._on_tab_change()
 
     def _on_tab_change(self) -> None:
-        _, _, char = self._get_char()
+        char = self._char()
         if char is None:
             return
         tab = self._tabs.get()
-        if tab == "NPC States":
-            if not self._npc_built:
-                self._build_npc_ui()
-            self._refresh_npc(char)
-        elif tab == "World Flags":
+        if tab == "Flags":
             if not self._world_built:
                 self._build_world_ui()
             self._refresh_world(char)
@@ -147,106 +180,7 @@ class DSREventFlagsTab:
                 page.build()
             page.refresh()
 
-    # --- NPC States ----------------------------------------------------------- #
-
-    def _build_npc_ui(self) -> None:
-        self._npc_built = True
-        for w in self._npc_parent.winfo_children():
-            w.destroy()
-
-        ctk.CTkLabel(
-            self._npc_parent,
-            text="Individual quest-state flags for all major NPCs. Select a row and click Toggle.",
-            font=("Inter", 10),
-            text_color=("gray40", "gray70"),
-        ).pack(anchor="w", padx=12, pady=(8, 4))
-
-        tf, self._npc_tree = ds.themed_tree(
-            self._npc_parent,
-            columns=("flag_id", "label", "state"),
-            show="tree headings",
-            selectmode="browse",
-        )
-        tf.pack(fill="both", expand=True, padx=12, pady=(0, 4))
-        self._npc_tree.heading("#0", text="NPC")
-        self._npc_tree.heading("flag_id", text="ID")
-        self._npc_tree.heading("label", text="Description")
-        self._npc_tree.heading("state", text="State")
-        self._npc_tree.column("#0", width=180, minwidth=120)
-        self._npc_tree.column("flag_id", width=80, minwidth=60, anchor="center")
-        self._npc_tree.column("label", width=260, minwidth=140)
-        self._npc_tree.column("state", width=60, minwidth=50, anchor="center")
-        self._npc_tree.bind("<<TreeviewSelect>>", self._on_npc_select)
-
-        btn_row = ctk.CTkFrame(self._npc_parent, fg_color="transparent")
-        btn_row.pack(fill="x", padx=12, pady=(2, 8))
-        ctk.CTkButton(
-            btn_row, text="Toggle Selected", command=self._toggle_npc, width=140
-        ).pack(side="left", padx=(0, 10))
-        self._npc_sel_label = ctk.CTkLabel(
-            btn_row, text="", font=("Inter", 10), text_color=("gray40", "gray70")
-        )
-        self._npc_sel_label.pack(side="left")
-        self._npc_iid_map: dict[str, tuple[int, dict]] = {}
-
-    def _refresh_npc(self, char) -> None:
-        self._npc_tree.delete(*self._npc_tree.get_children())
-        self._npc_iid_map.clear()
-        for npc_name, flags in _load_flags_db()["npc_states"].items():
-            parent_iid = self._npc_tree.insert(
-                "", "end", text=npc_name, values=("", "", ""), open=False
-            )
-            for flag_entry in flags:
-                fid = flag_entry["id"]
-                state = "ON" if char.get_flag(fid) else "OFF"
-                iid = f"f{fid}"
-                self._npc_tree.insert(
-                    parent_iid, "end", iid=iid, values=(fid, flag_entry["label"], state)
-                )
-                self._npc_iid_map[iid] = (fid, flag_entry)
-        self._npc_sel_label.configure(text="")
-
-    def _on_npc_select(self, _event=None) -> None:
-        sel = self._npc_tree.selection()
-        if not sel or sel[0] not in self._npc_iid_map:
-            self._npc_sel_label.configure(text="")
-            return
-        fid, entry = self._npc_iid_map[sel[0]]
-        _, _, char = self._get_char()
-        state = "ON" if (char and char.get_flag(fid)) else "OFF"
-        self._npc_sel_label.configure(
-            text=f"Flag {fid}  -  {entry['label']}  -  Currently: {state}"
-        )
-
-    def _toggle_npc(self) -> None:
-        if _game_blocks_write(self.parent):
-            return
-
-        sel = self._npc_tree.selection()
-        if not sel or sel[0] not in self._npc_iid_map:
-            notify(self.parent, "Select a flag row to toggle.", "warning")
-            return
-        save, save_path, char = self._get_char()
-        if char is None or not save_writable():
-            return
-        fid, entry = self._npc_iid_map[sel[0]]
-        new_val = not char.get_flag(fid)
-        char.set_flag(fid, new_val)
-        try:
-            _backup_and_save(
-                save, save_path, f"npc_flag_{fid}_slot_{self._current_slot + 1}"
-            )
-        except Exception as exc:
-            write_failed(exc, self.parent)
-            return
-        state = "ON" if new_val else "OFF"
-        self._npc_tree.set(sel[0], "state", state)
-        self._npc_sel_label.configure(
-            text=f"Flag {fid}  -  {entry['label']}  -  Now: {state}"
-        )
-        self._show_toast(f"Flag {fid} ({entry['label']}) -> {state}.")
-
-    # --- World Flags ---------------------------------------------------------- #
+    # --- Flags ---------------------------------------------------------------- #
 
     def _build_world_ui(self) -> None:
         self._world_built = True
@@ -258,13 +192,15 @@ class DSREventFlagsTab:
             text=(
                 "Persistent: Rite of Kindling, Bottomless Box, Sin flags.\n"
                 "Session/cycle flags (*): reset on NG+ or set by event scripts at load. "
-                "Editing still takes effect in-game."
+                "Editing still takes effect in-game.\n"
+                "Toggle stages a change, marked * after its state; Apply All writes it."
             ),
             font=("Inter", 10),
             text_color=("gray40", "gray70"),
             justify="left",
         ).pack(anchor="w", padx=12, pady=(8, 4))
 
+        self._build_id_row()
         self._world_scroll = ctk.CTkScrollableFrame(
             self._world_parent, corner_radius=10
         )
@@ -274,7 +210,14 @@ class DSREventFlagsTab:
     def _refresh_world(self, char) -> None:
         for w in self._world_scroll.winfo_children():
             w.destroy()
+        self._badges = []
         db = _load_flags_db()
+        self._flag_names = {
+            **{f["id"]: f["name"] for f in db["utility"]},
+            **{f: e.label for e in EVENTS for f in e.flags},
+            **{g["id"]: g["name"] for g in db["gestures"]},
+        }
+        self._gesture_ids = {g["id"] for g in db["gestures"]}
 
         by_group: dict[str, list] = {}
         for f in db["utility"]:
@@ -311,7 +254,6 @@ class DSREventFlagsTab:
             self._gesture_row(char, entry)
 
     def _world_row(self, char, flag_id: int, name: str, note: str = "") -> None:
-        value = char.get_flag(flag_id)
         row = ctk.CTkFrame(self._world_scroll, fg_color=ds.ROW, corner_radius=6)
         row.pack(fill="x", padx=4, pady=2)
         row.grid_columnconfigure(2, weight=1)
@@ -323,14 +265,9 @@ class DSREventFlagsTab:
             text_color=ds.MUTED,
             width=65,
         ).grid(row=0, column=0, padx=(8, 4), pady=(6, 0 if note else 6))
-        badge = ctk.CTkLabel(
-            row,
-            text="ON" if value else "OFF",
-            text_color=_state_color(value),
-            width=35,
-            font=ds.BOLD,
-        )
+        badge = ctk.CTkLabel(row, text="", width=50, font=ds.BOLD)
         badge.grid(row=0, column=1, padx=(0, 6), pady=(6, 0 if note else 6))
+        self._add_badge((flag_id,), False, badge)
         ctk.CTkLabel(
             row,
             text=name,
@@ -342,7 +279,7 @@ class DSREventFlagsTab:
             row,
             text="Toggle",
             width=65,
-            command=lambda fid=flag_id, n=name, b=badge: self._toggle_world(fid, n, b),
+            command=lambda fid=flag_id: self._toggle_flags((fid,)),
         ).grid(row=0, column=3, rowspan=(2 if note else 1), padx=(0, 8), pady=6)
         if note:
             ctk.CTkLabel(
@@ -355,7 +292,6 @@ class DSREventFlagsTab:
 
     def _event_row(self, char, entry) -> None:
         """A world event row; Toggle sets or clears all of its flags."""
-        value = flag_state(char, entry.flags) is FlagState.SET
         row = ctk.CTkFrame(self._world_scroll, fg_color=ds.ROW, corner_radius=6)
         row.pack(fill="x", padx=4, pady=2)
         row.grid_columnconfigure(2, weight=1)
@@ -366,14 +302,9 @@ class DSREventFlagsTab:
             text_color=ds.MUTED,
             width=65,
         ).grid(row=0, column=0, padx=(8, 4), pady=6)
-        badge = ctk.CTkLabel(
-            row,
-            text="ON" if value else "OFF",
-            text_color=_state_color(value),
-            width=35,
-            font=ds.BOLD,
-        )
+        badge = ctk.CTkLabel(row, text="", width=50, font=ds.BOLD)
         badge.grid(row=0, column=1, padx=(0, 6), pady=6)
+        self._add_badge(entry.flags, False, badge)
         ctk.CTkLabel(
             row, text=entry.label, anchor="w", font=ds.FONT, text_color=ds.ROW_TEXT
         ).grid(row=0, column=2, sticky="w", padx=4, pady=6)
@@ -381,32 +312,11 @@ class DSREventFlagsTab:
             row,
             text="Toggle",
             width=65,
-            command=lambda e=entry, b=badge: self._toggle_event(e, b),
+            command=lambda e=entry: self._toggle_flags(e.flags),
         ).grid(row=0, column=3, padx=(0, 8), pady=6)
-
-    def _toggle_event(self, entry, badge: ctk.CTkLabel) -> None:
-        if _game_blocks_write(self.parent):
-            return
-        save, save_path, char = self._get_char()
-        if char is None or not save_writable():
-            return
-        new_val = flag_state(char, entry.flags) is not FlagState.SET
-        set_flags(char, [entry], new_val)
-        try:
-            _backup_and_save(
-                save, save_path, f"flag_{entry.flags[0]}_slot_{self._current_slot + 1}"
-            )
-        except Exception as exc:
-            write_failed(exc, self.parent)
-            return
-        badge.configure(
-            text="ON" if new_val else "OFF", text_color=_state_color(new_val)
-        )
-        self._show_toast(f"{entry.label} -> {'ON' if new_val else 'OFF'}.")
 
     def _gesture_row(self, char, entry: dict) -> None:
         fid = entry["id"]
-        value = char.get_flag(fid)
         row = ctk.CTkFrame(self._world_scroll, fg_color=ds.ROW, corner_radius=6)
         row.pack(fill="x", padx=4, pady=2)
         row.grid_columnconfigure(2, weight=1)
@@ -417,14 +327,9 @@ class DSREventFlagsTab:
             text_color=ds.MUTED,
             width=65,
         ).grid(row=0, column=0, padx=(8, 4), pady=6)
-        badge = ctk.CTkLabel(
-            row,
-            text="AVAILABLE" if value else "TAUGHT",
-            text_color=_state_color(not value),
-            width=70,
-            font=ds.BOLD,
-        )
+        badge = ctk.CTkLabel(row, text="", width=90, font=ds.BOLD)
         badge.grid(row=0, column=1, padx=(0, 6), pady=6)
+        self._add_badge((fid,), True, badge)
         ctk.CTkLabel(
             row,
             text=f"{entry['name']}  ({entry['teacher']})",
@@ -436,152 +341,196 @@ class DSREventFlagsTab:
             row,
             text="Toggle",
             width=65,
-            command=lambda f=fid, e=entry, b=badge: self._toggle_gesture(f, e, b),
+            command=lambda f=fid: self._toggle_flags((f,)),
         ).grid(row=0, column=3, padx=(0, 8), pady=6)
 
-    def _toggle_world(self, flag_id: int, name: str, badge: ctk.CTkLabel) -> None:
-        if _game_blocks_write(self.parent):
+    # --- Flags staging ------------------------------------------------------ #
+
+    def _add_badge(self, flags: tuple[int, ...], gesture: bool, badge) -> None:
+        self._badges.append((flags, gesture, badge))
+        char = self._char()
+        if char is not None:
+            self._show_badge(char, flags, gesture, badge)
+
+    def _show_badge(self, char, flags, gesture: bool, badge) -> None:
+        on = flag_state(self._view(char), flags) is FlagState.SET
+        if gesture:
+            text, color = ("AVAILABLE", ds.MUTED) if on else ("TAUGHT", ds.FOUND)
+        else:
+            text, color = ("ON", ds.FOUND) if on else ("OFF", ds.MUTED)
+        if self._staged_flags().keys() & set(flags):
+            text += " *"
+        badge.configure(text=text, text_color=color)
+
+    def _update_badges(self) -> None:
+        char = self._char()
+        if char is None:
             return
+        for flags, gesture, badge in self._badges:
+            self._show_badge(char, flags, gesture, badge)
 
-        save, save_path, char = self._get_char()
-        if char is None or not save_writable():
+    def _staged_flags(self) -> dict[int, bool]:
+        return {flag: on for row, on in self._staged.items() for flag in row}
+
+    def _view(self, char) -> _StagedView:
+        return _StagedView(char, self._staged_flags())
+
+    def _shown(self, char, flag_id: int) -> bool:
+        return self._view(char).get_flag(flag_id)
+
+    def _stage_flags(self, char, flags: tuple[int, ...], value: bool) -> None:
+        """Stage a row's flags as value; a row whose flags hold it in the
+        save leaves the staged set. Staged rows sharing a bit with it, also
+        through a flag id of another group, are replaced."""
+        keys = char.flag_bits(flags)
+        for row in list(self._staged):
+            if row != flags and char.flag_bits(row) & keys:
+                del self._staged[row]
+        if all(char.get_flag(flag) == value for flag in flags):
+            self._staged.pop(flags, None)
+        else:
+            self._staged[flags] = value
+        self._update_badges()
+        claim(_PAGE_NAMES["Flags"], keys)
+
+    def _toggle_flags(self, flags: tuple[int, ...]) -> None:
+        """Toggle one flag or a world event's flags as a group."""
+        char = self._char()
+        if char is None:
             return
-        new_val = not char.get_flag(flag_id)
-        char.set_flag(flag_id, new_val)
-        try:
-            _backup_and_save(
-                save, save_path, f"flag_{flag_id}_slot_{self._current_slot + 1}"
-            )
-        except Exception as exc:
-            write_failed(exc, self.parent)
-            return
-        badge.configure(
-            text="ON" if new_val else "OFF",
-            text_color=_state_color(new_val),
-        )
-        self._show_toast(f"{name.lstrip('* ')} -> {'ON' if new_val else 'OFF'}.")
+        on = flag_state(self._view(char), flags) is FlagState.SET
+        self._stage_flags(char, flags, not on)
 
-    def _toggle_gesture(self, flag_id: int, entry: dict, badge: ctk.CTkLabel) -> None:
-        if _game_blocks_write(self.parent):
-            return
+    def _flag_text(self, flag_id: int, on: bool) -> str:
+        if flag_id in self._gesture_ids:
+            return "Available" if on else "Taught"
+        return "On" if on else "Off"
 
-        save, save_path, char = self._get_char()
-        if char is None or not save_writable():
-            return
-        new_val = not char.get_flag(flag_id)
-        char.set_flag(flag_id, new_val)
-        try:
-            _backup_and_save(
-                save, save_path, f"gesture_{flag_id}_slot_{self._current_slot + 1}"
-            )
-        except Exception as exc:
-            write_failed(exc, self.parent)
-            return
-        badge.configure(
-            text="AVAILABLE" if new_val else "TAUGHT",
-            text_color=_state_color(not new_val),
-        )
-        self._show_toast(f"{entry['name']} -> {'AVAILABLE' if new_val else 'TAUGHT'}.")
+    def _flag_changes(self) -> int:
+        return len(self._staged) if self._char() is not None else 0
 
-    # --- Flag Lookup ---------------------------------------------------------- #
+    def _flag_details(self) -> list[Change]:
+        char = self._char()
+        if char is None:
+            return []
+        rows = []
+        for flags, on in self._staged.items():
+            flag = flags[0]
+            if len(flags) > 1:
+                saved = flag_state(char, flags) is FlagState.SET
+                name = f"{self._flag_names.get(flag, 'Flags')} ({' + '.join(map(str, flags))})"
+            else:
+                saved = char.get_flag(flag)
+                label = self._flag_names.get(flag)
+                name = f"{label} ({flag})" if label else f"Flag {flag}"
+            rows.append((name, self._flag_text(flag, saved), self._flag_text(flag, on)))
+        return rows
 
-    def _build_lookup_ui(self) -> None:
-        outer = ctk.CTkFrame(self._lookup_parent, fg_color="transparent")
-        outer.pack(fill="both", expand=True, padx=12, pady=10)
+    def _discard_flags(self) -> None:
+        self._staged.clear()
+        self._update_badges()
 
-        ctk.CTkLabel(
-            outer,
-            text="Read or write any event flag by numeric ID.",
-            font=("Inter", 10),
-            text_color=("gray40", "gray70"),
-        ).pack(anchor="w", pady=(0, 8))
+    def _flag_claims(self) -> set:
+        char = self._char()
+        if char is None:
+            return set()
+        return char.flag_bits(flag for row in self._staged for flag in row)
 
-        input_row = ctk.CTkFrame(outer, fg_color="transparent")
-        input_row.pack(fill="x", pady=(0, 6))
+    def _drop_flag_claims(self, keys: set) -> None:
+        char = self._char()
+        for row in list(self._staged):
+            if char is None or char.flag_bits(row) & keys:
+                del self._staged[row]
+        self._update_badges()
+        if char is not None and self._lookup_id_var is not None:
+            with contextlib.suppress(ValueError):
+                fid = int(self._lookup_id_var.get().strip())
+                if self._lookup_result_var.get().startswith(f"Flag {fid} "):
+                    self._show_lookup(char, fid)
 
-        ctk.CTkLabel(input_row, text="Flag ID:").pack(side="left", padx=(0, 6))
+    def _prepare_flags(self):
+        char = self._char()
+        if char is None:
+            raise StageError("No character loaded.")
+        staged = self._staged_flags()
+
+        def commit() -> None:
+            for flag, on in staged.items():
+                char.set_flag(flag, on)
+
+        return commit
+
+    # --- Flag id row ------------------------------------------------------- #
+
+    def _build_id_row(self) -> None:
+        """Check, set or clear any flag by id; packed below the named list."""
+        row = ctk.CTkFrame(self._world_parent, fg_color="transparent")
+        row.pack(side="bottom", fill="x", padx=12, pady=(0, 8))
+        ctk.CTkLabel(row, text="Flag id:").pack(side="left", padx=(0, 4))
         self._lookup_id_var = tk.StringVar()
-        ctk.CTkEntry(
-            input_row,
+        entry = ctk.CTkEntry(
+            row,
             textvariable=self._lookup_id_var,
-            width=120,
+            width=130,
             placeholder_text="e.g. 11010000",
-        ).pack(side="left", padx=(0, 8))
-        ctk.CTkButton(input_row, text="Read", command=self._lookup_read, width=70).pack(
-            side="left", padx=(0, 4)
+        )
+        entry.pack(side="left")
+        entry.bind("<Return>", lambda _e: self._lookup_read())
+        ctk.CTkButton(row, text="Check", width=80, command=self._lookup_read).pack(
+            side="left", padx=(6, 0)
+        )
+        self._lookup_result_var = tk.StringVar(value="")
+        ctk.CTkLabel(row, textvariable=self._lookup_result_var, anchor="w").pack(
+            side="left", padx=8
         )
         ctk.CTkButton(
-            input_row, text="Set ON", command=lambda: self._lookup_write(True), width=75
-        ).pack(side="left", padx=(0, 4))
+            row, text="Clear", width=80, command=lambda: self._lookup_write(False)
+        ).pack(side="right")
         ctk.CTkButton(
-            input_row,
-            text="Set OFF",
-            command=lambda: self._lookup_write(False),
-            width=75,
-        ).pack(side="left")
+            row, text="Set", width=80, command=lambda: self._lookup_write(True)
+        ).pack(side="right", padx=6)
 
-        self._lookup_result_var = tk.StringVar(value="")
-        ctk.CTkLabel(
-            outer,
-            textvariable=self._lookup_result_var,
-            font=("Consolas", 11),
-            anchor="w",
-        ).pack(anchor="w", pady=(6, 0))
-
-    def _lookup_read(self) -> None:
-        _, _, char = self._get_char()
+    def _lookup_id(self, char) -> int | None:
+        """The typed flag id when the character can read it, else None after
+        showing why."""
         if char is None:
             self._lookup_result_var.set("No character loaded.")
-            return
+            return None
         try:
             fid = int(self._lookup_id_var.get().strip())
         except ValueError:
             self._lookup_result_var.set("Invalid flag ID.")
-            return
+            return None
         try:
-            state = char.get_flag(fid)
-            self._lookup_result_var.set(
-                f"Flag {fid}  ->  {'ON (1)' if state else 'OFF (0)'}"
-            )
+            char.get_flag(fid)
         except Exception as exc:
             self._lookup_result_var.set(f"{exc}.")
+            return None
+        return fid
+
+    def _show_lookup(self, char, fid: int) -> None:
+        state = "ON (1)" if self._shown(char, fid) else "OFF (0)"
+        tail = " (unapplied)" if fid in self._staged_flags() else ""
+        self._lookup_result_var.set(f"Flag {fid}  ->  {state}{tail}")
+
+    def _lookup_read(self) -> None:
+        char = self._char()
+        fid = self._lookup_id(char)
+        if fid is not None:
+            self._show_lookup(char, fid)
 
     def _lookup_write(self, value: bool) -> None:
-        if _game_blocks_write(self.parent):
-            return
-
-        save, save_path, char = self._get_char()
-        if char is None:
-            self._lookup_result_var.set("No character loaded.")
-            return
-        try:
-            fid = int(self._lookup_id_var.get().strip())
-        except ValueError:
-            self._lookup_result_var.set("Invalid flag ID.")
+        char = self._char()
+        fid = self._lookup_id(char)
+        if fid is None:
             return
         if fid == 0:
             # Map scripts test flag 0 as an always-off condition; no event
             # sets it.
             self._lookup_result_var.set("Flag 0 is reserved by the game.")
             return
-        if not save_writable():
-            return
-        try:
-            char.set_flag(fid, value)
-        except Exception as exc:
-            self._lookup_result_var.set(f"{exc}.")
-            return
-        try:
-            _backup_and_save(
-                save, save_path, f"flag_{fid}_slot_{self._current_slot + 1}"
-            )
-        except Exception as exc:
-            write_failed(exc, self.parent)
-            return
-        self._lookup_result_var.set(
-            f"Flag {fid}  ->  set to {'ON (1)' if value else 'OFF (0)'}. Backup created."
-        )
-        self._show_toast(f"Flag {fid} -> {'ON' if value else 'OFF'}.")
+        self._stage_flags(char, (fid,), value)
+        self._show_lookup(char, fid)
 
     # --- Refresh / helpers ---------------------------------------------------- #
 
@@ -589,23 +538,37 @@ class DSREventFlagsTab:
         self.load_slot(self._current_slot)
 
     def load_slot(self, slot_idx: int) -> None:
-        """Show the character in slot_idx; -1 or an empty slot clears the tab."""
+        """Show the character in slot_idx; -1 or an empty slot clears the tab.
+        Staged changes are dropped when the slot changes; the save's values
+        replace staged ones it already holds (after Apply All)."""
         save = self._get_dsr_save()
         if save is None or not (
             0 <= slot_idx < len(save.characters) and save.characters[slot_idx]
         ):
             slot_idx = -1
+        same = slot_idx == self._current_slot
         self._current_slot = slot_idx
+        char = self._char()
+        if char is None or not same:
+            self._staged.clear()
+        else:
+            for row, on in list(self._staged.items()):
+                if all(char.get_flag(flag) == on for flag in row):
+                    del self._staged[row]
+        for page in self._pages.values():
+            page.drop_staged(applied_only=same)
         self._on_tab_change()
 
-    def _get_char(self):
+    def _refresh_states(self) -> None:
+        """Show the save's current values on the visible page in place."""
+        tab = self._tabs.get()
+        if tab == "Flags":
+            self._update_badges()
+        elif tab in self._pages:
+            self._pages[tab].refresh_states()
+
+    def _char(self):
         save = self._get_dsr_save()
-        save_path = self._get_save_path()
-        if save is None or save_path is None:
-            return None, None, None
-        char = (
-            save.characters[self._current_slot]
-            if 0 <= self._current_slot < len(save.characters)
-            else None
-        )
-        return save, save_path, char
+        if save is None or not 0 <= self._current_slot < len(save.characters):
+            return None
+        return save.characters[self._current_slot]

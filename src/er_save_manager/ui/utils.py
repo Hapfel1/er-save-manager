@@ -185,6 +185,7 @@ def _x11_work_area():
                 capture_output=True,
                 text=True,
                 timeout=2,
+                env=_get_subprocess_env(),
             ).stdout
             values = [int(v) for v in re.findall(r"\d+", out.split("=", 1)[1])][:4]
             if len(values) == 4 and values[2] > 0 and values[3] > 0:
@@ -230,6 +231,8 @@ def _x11_monitor_list() -> list[tuple[int, int, int, int, bool]]:
                 capture_output=True,
                 text=True,
                 timeout=2,
+                # Host tools must not load the AppImage's bundled libs
+                env=_get_subprocess_env(),
             ).stdout
             # " 0: +*DP-3 2560/697x1440/392+0+720  DP-3", "*" marks the primary
             for m in re.finditer(
@@ -814,6 +817,60 @@ def _no_idle_flush() -> None:
 
 # Depends on CTkScrollbar internals (customtkinter 5.2.x).
 ctk.CTkScrollbar._draw = _scrollbar_draw
+
+
+_ctk_entry_init = ctk.CTkEntry.__init__
+
+
+def _entry_init(self, *args, **kwargs):
+    """CTkEntry.__init__ that also shows placeholder_text with a textvariable.
+
+    CTkEntry writes the placeholder into the entry itself, so it skips it when
+    a textvariable is set (the variable would hold the placeholder). Here the
+    placeholder is a label over the empty, unfocused entry instead.
+    """
+    _ctk_entry_init(self, *args, **kwargs)
+    var = kwargs.get("textvariable")
+    text = kwargs.get("placeholder_text")
+    if var is None or not text:
+        return
+    overlay = tkinter.Label(
+        self._entry,
+        text=text,
+        font=self._entry.cget("font"),
+        borderwidth=0,
+        padx=0,
+        pady=0,
+        anchor="w",
+    )
+
+    def update(*_args) -> None:
+        if not overlay.winfo_exists():
+            return
+        if var.get() or self._entry.focus_get() is self._entry:
+            overlay.place_forget()
+            return
+        overlay.configure(
+            bg=self._entry.cget("bg"),
+            fg=self._apply_appearance_mode(self._placeholder_text_color),
+        )
+        overlay.place(x=0, rely=0.5, anchor="w")
+
+    trace = var.trace_add("write", update)
+    overlay.bind("<Button-1>", lambda _e: self._entry.focus_set())
+    self._entry.bind("<FocusIn>", update, add="+")
+    self._entry.bind("<FocusOut>", update, add="+")
+
+    def untrace(_event=None) -> None:
+        with contextlib.suppress(tkinter.TclError, ValueError):
+            var.trace_remove("write", trace)
+
+    self._entry.bind("<Destroy>", untrace, add="+")
+    self.after_idle(update)
+
+
+# Depends on CTkEntry internals (customtkinter 5.2.x).
+ctk.CTkEntry.__init__ = _entry_init
 
 
 def bind_mousewheel(widget, target_widget=None):

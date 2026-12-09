@@ -542,7 +542,7 @@ class CharacterAdapter(BrowserAdapter):
         message += "\n\nThe character's SteamID will be automatically synced to match your save file."
 
         if not CTkMessageBox.askyesno(
-            "Confirm Import", message, parent=self.dialog, font_size=12
+            "Import Character", message, parent=self.dialog, font_size=12
         ):
             return
 

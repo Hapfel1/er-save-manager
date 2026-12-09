@@ -991,7 +991,7 @@ class DS3InventoryTab:
         prompt = (
             f"Remove {names[0]}?" if len(names) == 1 else f"Remove {len(names)} items?"
         )
-        if not CTkMessageBox.askyesno("Confirm Remove", prompt, parent=parent):
+        if not CTkMessageBox.askyesno("Remove Items", prompt, parent=parent):
             return False
         removed, skipped = 0, []
         for offset in offsets:

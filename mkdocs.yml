@@ -130,6 +130,13 @@ nav:
     - Dark Souls Remastered: user-guide/dark-souls-remastered.md
     - Nightreign: user-guide/nightreign.md
   - Technical:
-    - Save File Structure: technical/save-file-structure.md
+    - Save File Format:
+      - Overview: technical/save-format/index.md
+      - Elden Ring: technical/save-format/elden-ring.md
+      - Nightreign: technical/save-format/nightreign.md
+      - Dark Souls III: technical/save-format/dark-souls-3.md
+      - Dark Souls Remastered: technical/save-format/dark-souls-remastered.md
+      - Dark Souls II: technical/save-format/dark-souls-2.md
+      - Armored Core VI and Sekiro: technical/save-format/ac6-sekiro.md
   - Developer:
     - Contributing: developer/contributing.md

@@ -1549,7 +1549,7 @@ class NREditorTab:
             notify(self.parent, "Select a relic row first.", "warning")
             return
         if not CTkMessageBox.askyesno(
-            "Confirm Remove", "Remove this relic permanently?", parent=self.parent
+            "Remove Relic", "Remove this relic permanently?", parent=self.parent
         ):
             return
         ga = self._selected_relic_ga
@@ -1727,7 +1727,7 @@ class NREditorTab:
             )
         parts.append(f"Spawn {len(relics)} relics into this slot?")
         if not CTkMessageBox.askyesno(
-            "Confirm Import", "\n\n".join(parts), parent=self.parent
+            "Spawn Relics", "\n\n".join(parts), parent=self.parent
         ):
             return
         written, handles = self._change_and_write(
@@ -2370,7 +2370,7 @@ class NREditorTab:
             return
         name = self._lo_target.name or "(unnamed)"
         if not CTkMessageBox.askyesno(
-            "Confirm Delete", f"Delete preset '{name}'?", parent=self.parent
+            "Delete Preset", f"Delete preset '{name}'?", parent=self.parent
         ):
             return
         slot = self._writable_slot()

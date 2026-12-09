@@ -273,6 +273,8 @@ _NG_MAX = 7
 _LAP_FLAG_BASE = 50
 _LAP_FLAG_MAX = 6
 _LAP_FLAG_CLEAR = 8
+# Flags the ng_plus setter writes
+NG_PLUS_FLAGS = range(_LAP_FLAG_BASE, _LAP_FLAG_BASE + _LAP_FLAG_CLEAR + 1)
 
 # --- Event flags ------------------------------------------------------------- #
 
@@ -712,8 +714,12 @@ class DS3Slot:
         # The playthrough flags are one-hot; keep them consistent with the
         # counter so scripts that check the current lap agree with it.
         lap = min(val, _LAP_FLAG_MAX)
-        for n in range(_LAP_FLAG_CLEAR + 1):
-            self.set_flag(_LAP_FLAG_BASE + n, n == lap)
+        for flag in NG_PLUS_FLAGS:
+            self.set_flag(flag, flag == _LAP_FLAG_BASE + lap)
+
+    def ng_plus_span(self) -> tuple[int, int]:
+        """(offset, size) of the NG+ counter."""
+        return self._get_layout().ng_plus, 4
 
     # --- Event flags ------------------------------------------------------- #
 
@@ -732,6 +738,14 @@ class DS3Slot:
         # Little-endian u32 with flag 0 in bit 31: byte 3 holds flags 0-7.
         byte = word + 3 - (bit % 32) // 8
         return byte, 0x80 >> (bit % 8)
+
+    @staticmethod
+    def flag_stored(flag_id: int) -> bool:
+        """True when the save holds flag_id (global block or a mapped map
+        block)."""
+        if 0 <= flag_id < _GLOBAL_FLAG_LIMIT:
+            return True
+        return flag_id > 0 and flag_id // 10000 in _EVENT_FLAG_BLOCKS
 
     def get_flag(self, flag_id: int) -> bool:
         byte, mask = self._flag_pos(flag_id)
@@ -773,7 +787,7 @@ class DS3Slot:
             maps[key] = (bits, count)
         raise LayoutError("character state block is malformed")
 
-    def _chr_bit(self, map_name: str, index: int) -> tuple[int, int] | None:
+    def character_bit(self, map_name: str, index: int) -> tuple[int, int] | None:
         """(byte offset, mask) of an enemy part's death bit, None when the
         save holds no record for its map."""
         record = self._chr_maps().get(self._chr_map_key(map_name))
@@ -783,13 +797,13 @@ class DS3Slot:
 
     def character_dead(self, map_name: str, index: int) -> bool | None:
         """Death bit of enemy part index in map_name, None without a record."""
-        pos = self._chr_bit(map_name, index)
+        pos = self.character_bit(map_name, index)
         return None if pos is None else bool(self._data[pos[0]] & pos[1])
 
     def set_character_dead(self, map_name: str, index: int, dead: bool) -> bool:
         """Set or clear a death bit; False when the save has no record for
         the map (nothing to change there)."""
-        pos = self._chr_bit(map_name, index)
+        pos = self.character_bit(map_name, index)
         if pos is None:
             return False
         byte, mask = pos
@@ -800,6 +814,10 @@ class DS3Slot:
         return True
 
     # --- Gestures -------------------------------------------------------------- #
+
+    def gesture_span(self, gesture_id: int) -> tuple[int, int]:
+        """(offset, size) of the u16 set_gesture_unlocked writes."""
+        return self._get_layout().gestures + gesture_id * _GESTURE_ENTRY, 2
 
     def gesture_unlocked(self, gesture_id: int) -> bool:
         off = self._get_layout().gestures + gesture_id * _GESTURE_ENTRY

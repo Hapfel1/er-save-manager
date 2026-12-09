@@ -38,8 +38,8 @@ A save file editor, backup manager and corruption fixer for Elden Ring, with com
 - **Troubleshooting**: Troubleshooter for checking game launch/connection related issues
 - **Online Ban Warning**: Per-game warning before editing vanilla saves, listing which edits can get you banned online
 - **Backup Manager and SteamID Patcher for**: Elden Ring, Elden Ring Nightreign, Armored Core 6, Sekiro, Dark Souls III, Dark Souls II SotfS (Dark Souls Remastered: Backup Manager only, its saves hold no SteamID)
-- **DSR**: Stats Editing, Covenants, Equipment and Attunement, Appearance, Character Management, Save Fixer, Event Flags, Boss Revival, NPC Revival, Bonfire Lighting, NG+, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, PS4 saves, Supports SeamlessCoop
-- **DS3**: Stats Editing, Equipment and Attunement, Appearance, Character Management, Save Fixer, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, Boss Revival, NPC Revival, Quest Progress, Bonfires, Gestures, NG+, PS4 saves, Supports Convergence, Cinders and SeamlessCoop
+- **DSR**: Stats Editing, Covenants, Equipment and Attunement, Appearance, Character Management, Save Fixer, Event Flags, Doors, Shortcuts, Item Pickup Respawn, Boss Revival, NPC Revival, Bonfire Lighting, NG+, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, PS4 saves, Supports SeamlessCoop
+- **DS3**: Stats Editing, Equipment and Attunement, Appearance, Character Management, Save Fixer, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, Boss Revival, NPC Revival, Quest Progress, Bonfires, Gestures, NG+, Event Flags, PS4 saves, Supports Convergence, Cinders and SeamlessCoop
 - **Nightreign**: Relic spawning and editing with game icons and the game's roll rules, Chalice Loadouts and Presets, Battle Records, Editing Murk and Sovereign Sigils, Character Management, Save Fixer, Supports decrypted PlayStation saves
 - **DS2**: Stats Editing, Equipment and Attunement, Appearance, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, Build Import from Souls Planner, Character Management, Save Fixer, Bonfire Editing, Doors, Item Pickup Respawn, Event Flags, Boss Editing, NPC Revival, Quest Progress, PS4 saves, Supports SeamlessCoop
 
@@ -250,6 +250,7 @@ Automatically detects issues with your game installation, your save file and any
 - Function for Auto-Backup Creation on Game Launch and at an interval while the game runs
 - Lock backups to keep them from being pruned
 - Restore a save that was deleted or moved from its backup folder
+- Restore one Elden Ring character from a backup into its slot, keeping the other characters
 
 ### Backup Manager and SteamID Patcher for other Fromsoftware Games
 
@@ -263,12 +264,13 @@ Automatically detects issues with your game installation, your save file and any
 ### DSR
 
 - Stats Editing (stats validated against the starting class)
-- Identity (name, class, covenant, NG+) and covenant offering counts
+- Identity (name, class, covenant, NG+, starting gift shown) and covenant offering counts
 - Equipment Editor (weapons, armor, rings, ammo, quick items) and Attunement
 - Appearance Editor (body, face, hair and colors from the creation menu, copy and share)
 - Character Management
 - Save Fixer (checksums, load screen name and level)
-- Event Flags (NPC states, world flags, flag lookup)
+- Event Flags (named flags with a flag id row, doors, shortcuts, item pickup respawn)
+- NPC States: toggle each NPC's quest-state flags
 - Boss Revival
 - NPC Revival (kill or revive, quest progress kept)
 - Quest Progress: set each NPC's quest state the way the game's events do
@@ -299,10 +301,12 @@ Automatically detects issues with your game installation, your save file and any
 - NPC Revival (revive or kill)
 - Quest Progress: set each NPC's quest state the way the game's events do
 - Matchmaking weapon level shown in Stats and kept in step with upgrade edits
+- Soul Memory shown in Stats and the Save Inspector
 - PS4 saves (decrypted `userdata` folders), including transfer between PS4 and PC
 - Bonfires (light/unlight by area)
 - Gestures (unlock/lock)
 - NG+ cycle editing
+- Event Flags (named flags by category, flag id row)
 
 ### Nightreign 
 
@@ -314,13 +318,13 @@ Automatically detects issues with your game installation, your save file and any
 - Relic validation from the game's roll tables: spawning or importing relics the game cannot roll is refused, issues an existing relic already had only warn
 - Editing Murk and Sovereign Sigils
 - Character Management
-- Save Fixer (checksums, leftover bytes from older relic spawns)
+- Save Fixer (checksums, leftover bytes from older relic spawns; wiped slots are reported and kept as stored)
 - Decrypted PlayStation `memory.dat` saves, including transfer between PlayStation and PC
 
 ### DS2
 
 - Stats Editing (Soul Memory follows level and souls edits, repair of missing cycle Soul Memory on NG characters, which locks the Shrine of Winter)
-- Save Fixer (checksums, load screen name, level and class)
+- Save Fixer (load screen name, level and class, over-upgraded items, boss records, Soul Memory; checksum mismatches are reported as damaged data)
 - Name, NG+ cycle and torch time editing
 - Item Spawning (weapon upgrades and infusions, SeamlessCoop items for `.co2` saves)
 - Visual Item Picker and Visual Inventory Editor with full Icon Support
@@ -334,8 +338,9 @@ Automatically detects issues with your game installation, your save file and any
 - Boss Editing: check boss states, repair bosses killed in another world that block Bonfire Ascetic use, respawn, kill and set defeat counts
 - Boss respawn also resets the spawn-once enemies of group fights, so the fight can be won again
 - NPC Revival and calming hostile NPCs
+- Invader reset, so NPC invasions happen again
 - Quest Progress: set or undo each NPC's quest steps
-- World Flags: open or close doors, respawn item pickups and chests, read and set event flags
+- Event Flags: read and set named event flags or any flag by id, open or close doors, respawn item pickups and chests
 - Last rested bonfire
 - Seamless Co-op names up to 31 characters
 - PS4 saves (decrypted `userdata` folders), including transfer between PS4 and PC

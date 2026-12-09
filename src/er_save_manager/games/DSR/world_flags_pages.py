@@ -1,5 +1,6 @@
 """
-DSR Event Flags sub-pages: doors, shortcuts and item pickups.
+DSR Event Flags sub-pages: doors, shortcuts and item pickups. The buttons
+stage changes; Apply All writes them.
 """
 
 from __future__ import annotations
@@ -16,37 +17,31 @@ from er_save_manager.games.DSR.world_flags import (
     set_flags,
 )
 from er_save_manager.ui import dialog_style as ds
-from er_save_manager.ui.messagebox import CTkMessageBox
-from er_save_manager.ui.pending import save_writable, write_failed
+from er_save_manager.ui.pending import Change, StageError, claim
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
-from er_save_manager.ui.utils import game_blocks_write, patch_combo_scroll
+from er_save_manager.ui.utils import patch_combo_scroll
 
 _ALL_AREAS = "All areas"
 
 
-def _counted(n: int, noun: str) -> str:
-    return f"{n} {noun if n == 1 else noun + 's'}"
-
-
 class _FlagPage:
     """Header with area filter and search, a multi-select list and a button
-    row. Subclasses list their rows and write through _apply.
+    row. Subclasses list their rows and stage through _stage.
 
     Args:
         parent: frame the page is built into.
-        get_char: callable returning (save, save_path, character), with None
-            parts when nothing is loaded.
-        backup_and_save: callable(save, save_path, operation) that backs up
-            and writes the file.
-        show_toast: callable(message) for status messages.
+        get_char: callable returning the loaded character or None.
+        name: the page's name in the Apply All bar.
     """
 
-    def __init__(self, parent, get_char, backup_and_save, show_toast) -> None:
+    def __init__(self, parent, get_char, name: str) -> None:
         self.parent = parent
         self._get_char = get_char
-        self._backup_and_save = backup_and_save
-        self._show_toast = show_toast
+        self.name = name
         self._rows: list = []
+        self._states: dict = {}
+        # Entry -> staged value, only for entries whose flags differ from it
+        self._staged: dict = {}
         self._built = False
 
     def build(self) -> None:
@@ -116,63 +111,149 @@ class _FlagPage:
         query = self._search_var.get().strip().lower()
         return not query or query in text.lower()
 
+    def _shown(self, char, entry) -> FlagState:
+        if entry in self._staged:
+            return FlagState.SET if self._staged[entry] else FlagState.CLEAR
+        return flag_state(char, entry.flags)
+
+    def _row_values(self, entry) -> tuple:
+        values = self.values(entry, self._states[entry])
+        if entry in self._staged:
+            values = (*values[:-1], f"{values[-1]} *")
+        return values
+
     def refresh(self) -> None:
+        """Rebuild the list from the save and the staged entries."""
         if not self._built:
             return
         tree = self._tree
         tree.delete(*tree.get_children())
         self._rows = []
-        self._states: dict = {}
-        _, _, char = self._get_char()
+        self._states = {}
+        char = self._get_char()
         if char is None:
             self._summary.configure(text="No character loaded")
             self._update_buttons()
             return
-        done = 0
         entries = self.entries()
         for entry in entries:
-            state = flag_state(char, entry.flags)
-            self._states[entry] = state
-            done += state is FlagState.SET
+            self._states[entry] = self._shown(char, entry)
             if not self._matches(entry.area, self.search_text(entry)):
                 continue
+            tree.insert(
+                "", "end", iid=str(len(self._rows)), values=self._row_values(entry)
+            )
             self._rows.append(entry)
-            tree.insert("", "end", values=self.values(entry, state))
-        self._summary.configure(text=self.summary(done, len(entries)))
+        self._update_summary()
         self._update_buttons()
 
+    def refresh_states(self) -> None:
+        """Update the state column in place; keeps the selection."""
+        if not self._built:
+            return
+        char = self._get_char()
+        if char is None:
+            self.refresh()
+            return
+        for entry in self.entries():
+            self._states[entry] = self._shown(char, entry)
+        for i, entry in enumerate(self._rows):
+            self._tree.item(str(i), values=self._row_values(entry))
+        self._update_summary()
+        self._update_buttons()
+
+    def _update_summary(self) -> None:
+        done = sum(state is FlagState.SET for state in self._states.values())
+        self._summary.configure(text=self.summary(done, len(self.entries())))
+
     def _selected(self) -> list:
-        return [self._rows[self._tree.index(row)] for row in self._tree.selection()]
+        return [self._rows[int(row)] for row in self._tree.selection()]
 
     def _enable(self, *pairs) -> None:
-        _, _, char = self._get_char()
+        char = self._get_char()
         for button, enabled in pairs:
             button.configure(
                 state="normal" if enabled and char is not None else "disabled"
             )
 
-    def _apply(self, title: str, message: str, operation: str, groups, value: bool):
-        """Confirm, set or clear the flags of groups, back up and write."""
-        if game_blocks_write(
-            self.parent, "darksoulsremastered.exe", "Dark Souls: Remastered"
-        ):
-            return
-        save, save_path, char = self._get_char()
+    def _stage(self, entries, value: bool) -> None:
+        """Stage the flags of entries as set or cleared; entries whose flags
+        already hold value leave the staged set."""
+        char = self._get_char()
         if char is None:
             return
-        if not CTkMessageBox.askyesno(title, message, parent=self.parent):
+        keys = set()
+        for entry in entries:
+            bits = char.flag_bits(entry.flags)
+            # A newer edit replaces staged entries sharing a flag with it.
+            for other in list(self._staged):
+                if other != entry and char.flag_bits(other.flags) & bits:
+                    del self._staged[other]
+            if all(char.get_flag(f) == value for f in entry.flags):
+                self._staged.pop(entry, None)
+            else:
+                self._staged[entry] = value
+            keys |= bits
+        self.refresh_states()
+        claim(self.name, keys)
+
+    # --- Apply All --------------------------------------------------------- #
+
+    def changes(self) -> int:
+        return len(self._staged) if self._get_char() is not None else 0
+
+    def details(self) -> list[Change]:
+        char = self._get_char()
+        if char is None:
+            return []
+        return [
+            (
+                self.detail_name(entry),
+                self._STATE_TEXT[flag_state(char, entry.flags)],
+                self._STATE_TEXT[FlagState.SET if value else FlagState.CLEAR],
+            )
+            for entry, value in self._staged.items()
+        ]
+
+    def discard(self) -> None:
+        self._staged.clear()
+        self.refresh_states()
+
+    def claims(self) -> set:
+        char = self._get_char()
+        if char is None:
+            return set()
+        return char.flag_bits(f for entry in self._staged for f in entry.flags)
+
+    def drop_claims(self, keys: set) -> None:
+        char = self._get_char()
+        for entry in list(self._staged):
+            if char is None or char.flag_bits(entry.flags) & keys:
+                del self._staged[entry]
+        self.refresh_states()
+
+    def drop_staged(self, applied_only: bool) -> None:
+        """Forget all staged entries, or with applied_only those the save
+        already holds (after Apply All)."""
+        char = self._get_char()
+        if char is None or not applied_only:
+            self._staged.clear()
             return
-        if not save_writable():
-            return
-        changed = set_flags(char, groups, value)
-        if changed:
-            try:
-                self._backup_and_save(save, save_path, operation)
-            except Exception as exc:
-                write_failed(exc, self.parent)
-                return
-        self.refresh()
-        return changed
+        for entry, value in list(self._staged.items()):
+            if all(char.get_flag(f) == value for f in entry.flags):
+                del self._staged[entry]
+
+    def prepare(self):
+        char = self._get_char()
+        if char is None:
+            raise StageError("No character loaded.")
+        staged = list(self._staged.items())
+
+        def commit() -> None:
+            for entry, value in staged:
+                set_flags(char, [entry], value)
+
+        return commit
 
 
 class DSRDoorsPage(_FlagPage):
@@ -198,6 +279,9 @@ class DSRDoorsPage(_FlagPage):
 
     def entries(self):
         return DOORS
+
+    def detail_name(self, entry) -> str:
+        return f"{entry.label} ({entry.area})"
 
     def search_text(self, entry) -> str:
         return f"{entry.label} {' '.join(entry.keys)}"
@@ -227,18 +311,7 @@ class DSRDoorsPage(_FlagPage):
         )
 
     def _set(self, opened: bool) -> None:
-        doors = self._selected()
-        verb = "Open" if opened else "Close"
-        changed = self._apply(
-            f"{verb} Doors",
-            f"{verb} {_counted(len(doors), 'selected door')}?\n\nA backup is made first.",
-            f"{verb.lower()}_doors",
-            doors,
-            opened,
-        )
-        if changed is not None:
-            past = "Opened" if opened else "Closed"
-            self._show_toast(f"{past} {_counted(changed, 'door')}.")
+        self._stage(self._selected(), opened)
 
 
 class DSRShortcutsPage(_FlagPage):
@@ -259,6 +332,9 @@ class DSRShortcutsPage(_FlagPage):
 
     def entries(self):
         return SHORTCUTS
+
+    def detail_name(self, entry) -> str:
+        return f"{entry.label} ({entry.area})"
 
     def search_text(self, entry) -> str:
         return entry.label
@@ -283,21 +359,7 @@ class DSRShortcutsPage(_FlagPage):
         )
 
     def _set(self, used: bool) -> None:
-        picked = self._selected()
-        title = "Mark Shortcuts Used" if used else "Reset Shortcuts"
-        verb = "Mark" if used else "Reset"
-        tail = " as used" if used else ""
-        changed = self._apply(
-            title,
-            f"{verb} {_counted(len(picked), 'selected shortcut')}{tail}?\n\n"
-            "A backup is made first.",
-            "mark_shortcuts" if used else "reset_shortcuts",
-            picked,
-            used,
-        )
-        if changed is not None:
-            done = "Marked" if used else "Reset"
-            self._show_toast(f"{done} {_counted(changed, 'shortcut')}.")
+        self._stage(self._selected(), used)
 
 
 class DSRPickupsPage(_FlagPage):
@@ -320,6 +382,9 @@ class DSRPickupsPage(_FlagPage):
 
     def entries(self):
         return PICKUPS
+
+    def detail_name(self, entry) -> str:
+        return f"{entry.items} ({entry.flag})"
 
     def search_text(self, entry) -> str:
         return f"{entry.items} {entry.flag}"
@@ -355,20 +420,8 @@ class DSRPickupsPage(_FlagPage):
             if p.area == area and states.get(p) is not FlagState.CLEAR
         ]
 
-    def _respawn_list(self, pickups: list) -> None:
-        changed = self._apply(
-            "Respawn Items",
-            f"Respawn {_counted(len(pickups), 'item pickup')}?\n\n"
-            "A backup is made first.",
-            "respawn_items",
-            pickups,
-            False,
-        )
-        if changed is not None:
-            self._show_toast(f"Respawned {_counted(changed, 'item pickup')}.")
-
     def _on_selected(self) -> None:
-        self._respawn_list(self._selected())
+        self._stage(self._selected(), False)
 
     def _on_area(self) -> None:
-        self._respawn_list(self._taken_in_area())
+        self._stage(self._taken_in_area(), False)

@@ -1,6 +1,6 @@
 # Dark Souls III
 
-Save editing for Dark Souls III: stats, identity, equipment and attunement, inventory with visual item picker and editor, appearance, bonfires, gestures, NG+, bosses and NPCs, with Convergence and Cinders item data.
+Save editing for Dark Souls III: stats, identity, equipment and attunement, inventory with visual item picker and editor, appearance, bonfires, gestures, NG+, bosses, NPCs and event flags, with Convergence and Cinders item data.
 
 ## Overview
 
@@ -11,7 +11,8 @@ DS3 support uses these tabs:
 - Character Editor (Stats, Identity, Equipment and Inventory sub-tabs)
 - Appearance
 - World State
-- NPCs & Bosses
+- NPCs & Bosses (NPCs and Bosses pages)
+- Event Flags
 - SteamID Patcher
 - Backup Manager (top-level button)
 - Settings
@@ -34,11 +35,13 @@ The **Character** bar under the file row picks the character for every tab that 
 
 Edits are staged until they are applied. The unapplied-changes bar names the changed fields, and **Review** lists each one with its old and new value: **Apply All** writes all of them in one save write with one backup, **Discard** drops them. Switching characters, loading another save, switching games or closing the window with unapplied changes asks whether to apply or discard them first.
 
+The buttons of World State, NPCs & Bosses and Event Flags stage their change the same way: the row shows ` *` after its state until **Apply All** writes it. When two pages stage the same stored data, such as a boss on Bosses and its defeat flag on Event Flags, the newest edit replaces the older one and a message names the page and rows that were unstaged. **Quest Progress** writes at once, so opening it with unapplied changes asks to apply or discard them first.
+
 ---
 
 ## Save Inspector
 
-Lists every character as a card with slot, level, class, souls, NG+ and play time, and a status on the right: **OK**, or the number of issues detected (hover for the list). **View All Issues** lists them for the whole save. Select a character and click **Edit Character** to open it in the editor tabs.
+Lists every character as a card with slot, level, class, souls, Soul Memory, NG+ and play time, and a status on the right: **OK**, or the number of issues detected (hover for the list). Select a character and click **View All Issues** to list its issues and those of the save file; **Fix All Issues** repairs the fixable ones for that character and the save file after a backup, and leaves the other characters as stored. **Edit Character** opens the selected character in the editor tabs.
 
 ---
 
@@ -56,7 +59,7 @@ Transfer and `.ds3c` export/import also move characters between a PS4 folder and
 
 ### Stats
 
-Edit the nine attributes and Souls. Level follows the attributes automatically (every DS3 class has level = attribute total - 89). Attributes cannot go below the starting class's base values unless the loaded character is already below them.
+Edit the nine attributes and Souls. **Soul memory** (read-only) is the total of souls the character has gained. Level follows the attributes automatically (every DS3 class has level = attribute total - 89). Attributes cannot go below the starting class's base values unless the loaded character is already below them.
 
 **Weapon level** (read-only) is the highest upgrade level the character has reached, which the game uses for matchmaking; weapons that cap at +5 count each level twice. Upgrading a weapon in the inventory raises it, and downgrading the weapon that set it lowers it to the highest weapon left, so editor upgrades do not move the character into another matchmaking range.
 
@@ -116,11 +119,19 @@ Revive a dead or hostile NPC, or mark one dead. Only the NPC's alive/hostile/dea
 
 The list includes the Firelink Shrine Handmaid, Rosaria, the Tower Giant, the Caged Hollow and the Dying Corvian.
 
-**Quest Progress** lists each NPC's quest states with the current one marked. **Apply** moves the NPC to that state the way the game's events do, including the states between the current one and the chosen one, and clears the NPC's other states. Greirat, Orbeck, Cornyx, Irina and Karla keep their early states set, as the game does for them. A backup is made first.
+**Quest Progress** (NPCs page) lists each NPC's quest states with the current one marked. **Apply** moves the NPC to that state the way the game's events do, including the states between the current one and the chosen one, and clears the NPC's other states. Greirat, Orbeck, Cornyx, Irina and Karla keep their early states set, as the game does for them. A backup is made first.
 
 ### Bosses
 
 Kill or respawn any boss, including DLC bosses, selected ones or all at once (double-click toggles one). This sets or clears the boss's defeat flag and, for main story bosses, the "defeated" progression flag other scripts read. Boss souls are not given or taken.
+
+---
+
+## Event Flags
+
+The flags the app has names for (playthrough, boss, bonfire, NPC and quest flags), with name, flag id, category, area and state. **Category** filters the list and **Search** matches names and areas. **Set Selected** and **Clear Selected** change the selected flags (double-click toggles one). Any other flag can be read with the **Flag id** row: **Check** shows its state, **Set** and **Clear** change it.
+
+A flag changes here on its own. Boss kills, NPC states and bonfires change other flags and map state too; edit them as a whole in NPCs & Bosses and World State.
 
 ---
 

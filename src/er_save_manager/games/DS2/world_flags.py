@@ -28,7 +28,7 @@ class Door:
     label: str
     near: str | None
     event: str | None = None
-    """Event Flags page label when "<label> opened" does not fit the object."""
+    """Flags page label when "<label> opened" does not fit the object."""
 
 
 @dataclass(frozen=True)

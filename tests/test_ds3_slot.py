@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from er_save_manager.games.DS3 import catalog
+from er_save_manager.games.DS3.event_flags import flag_infos
 from er_save_manager.games.DS3.slot import (
     _DIR_PAIRS,
     FISTS_ID,
@@ -137,6 +138,12 @@ def test_event_flags(slot, slot_bytes):
     assert len(diff) == 1
     slot.set_flag(13000800, False)
     assert bytes(slot.get_raw()) == slot_bytes
+    # Every named flag is held by the save; unmapped blocks are not
+    infos = flag_infos()
+    assert infos[13000800].category == "Boss"
+    assert all(DS3Slot.flag_stored(f) for f in infos)
+    assert not DS3Slot.flag_stored(99999999)
+    assert not DS3Slot.flag_stored(-1)
 
 
 def test_gestures(slot):

@@ -1127,7 +1127,7 @@ class CharacterManagementTab:
         char_name = char.get_character_name()
 
         response = CTkMessageBox.askyesno(
-            "Confirm Delete",
+            "Delete Character",
             f"Delete character '{char_name}' from Slot {slot + 1}?\n\nThis will create a backup first.",
             parent=self.parent,
         )

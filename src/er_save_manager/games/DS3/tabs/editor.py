@@ -288,6 +288,12 @@ class DS3EditorTab:
         )
         self._class_combo.grid(row=row, column=1, padx=5, pady=5)
         patch_combo_scroll(self._class_combo)
+        ctk.CTkLabel(rg, text="Soul memory:").grid(
+            row=row + 1, column=0, sticky="w", padx=5, pady=5
+        )
+        # Total souls gained; the game raises it, the editor only shows it
+        self._soul_memory_label = ctk.CTkLabel(rg, text="")
+        self._soul_memory_label.grid(row=row + 1, column=1, sticky="w", padx=5, pady=5)
 
     # --- Identity tab -------------------------------------------------------- #
 
@@ -355,6 +361,8 @@ class DS3EditorTab:
         self._name_var.set("")
         self._ng_var.set(_NG_UNKNOWN)
         self._class_var.set("")
+        if hasattr(self, "_soul_memory_label"):
+            self._soul_memory_label.configure(text="")
         if hasattr(self, "_class_note"):
             self._set_class_note([])
         self._load_equipment()
@@ -392,6 +400,7 @@ class DS3EditorTab:
                 "write", lambda *_: self._auto_recalc_resources()
             )
         self._stat_vars["souls"].set(str(char.souls))
+        self._soul_memory_label.configure(text=f"{char.soul_memory:,}")
         self._loaded_resources = {
             "hp": char.hp,
             "fp": char.fp,

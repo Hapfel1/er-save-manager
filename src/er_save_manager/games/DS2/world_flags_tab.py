@@ -1,10 +1,9 @@
 """
-DS2 World Flags pages: doors, item and chest respawn, and event flags.
+DS2 Event Flags pages: named flags with a flag id row, doors, and item and
+chest respawn. Changes are staged for Apply All.
 """
 
 from __future__ import annotations
-
-from pathlib import Path
 
 import customtkinter as ctk
 
@@ -15,8 +14,10 @@ from er_save_manager.games.DS2.save import (
     DS2Save,
     SlotState,
     Treasure,
+    object_key,
+    treasure_key,
 )
-from er_save_manager.games.DS2.wording import counted
+from er_save_manager.games.DS2.staged import StagedPanel, marked
 from er_save_manager.games.DS2.world_flags import (
     DOORS,
     INTERNAL_KIND,
@@ -29,37 +30,34 @@ from er_save_manager.games.DS2.world_flags import (
 )
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.messagebox import CTkMessageBox
-from er_save_manager.ui.pending import save_writable, write_failed
+from er_save_manager.ui.pending import Change, StageError
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
-from er_save_manager.ui.utils import game_blocks_write, patch_combo_scroll
+from er_save_manager.ui.utils import patch_combo_scroll
 from er_save_manager.validation.numbers import parse_whole
 
 _ALL_AREAS = "All areas"
-_ALL_KINDS = "All kinds"
+_ALL_CATEGORIES = "All categories"
 
 
-class _Page:
-    """Shared header, area filter, list and write path of the pages.
+class _Page(StagedPanel):
+    """Shared header, area filter and list of the pages.
 
     Args:
         parent: parent widget the panel is built into.
         get_save: callable returning the current DS2Save, or None if unloaded.
         get_slot_index: callable returning the currently selected slot index.
-        get_save_path: callable returning the current save file path.
-        show_toast: callable(message, duration) for transient status messages.
+        register_pending: callable(PendingPage) that adds the page to the
+            main window's Apply All bar.
     """
 
     title = ""
 
-    def __init__(
-        self, parent, get_save, get_slot_index, get_save_path, show_toast
-    ) -> None:
+    def __init__(self, parent, get_save, get_slot_index, register_pending=None) -> None:
         self.parent = parent
         self.get_save = get_save
         self.get_slot_index = get_slot_index
-        self.get_save_path = get_save_path
-        self.show_toast = show_toast
         self._has_character = False
+        self._init_staging(register_pending)
 
     def _header(self) -> ctk.CTkFrame:
         header = ctk.CTkFrame(self.parent, fg_color="transparent")
@@ -148,46 +146,10 @@ class _Page:
     def refresh(self) -> None:
         raise NotImplementedError
 
-    def _apply(self, title: str, message: str, operation: str, mutate, done) -> None:
-        """Confirm, then run mutate(save, slot) to change the slot, back up and
-        write. mutate returns how many things it changed; done(n) gives the
-        toast text for that count."""
-        if game_blocks_write(self.parent, "darksoulsii.exe", "Dark Souls II"):
-            return
-        save: DS2Save | None = self.get_save()
-        if save is None:
-            self.show_toast("No save file loaded", duration=2000)
-            return
-        reason = save.slot_lock_reason(self.get_slot_index())
-        if reason:
-            CTkMessageBox.showerror("Slot Locked", reason, parent=self.parent)
-            return
-        if not CTkMessageBox.askyesno(title, message, parent=self.parent):
-            return
-        if not save_writable():
-            return
-        changed = mutate(save, self.get_slot_index())
-        save_path = self.get_save_path()
-        if save_path and changed:
-            from er_save_manager.backup.manager import BackupManager
-
-            try:
-                try:
-                    BackupManager(Path(save_path)).create_backup(
-                        description=f"before_{operation}", operation=operation
-                    )
-                except Exception as exc:
-                    raise RuntimeError(f"Backup failed: {exc}") from exc
-                save.save_to_file(save_path)
-            except Exception as exc:
-                write_failed(exc, self.parent)
-                return
-        self.refresh()
-        self.show_toast(done(changed), duration=2500)
-
 
 class DS2DoorsPanel(_Page):
     title = "Doors"
+    page_name = "Doors"
 
     def setup_ui(self) -> None:
         self._area_filter(
@@ -219,10 +181,11 @@ class DS2DoorsPanel(_Page):
         self.refresh()
 
     def refresh(self) -> None:
+        save = self._sync_staged()
         tree = self._tree_widget
         tree.delete(*tree.get_children())
         self._rows = []
-        save: DS2Save | None = self.get_save()
+        self._statuses: dict[Door, DoorStatus] = {}
         slot = self.get_slot_index()
         flags = save.event_flags(slot) if save is not None else None
         objects = save.world_objects(slot) if save is not None else None
@@ -232,8 +195,8 @@ class DS2DoorsPanel(_Page):
             self._set_areas([])
             self._update_buttons()
             return
-        statuses = {door: door_status(door, flags, objects) for door in DOORS}
-        present = [d for d, s in statuses.items() if s is not DoorStatus.MISSING]
+        self._statuses = {door: door_status(door, flags, objects) for door in DOORS}
+        present = [d for d, s in self._statuses.items() if s is not DoorStatus.MISSING]
         self._set_areas(list(dict.fromkeys(area_name(d.map_id) for d in present)))
         for door in present:
             if not self._area_matches(door.map_id):
@@ -246,52 +209,105 @@ class DS2DoorsPanel(_Page):
                     area_name(door.map_id),
                     door.label,
                     door.near or "",
-                    statuses[door].value,
+                    self._state_text(door),
                 ),
             )
-        opened = sum(1 for d in present if statuses[d] is DoorStatus.OPEN)
-        self._summary_label.configure(text=f"{opened} of {len(present)} open")
-        self._statuses = statuses
+        self._present = present
+        self._update_summary()
         self._update_buttons()
+
+    def _shown(self, door: Door) -> DoorStatus:
+        if door in self._staged:
+            return DoorStatus.OPEN if self._staged[door] else DoorStatus.CLOSED
+        return self._statuses[door]
+
+    def _state_text(self, door: Door) -> str:
+        return marked(self._shown(door).value, door in self._staged)
+
+    def _update_summary(self) -> None:
+        opened = sum(1 for d in self._present if self._shown(d) is DoorStatus.OPEN)
+        self._summary_label.configure(text=f"{opened} of {len(self._present)} open")
 
     def _selected(self) -> list[Door]:
         tree = self._tree_widget
         return [self._rows[tree.index(row)] for row in tree.selection()]
 
     def _update_buttons(self) -> None:
-        picked = self._selected()
-        statuses = getattr(self, "_statuses", {})
+        picked = [d for d in self._selected() if d in self._statuses]
         self._enable(
             (
                 self._open_button,
-                any(statuses.get(d) is not DoorStatus.OPEN for d in picked),
+                any(self._shown(d) is not DoorStatus.OPEN for d in picked),
             ),
             (
                 self._close_button,
-                any(statuses.get(d) is not DoorStatus.CLOSED for d in picked),
+                any(self._shown(d) is not DoorStatus.CLOSED for d in picked),
             ),
         )
 
+    def _row_keys(self, view, row: Door, value) -> set:
+        return {row.flag, object_key(row.object_id)}
+
     def _on_set(self, opened: bool) -> None:
-        doors = self._selected()
-        verb = "Open" if opened else "Close"
+        target = DoorStatus.OPEN if opened else DoorStatus.CLOSED
+        acted = {}
+        for door in self._selected():
+            if self._statuses.get(door) == target:
+                self._staged.pop(door, None)
+            elif door in self._statuses:
+                self._staged[door] = opened
+            else:
+                continue
+            acted[door] = opened
+        self._claim(acted)
+        tree = self._tree_widget
+        for row, door in zip(tree.get_children(), self._rows, strict=True):
+            tree.set(row, "state", self._state_text(door))
+        self._update_summary()
+        self._update_buttons()
 
-        def mutate(save: DS2Save, slot: int) -> int:
-            return set_doors(
-                doors, opened, save.event_flags(slot), save.world_objects(slot)
+    def _drop_applied(self, save: DS2Save, slot: int) -> None:
+        flags = save.event_flags(slot)
+        objects = save.world_objects(slot)
+        if flags is None or objects is None:
+            self._staged.clear()
+            return
+        for door, opened in list(self._staged.items()):
+            target = DoorStatus.OPEN if opened else DoorStatus.CLOSED
+            if door_status(door, flags, objects) is target:
+                del self._staged[door]
+
+    def staged_details(self) -> list[Change]:
+        if self.get_save() is None:
+            return []
+        return [
+            (
+                f"{door.label} ({area_name(door.map_id)})",
+                self._statuses[door].value,
+                self._shown(door).value,
             )
+            for door in self._staged
+            if door in self._statuses
+        ]
 
-        self._apply(
-            f"{verb} Doors",
-            f"{verb} {counted(len(doors), 'selected door')}?\n\nA backup is made first.",
-            f"{verb.lower()}_doors",
-            mutate,
-            lambda n: f"{'Opened' if opened else 'Closed'} {counted(n, 'door')}",
-        )
+    def _commit(self, save: DS2Save, slot: int):
+        flags = save.event_flags(slot)
+        objects = save.world_objects(slot)
+        if flags is None or objects is None:
+            raise StageError("No door data in this slot.")
+        staged = dict(self._staged)
+
+        def commit() -> None:
+            for opened in (True, False):
+                doors = [d for d, o in staged.items() if o is opened]
+                set_doors(doors, opened, flags, objects)
+
+        return commit
 
 
 class DS2ItemsPanel(_Page):
     title = "Item Pickups"
+    page_name = "Item pickups"
 
     def setup_ui(self) -> None:
         self._items = build_item_db()
@@ -319,7 +335,7 @@ class DS2ItemsPanel(_Page):
             {
                 "area": ("Area", 200),
                 "items": ("Items", 420),
-                "kind": ("Kind", 90),
+                "kind": ("Category", 90),
                 "state": ("State", 100),
             }
         )
@@ -340,10 +356,11 @@ class DS2ItemsPanel(_Page):
         )
 
     def refresh(self) -> None:
+        save = self._sync_staged()
         tree = self._tree_widget
         tree.delete(*tree.get_children())
         self._rows = []
-        save: DS2Save | None = self.get_save()
+        self._treasures: dict[int, Treasure] = {}
         objects = save.world_objects(self.get_slot_index()) if save else None
         self._check_character(save)
         if objects is None:
@@ -352,6 +369,9 @@ class DS2ItemsPanel(_Page):
             self._update_buttons()
             return
         treasures = objects.treasures()
+        self._treasures = {t.instance_id: t for t in treasures}
+        self._names = {t.instance_id: self._item_names(save, t) for t in treasures}
+        self._keys = {t.instance_id for t in treasures if self._has_key_item(save, t)}
         self._set_areas(list(dict.fromkeys(area_name(t.map_id) for t in treasures)))
         for treasure in treasures:
             if not self._area_matches(treasure.map_id):
@@ -366,14 +386,26 @@ class DS2ItemsPanel(_Page):
                 "end",
                 values=(
                     area_name(treasure.map_id),
-                    ", ".join(self._item_names(save, treasure)),
+                    ", ".join(self._names[treasure.instance_id]),
                     "Chest" if chest else "Pickup",
-                    "Taken" if treasure.taken else "In place",
+                    self._state_text(treasure),
                 ),
             )
-        taken = sum(1 for t in treasures if t.taken)
-        self._summary_label.configure(text=f"{taken} of {len(treasures)} taken")
+        self._update_summary()
         self._update_buttons()
+
+    def _taken(self, treasure: Treasure) -> bool:
+        """Taken and not staged to respawn."""
+        return treasure.taken and treasure.instance_id not in self._staged
+
+    def _state_text(self, treasure: Treasure) -> str:
+        staged = treasure.instance_id in self._staged
+        text = "Taken" if treasure.taken and not staged else "In place"
+        return marked(text, staged)
+
+    def _update_summary(self) -> None:
+        taken = sum(1 for t in self._treasures.values() if self._taken(t))
+        self._summary_label.configure(text=f"{taken} of {len(self._treasures)} taken")
 
     def _selected(self) -> list[Treasure]:
         tree = self._tree_widget
@@ -381,33 +413,37 @@ class DS2ItemsPanel(_Page):
 
     def _update_buttons(self) -> None:
         self._enable(
-            (self._respawn_button, any(t.taken for t in self._selected())),
-            (self._respawn_all_button, any(t.taken for t in self._rows)),
+            (self._respawn_button, any(self._taken(t) for t in self._selected())),
+            (self._respawn_all_button, any(self._taken(t) for t in self._rows)),
         )
 
     def _respawn(self, treasures: list[Treasure]) -> None:
-        treasures = [t for t in treasures if t.taken]
-        save: DS2Save | None = self.get_save()
-        if save is None or not treasures:
+        treasures = [t for t in treasures if self._taken(t)]
+        if not treasures:
             return
-        message = f"Respawn {counted(len(treasures), 'taken pickup')}?"
-        keys = [t for t in treasures if self._has_key_item(save, t)]
+        keys = [t for t in treasures if t.instance_id in self._keys]
         if keys:
-            names = ", ".join(", ".join(self._item_names(save, t)) for t in keys)
-            message += (
-                f"\n\nThis includes key items ({names}). Picking one up again "
+            names = ", ".join(", ".join(self._names[t.instance_id]) for t in keys)
+            if not CTkMessageBox.askyesno(
+                "Respawn Key Items",
+                f"This includes key items ({names}). Picking one up again "
                 "gives a second copy, and the game's records of the first "
-                "pickup stay set."
-            )
-        message += "\n\nA backup is made first."
-        ids = [t.instance_id for t in treasures]
-        self._apply(
-            "Respawn Pickups",
-            message,
-            "respawn_pickups",
-            lambda s, slot: s.world_objects(slot).respawn(ids),
-            lambda n: f"Respawned {counted(n, 'pickup')}",
-        )
+                "pickup stay set.\n\nRespawn them anyway?",
+                parent=self.parent,
+            ):
+                return
+        for treasure in treasures:
+            self._staged[treasure.instance_id] = True
+        self._claim(dict.fromkeys((t.instance_id for t in treasures), True))
+        tree = self._tree_widget
+        for row, treasure in zip(tree.get_children(), self._rows, strict=True):
+            tree.set(row, "state", self._state_text(treasure))
+        self._update_summary()
+        self._update_buttons()
+
+    def _row_keys(self, view, row: int, value) -> set:
+        # Respawning a chest also closes it
+        return {treasure_key(row), object_key(row)}
 
     def _on_respawn_selected(self) -> None:
         self._respawn(self._selected())
@@ -415,9 +451,44 @@ class DS2ItemsPanel(_Page):
     def _on_respawn_all(self) -> None:
         self._respawn(list(self._rows))
 
+    def _drop_applied(self, save: DS2Save, slot: int) -> None:
+        objects = save.world_objects(slot)
+        if objects is None:
+            self._staged.clear()
+            return
+        taken = {t.instance_id for t in objects.treasures() if t.taken}
+        for instance_id in list(self._staged):
+            if instance_id not in taken:
+                del self._staged[instance_id]
+
+    def staged_details(self) -> list[Change]:
+        if self.get_save() is None:
+            return []
+        return [
+            (
+                f"{', '.join(self._names[i])} ({area_name(self._treasures[i].map_id)})",
+                "Taken",
+                "In place",
+            )
+            for i in self._staged
+            if i in self._treasures
+        ]
+
+    def _commit(self, save: DS2Save, slot: int):
+        objects = save.world_objects(slot)
+        if objects is None:
+            raise StageError("No pickup data in this slot.")
+        ids = list(self._staged)
+
+        def commit() -> None:
+            objects.respawn(ids)
+
+        return commit
+
 
 class DS2FlagsPanel(_Page):
-    title = "Event Flags"
+    title = "Flags"
+    page_name = "Event flags"
 
     def setup_ui(self) -> None:
         self._infos = flag_infos()
@@ -428,23 +499,21 @@ class DS2FlagsPanel(_Page):
             "more than one area show under All areas. Any other flag can be "
             "read and changed with the flag id field.",
         )
-        self._search_var = ctk.StringVar()
-        self._search_var.trace_add("write", lambda *_: self.refresh())
-        ctk.CTkEntry(
-            header,
-            textvariable=self._search_var,
-            placeholder_text="Search names",
-            width=200,
-        ).pack(side="right", padx=(0, 12))
+        # No textvariable: CTkEntry shows no placeholder while one is set
+        self._search = ctk.CTkEntry(header, placeholder_text="Search names", width=200)
+        self._search.pack(side="right", padx=(0, 12))
+        self._search_text = ""
+        for event in ("<KeyRelease>", "<<Paste>>", "<<Cut>>", "<FocusOut>"):
+            self._search.bind(event, self._on_search, add="+")
 
         filters = ctk.CTkFrame(self.parent, fg_color="transparent")
         filters.pack(fill="x", padx=10, pady=(0, 6))
-        ctk.CTkLabel(filters, text="Kind:").pack(side="left", padx=(0, 6))
+        ctk.CTkLabel(filters, text="Category:").pack(side="left", padx=(0, 6))
         kinds = list(dict.fromkeys(info.kind for info in self._infos.values()))
-        self._kind_var = ctk.StringVar(value=_ALL_KINDS)
+        self._kind_var = ctk.StringVar(value=_ALL_CATEGORIES)
         kind_combo = ctk.CTkComboBox(
             filters,
-            values=[_ALL_KINDS, *kinds],
+            values=[_ALL_CATEGORIES, *kinds],
             variable=self._kind_var,
             state="readonly",
             width=160,
@@ -467,17 +536,25 @@ class DS2FlagsPanel(_Page):
             "a visible effect and can leave an event half done.",
         )
 
-        buttons = ctk.CTkFrame(self.parent, fg_color="transparent")
-        buttons.pack(side="bottom", fill="x", padx=10, pady=(6, 10))
-        self._set_button = self._button(
-            buttons, "Set Selected", lambda: self._on_set_selected(True), first=True
+        # Selection buttons share the filter row so the list keeps its rows
+        # in a short window
+        self._clear_button = ctk.CTkButton(
+            filters,
+            text="Clear Selected",
+            width=130,
+            command=lambda: self._on_set_selected(False),
         )
-        self._clear_button = self._button(
-            buttons, "Clear Selected", lambda: self._on_set_selected(False)
+        self._clear_button.pack(side="right")
+        self._set_button = ctk.CTkButton(
+            filters,
+            text="Set Selected",
+            width=130,
+            command=lambda: self._on_set_selected(True),
         )
+        self._set_button.pack(side="right", padx=6)
 
         id_row = ctk.CTkFrame(self.parent, fg_color="transparent")
-        id_row.pack(side="bottom", fill="x", padx=10, pady=(0, 6))
+        id_row.pack(side="bottom", fill="x", padx=10, pady=(0, 10))
         ctk.CTkLabel(id_row, text="Flag id:").pack(side="left", padx=(0, 4))
         self._id_var = ctk.StringVar()
         self._id_var.trace_add("write", lambda *_: self._on_id_typed())
@@ -503,7 +580,7 @@ class DS2FlagsPanel(_Page):
             {
                 "flag": ("Flag", 110),
                 "area": ("Area", 200),
-                "kind": ("Kind", 90),
+                "kind": ("Category", 90),
                 "name": ("Name", 400),
                 "state": ("State", 80),
             }
@@ -511,15 +588,25 @@ class DS2FlagsPanel(_Page):
         self._rows: list[int] = []
         self.refresh()
 
+    def _on_search(self, _event=None) -> None:
+        # after_idle: a paste event fires before the text lands in the entry
+        def check() -> None:
+            text = self._search.get()
+            if text != self._search_text:
+                self._search_text = text
+                self.refresh()
+
+        self._search.after_idle(check)
+
     def _flags(self):
         save: DS2Save | None = self.get_save()
         return save.event_flags(self.get_slot_index()) if save is not None else None
 
     def refresh(self) -> None:
+        save = self._sync_staged()
         tree = self._tree_widget
         tree.delete(*tree.get_children())
         self._rows = []
-        save: DS2Save | None = self.get_save()
         flags = self._flags()
         self._check_character(save)
         if flags is None:
@@ -541,7 +628,7 @@ class DS2FlagsPanel(_Page):
                 )
             )
         )
-        query = self._search_var.get().strip().lower()
+        query = self._search_text.strip().lower()
         for flag in stored:
             info = self._infos[flag]
             map_id = info.map_id
@@ -557,7 +644,7 @@ class DS2FlagsPanel(_Page):
                     area_name(map_id) if map_id is not None else "Global",
                     info.kind,
                     label,
-                    "Set" if flags.get_flag(flag) else "Clear",
+                    self._state_text(flags, flag),
                 ),
             )
         self._summary_label.configure(text=f"{len(self._rows)} named flags")
@@ -571,7 +658,7 @@ class DS2FlagsPanel(_Page):
 
     def _kind_matches(self, kind: str) -> bool:
         picked = self._kind_var.get()
-        if picked != _ALL_KINDS:
+        if picked != _ALL_CATEGORIES:
             return kind == picked
         return kind != INTERNAL_KIND or self._internal_var.get()
 
@@ -579,18 +666,22 @@ class DS2FlagsPanel(_Page):
         tree = self._tree_widget
         return [self._rows[tree.index(row)] for row in tree.selection()]
 
+    def _shown(self, flags, flag: int) -> bool:
+        state = self._staged.get(flag)
+        return flags.get_flag(flag) if state is None else state
+
+    def _state_text(self, flags, flag: int) -> str:
+        return marked(
+            "Set" if self._shown(flags, flag) else "Clear", flag in self._staged
+        )
+
     def _update_buttons(self) -> None:
         flags = self._flags()
         picked = self._selected()
+        shown = [self._shown(flags, f) for f in picked] if flags is not None else []
         self._enable(
-            (
-                self._set_button,
-                flags is not None and any(not flags.get_flag(f) for f in picked),
-            ),
-            (
-                self._clear_button,
-                flags is not None and any(flags.get_flag(f) for f in picked),
-            ),
+            (self._set_button, any(not on for on in shown)),
+            (self._clear_button, any(shown)),
         )
 
     def _id_value(self) -> int | None:
@@ -620,40 +711,73 @@ class DS2FlagsPanel(_Page):
         elif not stored:
             text = "Not stored in the save"
         else:
-            text = "Set" if flags.get_flag(flag) else "Clear"
+            text = "Set" if self._shown(flags, flag) else "Clear"
+            if flag in self._staged:
+                text += " (unapplied)"
             if flag in self._infos:
                 text += f" - {self._infos[flag].label}"
         self._id_state.configure(text=text)
+        on = stored and self._shown(flags, flag)
         self._enable(
-            (self._id_set, stored and not flags.get_flag(flag)),
-            (self._id_clear, stored and flags.get_flag(flag)),
+            (self._id_set, stored and not on),
+            (self._id_clear, on),
         )
 
-    def _write(self, ids: list[int], value: bool, title: str) -> None:
-        def mutate(save: DS2Save, slot: int) -> int:
-            flags = save.event_flags(slot)
-            changed = [f for f in ids if flags.get_flag(f) != value]
-            for flag in changed:
-                flags.set_flag(flag, value)
-            return len(changed)
+    def _stage(self, ids: list[int], value: bool) -> None:
+        flags = self._flags()
+        if flags is None:
+            return
+        for flag in ids:
+            if flags.get_flag(flag) == value:
+                self._staged.pop(flag, None)
+            else:
+                self._staged[flag] = value
+        self._claim(dict.fromkeys(ids, value))
+        tree = self._tree_widget
+        for row, flag in zip(tree.get_children(), self._rows, strict=True):
+            tree.set(row, "state", self._state_text(flags, flag))
+        self._update_buttons()
+        self._update_id()
 
-        verb = "Set" if value else "Clear"
-        self._apply(
-            title,
-            f"{verb} {counted(len(ids), 'event flag')}?\n\nA backup is made first.",
-            "set_event_flags" if value else "clear_event_flags",
-            mutate,
-            lambda n: f"{'Set' if value else 'Cleared'} {counted(n, 'event flag')}",
-        )
+    def _row_keys(self, view, row: int, value) -> set:
+        return {row}
 
     def _on_set_selected(self, value: bool) -> None:
-        self._write(
-            self._selected(), value, "Set Event Flags" if value else "Clear Event Flags"
-        )
+        self._stage(self._selected(), value)
 
     def _on_set_id(self, value: bool) -> None:
-        flag = self._checked_id
-        if flag is not None:
-            self._write(
-                [flag], value, "Set Event Flag" if value else "Clear Event Flag"
+        if self._checked_id is not None:
+            self._stage([self._checked_id], value)
+
+    def _drop_applied(self, save: DS2Save, slot: int) -> None:
+        flags = save.event_flags(slot)
+        if flags is None:
+            self._staged.clear()
+            return
+        for flag, value in list(self._staged.items()):
+            if flags.get_flag(flag) == value:
+                del self._staged[flag]
+
+    def staged_details(self) -> list[Change]:
+        if self._flags() is None:
+            return []
+        rows = []
+        for flag, value in self._staged.items():
+            info = self._infos.get(flag)
+            name = f"{info.label} ({flag})" if info else f"Flag {flag}"
+            rows.append(
+                (name, "Clear" if value else "Set", "Set" if value else "Clear")
             )
+        return rows
+
+    def _commit(self, save: DS2Save, slot: int):
+        flags = save.event_flags(slot)
+        if flags is None:
+            raise StageError("No event flag data in this slot.")
+        staged = dict(self._staged)
+
+        def commit() -> None:
+            for flag, value in staged.items():
+                flags.set_flag(flag, value)
+
+        return commit
