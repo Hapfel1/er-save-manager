@@ -380,8 +380,8 @@ Held inventory and storage box share the layout:
 
 - The counts are the number of occupied entries, not a running add counter.
 - `equip_index_counter` is a high-water mark of entry indices: key items use 0 to len(key) - 1, common items
-  len(key) + position. The game never goes above 3071 (held) or 2047 (storage); a held counter of 3161 with
-  a count of 2689 crashes the game on load.
+  len(key) + position. The game never goes above 3071 (held) or 2047 (storage); a higher held counter crashes
+  the game on load.
 - New acquisition indices are `max(highest index in both inventories, acquisition_index_counter) + 1`, not
   computed from the items alone. The game renumbers all acquisition indices by a constant on every save.
 - The list (key or common) an item sits in does not always follow its item classification, so lookups scan
@@ -468,7 +468,7 @@ Wondrous Physick tears: slot 1, slot 2, int32 -1.
 | 0x112 | 1 | eye effect (255 = Frenzied Flame); only set in the ProfileSummary copy |
 | 0x113 | 17 | padding |
 | 0x124 | 1 | uint8 1: the four override fields below follow (read from version 42) |
-| 0x125 | 1 | uint8 override slot 0 enabled (Eye Alterations): 1 shown, 0 hidden. The Face Edit option Eye Alterations sets it |
+| 0x125 | 1 | uint8 override slot 0 enabled: 1 shown, 0 hidden. The Face Edit option Eye Alterations sets it |
 | 0x126 | 1 | uint8 override slot 1 enabled: 1 shown, 0 hidden (read from version 55, 1 before) |
 | 0x127 | 4 | int32 face param override slot 0 (FaceParam id, -1 = none) |
 | 0x12B | 4 | int32 face param override slot 1 (FaceParam id, -1 = none) |
