@@ -2438,6 +2438,7 @@ class SaveManagerGUI:
                 DS2DoorsPanel,
                 DS2FlagsPanel,
                 DS2ItemsPanel,
+                DS2RangePanel,
             )
 
             def ds2_page(cls, tab: str, holder: str, sub: str, **kwargs):
@@ -2532,6 +2533,7 @@ class SaveManagerGUI:
                         ("Flags", DS2FlagsPanel),
                         ("Doors", DS2DoorsPanel),
                         ("Item Pickups", DS2ItemsPanel),
+                        ("Range", DS2RangePanel),
                     )
                 ],
             )

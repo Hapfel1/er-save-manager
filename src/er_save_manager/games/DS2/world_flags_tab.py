@@ -1,6 +1,7 @@
 """
-DS2 Event Flags pages: named flags with a flag id row, doors, and item and
-chest respawn. Changes are staged for Apply All.
+DS2 Event Flags pages: named flags with a flag id row, doors, item and chest
+respawn, and every flag id in a typed range. Changes are staged for Apply
+All.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from er_save_manager.games.DS2.world_flags import (
     set_doors,
 )
 from er_save_manager.ui import dialog_style as ds
+from er_save_manager.ui.flag_range import StagedFlagRange
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import Change, StageError
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
@@ -781,3 +783,39 @@ class DS2FlagsPanel(_Page):
                 flags.set_flag(flag, value)
 
         return commit
+
+
+class DS2RangePanel:
+    """Every flag id in a typed range, staged like the Flags page."""
+
+    def __init__(self, parent, get_save, get_slot_index, register_pending=None) -> None:
+        self.get_save = get_save
+        self.get_slot_index = get_slot_index
+        self._range = StagedFlagRange(
+            parent,
+            "Flag range",
+            self._flags,
+            {flag: info.label for flag, info in flag_infos().items()},
+            register_pending=register_pending,
+            on_text="Set",
+            off_text="Clear",
+        )
+
+    def _flags(self):
+        save: DS2Save | None = self.get_save()
+        slot = self.get_slot_index()
+        if save is None or save.slot_state(slot) is not SlotState.CHARACTER:
+            raise StageError("No character loaded.")
+        reason = save.slot_lock_reason(slot)
+        if reason:
+            raise StageError(reason)
+        flags = save.event_flags(slot)
+        if flags is None:
+            raise StageError("No event flag data in this slot.")
+        return flags
+
+    def setup_ui(self) -> None:
+        self._range.setup_ui()
+
+    def refresh(self) -> None:
+        self._range.load_slot(self.get_slot_index())

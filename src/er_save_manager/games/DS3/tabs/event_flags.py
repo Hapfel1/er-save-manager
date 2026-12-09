@@ -1,5 +1,6 @@
 """
-DS3 Event Flags tab: named flags and a lookup by flag id.
+DS3 Event Flags tab: pages Flags (named flags and a lookup by flag id) and
+Range (every id in a typed range).
 
 Set and Clear stage the change; Apply All writes it with the other edits.
 Staging claims the flag id (pending.claim), so the newest staged edit of a
@@ -16,6 +17,8 @@ from er_save_manager.games.DS3.event_flags import flag_infos
 from er_save_manager.games.DS3.slot import DS3Slot
 from er_save_manager.games.DS3.tabs.style import make_tree
 from er_save_manager.ui import dialog_style as ds
+from er_save_manager.ui import palette
+from er_save_manager.ui.flag_range import StagedFlagRange
 from er_save_manager.ui.pending import PendingPage, StageError, claim
 from er_save_manager.ui.utils import patch_combo_scroll
 from er_save_manager.validation.numbers import parse_whole
@@ -23,6 +26,7 @@ from er_save_manager.validation.numbers import parse_whole
 _ALL_CATEGORIES = "All categories"
 _HINT = ("gray40", "gray60")
 _PAGE = "Event flags"
+_RANGE_PAGE = "Flag range"
 
 
 def _state_text(on: bool) -> str:
@@ -52,9 +56,26 @@ class DS3EventFlagsTab:
         ctk.CTkLabel(header, text="Event Flags", font=("Inter", 16, "bold")).pack(
             side="left"
         )
+        self._tabs = ctk.CTkTabview(
+            outer,
+            fg_color=("gray90", "gray20"),
+            segmented_button_fg_color=("gray80", "gray35"),
+            segmented_button_selected_color=palette.PURPLE,
+            segmented_button_unselected_color=("gray70", "gray30"),
+        )
+        self._tabs.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        page = self._tabs.add("Flags")
+        self._range = StagedFlagRange(
+            self._tabs.add("Range"),
+            _RANGE_PAGE,
+            self._range_flags,
+            {flag: info.label for flag, info in self._infos.items()},
+            register_pending=self._register_pending,
+            show=lambda: self._tabs.set("Range"),
+        )
         ds.wrap_to_width(
             ctk.CTkLabel(
-                outer,
+                page,
                 text="Flags the app has names for, plus any other flag by id. "
                 "Set and Clear change one flag; Apply All writes them. Boss "
                 "kills, NPC states and bonfires are edited as a whole in NPCs "
@@ -65,7 +86,7 @@ class DS3EventFlagsTab:
             )
         ).pack(fill="x", padx=10, pady=(2, 6))
 
-        filters = ctk.CTkFrame(outer, fg_color="transparent")
+        filters = ctk.CTkFrame(page, fg_color="transparent")
         filters.pack(fill="x", padx=10, pady=(0, 6))
         ctk.CTkLabel(filters, text="Category:").pack(side="left", padx=(0, 6))
         categories = list(dict.fromkeys(info.category for info in self._infos.values()))
@@ -92,7 +113,7 @@ class DS3EventFlagsTab:
         self._count_label.pack(side="right")
 
         # Packed before the list so a short window shrinks the list
-        id_row = ctk.CTkFrame(outer, fg_color="transparent")
+        id_row = ctk.CTkFrame(page, fg_color="transparent")
         id_row.pack(side="bottom", fill="x", padx=10, pady=(0, 10))
         ctk.CTkLabel(id_row, text="Flag id:").pack(side="left", padx=(0, 4))
         self._id_var = ctk.StringVar()
@@ -114,7 +135,7 @@ class DS3EventFlagsTab:
         )
         self._id_set.pack(side="right", padx=6)
 
-        buttons = ctk.CTkFrame(outer, fg_color="transparent")
+        buttons = ctk.CTkFrame(page, fg_color="transparent")
         buttons.pack(side="bottom", fill="x", padx=10, pady=(0, 6))
         self._set_button = ctk.CTkButton(
             buttons,
@@ -136,7 +157,7 @@ class DS3EventFlagsTab:
         self._status.pack(side="left", padx=8)
 
         frame, self._tree = make_tree(
-            outer,
+            page,
             [
                 ("name", "Name", 380, "w"),
                 ("flag", "Flag", 100, "center"),
@@ -150,7 +171,7 @@ class DS3EventFlagsTab:
         self._tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
         self._tree.bind("<Double-1>", self._on_double_click)
         # Quest Progress writes flags at once; Apply All writes staged ones
-        self.parent.bind("<Map>", lambda _e: self._refresh_states(), add="+")
+        self.parent.bind("<Map>", lambda _e: self._on_map(), add="+")
 
         if self._register_pending is not None:
             self._register_pending(
@@ -159,11 +180,13 @@ class DS3EventFlagsTab:
                     self.flag_changes,
                     self.prepare_flags,
                     self.discard_flags,
+                    show=lambda: self._tabs.set("Flags"),
                     details=self.flag_details,
                     claims=lambda: set(self._staged),
                     drop_claims=self._drop_flags,
                 )
             )
+        self._range.setup_ui()
         self._fill()
 
     # --- Loading ----------------------------------------------------------- #
@@ -184,6 +207,7 @@ class DS3EventFlagsTab:
         self._current_slot = slot_idx
         self._drop_applied()
         self._fill()
+        self._range.load_slot(self._current_slot)
 
     def _char(self):
         """The loaded character when its flags can be read, else None."""
@@ -194,6 +218,17 @@ class DS3EventFlagsTab:
         if char is None or char.flags_error:
             return None
         return char
+
+    def _range_flags(self):
+        char = self._char()
+        if char is not None:
+            return char
+        save = self._get_save()
+        if save is not None and self._current_slot >= 0:
+            loaded = save.characters[self._current_slot]
+            if loaded is not None and loaded.flags_error:
+                raise StageError(f"Unavailable: {loaded.flags_error}")
+        raise StageError("No character loaded.")
 
     def _drop_applied(self) -> None:
         """Forget staged states the save already holds (after Apply All or a
@@ -260,6 +295,10 @@ class DS3EventFlagsTab:
         self._count_label.configure(text=f"{len(self._rows)} flags")
         self._update_buttons()
         self._update_id()
+
+    def _on_map(self) -> None:
+        self._refresh_states()
+        self._range.view.refresh_states()
 
     def _refresh_states(self) -> None:
         char = self._char()

@@ -13,7 +13,10 @@ Checked per game:
   DSR       event flag 0 is off
   DS3       slot layout resolves (inventory, gestures, NG+ offsets);
             storage box indices (items the game hides); characters deleted
-            on the load screen (restorable, never repaired automatically)
+            on the load screen (restorable, never repaired automatically);
+            stored base max HP and FP match vigor and attunement on the
+            game data the class and level fit (fixable when that data
+            gives one value)
   DS2       checksum mismatches are reported, not repaired (the data may be
             damaged); content of a damaged slot is not checked;
             load screen caches (entries 0 and 22) match name, level, class;
@@ -87,6 +90,58 @@ def _ds3_dir_mismatches(save) -> list[tuple[int, str]]:
     return out
 
 
+_DS3_RESOURCES = (("hp", "vig", "HP", "Vigor"), ("fp", "atn", "FP", "Attunement"))
+
+
+def _ds3_resource_mismatches(char) -> list[tuple[str, int | None, str]]:
+    """Base max HP and FP that no candidate game data gives for the stored
+    attribute, as (kind, value to write or None, text). Candidates are the
+    sources the class and level fit, or every source when none does,
+    narrowed to those that give the other resource's stored value when any
+    does. Base max stamina is not checked: its table is not from the game
+    files."""
+    from er_save_manager.games.DS3 import catalog
+    from er_save_manager.games.DS3.slot import MAX_STAT
+
+    stats = {k: char.get_stat(k) for k in catalog.STAT_KEYS}
+    if not all(1 <= v <= MAX_STAT for v in stats.values()):
+        return []
+    sources = catalog.matching_sources(char.starting_class, stats, char.level) or list(
+        catalog.SOURCES
+    )
+    stored = {"hp": char.hp, "fp": char.fp}
+    fits = {
+        kind: [
+            s
+            for s in sources
+            if catalog.base_resource(s, kind, stats[stat]) == stored[kind]
+        ]
+        for kind, stat, _, _ in _DS3_RESOURCES
+    }
+    out = []
+    for kind, stat, label, stat_label in _DS3_RESOURCES:
+        if fits[kind]:
+            continue
+        other = fits["fp" if kind == "hp" else "hp"] or sources
+        value = stats[stat]
+        by_source = {s: catalog.base_resource(s, kind, value) for s in other}
+        values = sorted(set(by_source.values()))
+        if len(values) == 1:
+            gives = str(values[0])
+        else:
+            parts = [f"{v} ({catalog.SOURCES[s]})" for s, v in by_source.items()]
+            gives = f"{', '.join(parts[:-1])} or {parts[-1]}"
+        out.append(
+            (
+                kind,
+                values[0] if len(values) == 1 else None,
+                f"Base max {label} is {stored[kind]}, {stat_label} {value} "
+                f"gives {gives}",
+            )
+        )
+    return out
+
+
 def _check_ds3(path: Path) -> list[Issue]:
     from er_save_manager.games.DS3.parser import (
         DS3Parser,
@@ -130,6 +185,12 @@ def _check_ds3(path: Path) -> list[Issue]:
                     i,
                 )
             )
+    for i, char in enumerate(save.characters):
+        if char is not None and not char.layout_error:
+            issues += [
+                Issue(text, fix is not None, i)
+                for _, fix, text in _ds3_resource_mismatches(char)
+            ]
     return issues
 
 
@@ -145,6 +206,9 @@ def _repair_ds3(path: Path, slot: int | None) -> None:
     for i, char in enumerate(save.characters):
         if char is not None and not char.layout_error and _picked(i, slot):
             char.fix_storage_indices()
+            for kind, fix, _ in _ds3_resource_mismatches(char):
+                if fix is not None:
+                    char.set_base_resource(kind, fix)
     save.save_to_file(path)
 
 
