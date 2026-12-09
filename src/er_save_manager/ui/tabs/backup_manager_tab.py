@@ -685,7 +685,7 @@ class BackupManagerTab:
                 else f"{save_path.name} is missing; the backup will recreate it."
             )
             if not CTkMessageBox.askyesno(
-                "Confirm Restore",
+                "Restore Backup",
                 f"Restore backup '{fname}'?\n\n{note}",
                 parent=dialog,
             ):
@@ -710,6 +710,136 @@ class BackupManagerTab:
             self.update_backup_stats()
             self.show_toast("Backup restored", duration=3000)
 
+        def ask_backup_slot(chars, current) -> int | None:
+            """Modal pick of one of the backup's characters. current maps a
+            slot to the current save's character there."""
+            result = [None]
+            labels = {
+                f"Slot {c.slot + 1} - {c.name} (Lv. {c.level})": c.slot for c in chars
+            }
+
+            pd = ds.create(dialog, "Restore Character")
+            frame = ctk.CTkFrame(pd, fg_color="transparent")
+            frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=16)
+
+            def confirm(event=None):
+                result[0] = labels[choice.get()]
+                pd.destroy()
+
+            ds.button_row(
+                frame,
+                [
+                    {"text": "Restore", "command": confirm},
+                    {"text": "Cancel", "command": pd.destroy, "primary": False},
+                ],
+            )
+            ds.header(frame, "Character to restore")
+            choice = tk.StringVar(value=next(iter(labels)))
+            combo = ctk.CTkComboBox(
+                frame,
+                values=list(labels),
+                variable=choice,
+                state="readonly",
+                width=380,
+                font=ds.FONT,
+                dropdown_font=ds.FONT,
+            )
+            combo.pack(fill=tk.X, pady=(10, 0))
+            patch_combo_scroll(combo)
+            replaced = ctk.CTkLabel(
+                frame,
+                text="",
+                font=ds.SMALL,
+                text_color=ds.MUTED,
+                wraplength=380,
+                justify=tk.LEFT,
+            )
+            replaced.pack(anchor=tk.W, pady=(6, 0))
+
+            def show_replaced(_choice=None):
+                slot = labels[choice.get()]
+                occupant = current.get(slot)
+                where = (
+                    f"Replaces {occupant} in the current save"
+                    if occupant
+                    else "This slot is empty in the current save"
+                )
+                replaced.configure(text=f"{where}, which is backed up first.")
+
+            combo.configure(command=show_replaced)
+            show_replaced()
+            pd.bind("<Return>", confirm)
+            pd.bind("<Escape>", lambda _e: pd.destroy())
+            ds.finish(pd, dialog)
+
+            dialog.wait_window(pd)
+            dialog.grab_set()
+            return result[0]
+
+        def restore_character():
+            from er_save_manager.backup.character_restore import (
+                backup_characters,
+            )
+            from er_save_manager.backup.character_restore import (
+                restore_character as restore_slot,
+            )
+            from er_save_manager.parser import Save
+            from er_save_manager.ui.utils import game_blocks_write
+
+            fname = single_selection("restore a character from")
+            if fname is None:
+                return
+            if not save_path.exists():
+                CTkMessageBox.showwarning(
+                    "Save Missing",
+                    f"{save_path.name} is missing. Restore the whole backup instead.",
+                    parent=dialog,
+                )
+                return
+            try:
+                chars = backup_characters(manager, fname)
+                current = {
+                    i: f"{slot.get_character_name()} (Lv. {slot.get_level()})"
+                    for i, slot in enumerate(
+                        Save.from_file(str(save_path)).character_slots
+                    )
+                    if not slot.is_empty()
+                }
+            except Exception as e:
+                CTkMessageBox.showerror(
+                    "Backup Not Read", f"Failed to read the backup:\n{e}", parent=dialog
+                )
+                return
+            if not chars:
+                notify(dialog, "The backup holds no characters.", "warning")
+                return
+            slot = ask_backup_slot(chars, current)
+            if slot is None:
+                return
+            if profile.process_name and game_blocks_write(
+                dialog, profile.process_name, profile.name
+            ):
+                return
+            try:
+                restore_slot(manager, fname, slot)
+            except Exception as e:
+                CTkMessageBox.showerror(
+                    "Restore Failed",
+                    f"Failed to restore the character:\n{e}",
+                    parent=dialog,
+                )
+                return
+
+            if str(self.get_save_path()) == str(save_path) and self.reload_save:
+                try:
+                    self.reload_save()
+                except Exception as e:
+                    print(f"Warning: Failed to reload save after restore: {e}")
+            if dialog.winfo_exists():
+                refresh_list()
+            self.update_backup_stats()
+            self.show_toast(f"Slot {slot + 1} restored", duration=3000)
+
         def delete_backup():
             if not selected:
                 notify(dialog, "Select one or more backups to delete.", "warning")
@@ -731,7 +861,7 @@ class BackupManagerTab:
             )
             note = f"\n\n{len(locked)} locked backup(s) will be kept." if locked else ""
             if not CTkMessageBox.askyesno(
-                "Confirm Delete",
+                "Delete Backup" if len(targets) == 1 else "Delete Backups",
                 f"Delete {what}?{note}\n\nThis cannot be undone.",
                 parent=dialog,
             ):
@@ -826,6 +956,11 @@ class BackupManagerTab:
         for text, cmd, primary in [
             ("Create Backup", create_backup, True),
             ("Restore", restore_backup, True),
+            *(
+                [("Restore Character", restore_character, False)]
+                if profile.key == "elden_ring"
+                else []
+            ),
             ("View Details", view_details, False),
             ("Delete", delete_backup, False),
         ]:

@@ -166,4 +166,4 @@ Replace `<any_id>` with the subfolder IDs you see in `~/.local/share/Steam/steam
 
 ---
 
-[← EAC Warning](eac-warning.md) | [Save File Structure →](../technical/save-file-structure.md)
+[← EAC Warning](eac-warning.md) | [Save File Format →](../technical/save-format/index.md)

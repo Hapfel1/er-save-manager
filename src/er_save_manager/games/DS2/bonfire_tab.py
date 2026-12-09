@@ -1,34 +1,26 @@
 """
 DS2 bonfire panel: shows which bonfires a slot has lit and their intensities,
-and can light, unlight or set the intensity of them.
+and stages lighting, unlighting, intensities and the last rested bonfire for
+Apply All.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import customtkinter as ctk
 
 from er_save_manager.games.DS2.bonfire_database import BONFIRES
-from er_save_manager.games.DS2.save import BONFIRE_MAX_INTENSITY, DS2Save, SlotState
-from er_save_manager.games.DS2.wording import counted
+from er_save_manager.games.DS2.save import (
+    BONFIRE_MAX_INTENSITY,
+    LAST_RESTED_KEY,
+    DS2Save,
+    SlotState,
+    bonfire_key,
+)
+from er_save_manager.games.DS2.staged import StagedPanel, marked
 from er_save_manager.ui import dialog_style as ds
-from er_save_manager.ui.messagebox import CTkMessageBox
-from er_save_manager.ui.pending import save_writable, write_failed
+from er_save_manager.ui.pending import Change, StageError
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
-from er_save_manager.ui.utils import game_blocks_write, raise_existing_window
-
-
-def _game_blocks_write(parent) -> bool:
-    return game_blocks_write(parent, "darksoulsii.exe", "Dark Souls II")
-
-
-def _slot_locked(parent, save: DS2Save, slot: int) -> bool:
-    """Show why the slot cannot be edited and return True, if it cannot."""
-    reason = save.slot_lock_reason(slot)
-    if reason:
-        CTkMessageBox.showerror("Slot Locked", reason, parent=parent)
-    return reason is not None
+from er_save_manager.ui.utils import raise_existing_window
 
 
 def _lit_text(lit: bool, last_rested: bool) -> str:
@@ -36,24 +28,24 @@ def _lit_text(lit: bool, last_rested: bool) -> str:
     return f"{text} (last rested)" if last_rested else text
 
 
-class DS2BonfirePanel:
+class DS2BonfirePanel(StagedPanel):
     """
     Args:
         parent: parent widget the panel is built into.
         get_save: callable returning the current DS2Save, or None if unloaded.
         get_slot_index: callable returning the currently selected slot index.
-        get_save_path: callable returning the current save file path.
-        show_toast: callable(message, duration) for transient status messages.
+        register_pending: callable(PendingPage) that adds the page to the
+            main window's Apply All bar.
     """
 
-    def __init__(
-        self, parent, get_save, get_slot_index, get_save_path, show_toast
-    ) -> None:
+    page_name = "Bonfires"
+
+    def __init__(self, parent, get_save, get_slot_index, register_pending=None) -> None:
         self.parent = parent
         self.get_save = get_save
         self.get_slot_index = get_slot_index
-        self.get_save_path = get_save_path
-        self.show_toast = show_toast
+        self._staged_rest: int | None = None
+        self._init_staging(register_pending)
         # Called after every refresh (visual bonfire view).
         self.listeners: list = []
         self._visual_win = None
@@ -149,50 +141,44 @@ class DS2BonfirePanel:
         self._tree.bind("<<TreeviewSelect>>", lambda _e: self._on_selection())
 
         self._ids: list[int] = []
+        # Saved states, and the shown ones with staged changes over them
+        self._saved_lit: dict[int, bool] = {}
+        self._saved_intensities: dict[int, int] = {}
+        self._saved_rest: int | None = None
         self._lit: dict[int, bool] = {}
         self._intensities: dict[int, int] = {}
-        self._min_intensity = 1
         self._last_rested: int | None = None
+        self._min_intensity = 1
         self._restable: set[int] = set()
         self._has_character = False
         self.refresh()
 
     def refresh(self) -> None:
+        self._sync_staged()
         self._load_rows()
-        for listener in list(self.listeners):
-            listener()
+        self._render()
 
     def _load_rows(self) -> None:
         self._tree.delete(*self._tree.get_children())
         save: DS2Save | None = self.get_save()
         bonfires = save.bonfires(self.get_slot_index()) if save is not None else None
 
-        self._ids, self._lit, self._intensities = [], {}, {}
-        self._last_rested = None
+        self._ids = []
+        self._saved_lit, self._saved_intensities = {}, {}
+        self._saved_rest = None
         self._restable = set()
+        self._has_character = False
         if bonfires is None:
-            self._summary_label.configure(text="No bonfire data in this slot")
-            self._update_buttons()
             return
 
-        self._lit = bonfires.lit()
-        self._intensities = bonfires.intensities()
+        self._saved_lit = bonfires.lit()
+        self._saved_intensities = bonfires.intensities()
         self._set_min_intensity(bonfires.min_intensity)
-        self._last_rested = bonfires.last_rested
-        self._restable = {i for i in self._lit if bonfires.can_set_last_rested(i)}
-        for bonfire_id, lit in self._lit.items():
-            self._ids.append(bonfire_id)
-            self._tree.insert(
-                "",
-                "end",
-                values=(
-                    BONFIRES[bonfire_id],
-                    _lit_text(lit, bonfire_id == self._last_rested),
-                    self._intensities[bonfire_id],
-                ),
-            )
-        lit_count = sum(self._lit.values())
-        self._summary_label.configure(text=f"{lit_count} of {len(self._lit)} lit")
+        self._saved_rest = bonfires.last_rested
+        self._restable = {i for i in self._saved_lit if bonfires.can_set_last_rested(i)}
+        self._ids = list(self._saved_lit)
+        for _bonfire_id in self._ids:
+            self._tree.insert("", "end", values=("", "", ""))
 
         # A slot with no character yet has nothing to travel from.
         slot = self.get_slot_index()
@@ -200,7 +186,48 @@ class DS2BonfirePanel:
             save.slot_state(slot) is SlotState.CHARACTER
             and save.slot_lock_reason(slot) is None
         )
+
+    def _render(self) -> None:
+        """Show the saved states with the staged ones over them."""
+        self._lit = dict(self._saved_lit)
+        self._intensities = dict(self._saved_intensities)
+        for bonfire_id, (lit, intensity) in self._staged.items():
+            if bonfire_id in self._lit:
+                self._lit[bonfire_id] = lit
+                self._intensities[bonfire_id] = intensity
+        self._last_rested = (
+            self._saved_rest if self._staged_rest is None else self._staged_rest
+        )
+        if not self._ids:
+            self._summary_label.configure(text="No bonfire data in this slot")
+        else:
+            rest_rows = (
+                set()
+                if self._staged_rest is None
+                else {self._staged_rest, self._saved_rest}
+            )
+            for row, bonfire_id in zip(
+                self._tree.get_children(), self._ids, strict=True
+            ):
+                self._tree.item(
+                    row,
+                    values=(
+                        BONFIRES[bonfire_id],
+                        marked(
+                            _lit_text(
+                                self._lit[bonfire_id],
+                                bonfire_id == self._last_rested,
+                            ),
+                            bonfire_id in self._staged or bonfire_id in rest_rows,
+                        ),
+                        self._intensities[bonfire_id],
+                    ),
+                )
+            lit_count = sum(self._lit.values())
+            self._summary_label.configure(text=f"{lit_count} of {len(self._lit)} lit")
         self._update_buttons()
+        for listener in list(self.listeners):
+            listener()
 
     def _open_visual_view(self) -> None:
         if raise_existing_window(self._visual_win):
@@ -258,101 +285,139 @@ class DS2BonfirePanel:
                 state="normal" if enabled and self._has_character else "disabled"
             )
 
-    def _apply(self, title: str, message: str, operation: str, mutate) -> None:
-        """Confirm, then run mutate(bonfires) to change bonfires, back up and
-        write. mutate returns how many bonfires it changed."""
-        if _game_blocks_write(self.parent):
-            return
+    # --- Staging ---------------------------------------------------------- #
 
-        save: DS2Save | None = self.get_save()
-        if save is None:
-            self.show_toast("No save file loaded", duration=2000)
-            return
-        if _slot_locked(self.parent, save, self.get_slot_index()):
-            return
-        bonfires = save.bonfires(self.get_slot_index())
+    def _clear_staged(self) -> None:
+        self._staged.clear()
+        self._staged_rest = None
+
+    def staged_changes(self) -> int:
+        if self.get_save() is None:
+            return 0
+        return len(self._staged) + (self._staged_rest is not None)
+
+    def _drop_applied(self, save: DS2Save, slot: int) -> None:
+        bonfires = save.bonfires(slot)
         if bonfires is None:
-            self.show_toast("No bonfire data in this slot", duration=2000)
+            self._clear_staged()
             return
-        if not CTkMessageBox.askyesno(title, message, parent=self.parent):
-            return
-        if not save_writable():
-            return
+        lit = bonfires.lit()
+        intensities = bonfires.intensities()
+        for bonfire_id, wanted in list(self._staged.items()):
+            if wanted == (lit.get(bonfire_id), intensities.get(bonfire_id)):
+                del self._staged[bonfire_id]
+        if self._staged_rest == bonfires.last_rested:
+            self._staged_rest = None
 
-        changed = mutate(bonfires)
-        save_path = self.get_save_path()
-        if save_path:
-            try:
-                self._backup(save_path, f"before_{operation}", operation)
-                save.save_to_file(save_path)
-            except Exception as exc:
-                write_failed(exc, self.parent)
-                return
-        self.refresh()
-        self.show_toast(f"Changed {counted(changed, 'bonfire')}", duration=2500)
+    def _row_keys(self, view, row, value) -> set:
+        return {row} if row == LAST_RESTED_KEY else {bonfire_key(row)}
+
+    def staged_claims(self) -> set:
+        keys = super().staged_claims()
+        if self._staged_rest is not None:
+            keys.add(LAST_RESTED_KEY)
+        return keys
+
+    def _drop_rows(self, keys: set, keep=()) -> None:
+        super()._drop_rows(keys, keep)
+        if LAST_RESTED_KEY in keys and LAST_RESTED_KEY not in keep:
+            self._staged_rest = None
+
+    def _stage(self, wanted: dict[int, tuple[bool, int]], rest: bool = False) -> None:
+        """Record (lit, intensity) per bonfire; a saved pair unstages it. rest
+        marks an action on the last rested bonfire."""
+        for bonfire_id, pair in wanted.items():
+            saved = (
+                self._saved_lit[bonfire_id],
+                self._saved_intensities[bonfire_id],
+            )
+            if pair == saved:
+                self._staged.pop(bonfire_id, None)
+            else:
+                self._staged[bonfire_id] = pair
+        self._claim({**wanted, LAST_RESTED_KEY: None} if rest else wanted)
+        self._render()
 
     def _on_light_selected(self) -> None:
-        ids = [i for i in self._selected_ids() if not self._lit[i]]
-        self._apply(
-            "Light Bonfires",
-            f"Light {counted(len(ids), 'selected bonfire')}?\n\nA backup is made first.",
-            "light_bonfires",
-            lambda bonfires: bonfires.set_lit(ids, True),
+        self._stage(
+            {
+                i: (True, self._intensities[i])
+                for i in self._selected_ids()
+                if not self._lit[i]
+            }
         )
 
     def _on_unlight_selected(self) -> None:
-        ids = [
-            i for i in self._selected_ids() if self._lit[i] and i != self._last_rested
-        ]
-        self._apply(
-            "Unlight Bonfires",
-            f"Unlight {counted(len(ids), 'selected bonfire')}?\n\nA backup is made first.",
-            "unlight_bonfires",
-            lambda bonfires: bonfires.set_lit(ids, False),
+        self._stage(
+            {
+                i: (False, self._intensities[i])
+                for i in self._selected_ids()
+                if self._lit[i] and i != self._last_rested
+            }
         )
 
     def _on_set_intensity(self) -> None:
         intensity = int(self._intensity_var.get())
-        ids = [
-            i
-            for i in self._selected_ids()
-            if not self._lit[i] or self._intensities[i] != intensity
-        ]
-        self._apply(
-            "Set Bonfire Intensity",
-            f"Set {counted(len(ids), 'selected bonfire')} to intensity {intensity}?\n\n"
-            "Unlit ones are lit. A backup is made first.",
-            "set_bonfire_intensity",
-            lambda bonfires: bonfires.set_intensity(ids, intensity),
-        )
+        self._stage(dict.fromkeys(self._selected_ids(), (True, intensity)))
 
     def _on_set_last_rested(self) -> None:
         bonfire_id = self._selected_ids()[0]
-        self._apply(
-            "Set Last Rested Bonfire",
-            f"Make {BONFIRES[bonfire_id]} the last rested bonfire?\n\n"
-            "It is lit if needed. The character still loads where they saved; "
-            "death or a Homeward Bone takes them there. A backup is made first.",
-            "set_last_rested_bonfire",
-            lambda bonfires: int(bonfires.set_last_rested(bonfire_id)),
-        )
+        self._staged_rest = None if bonfire_id == self._saved_rest else bonfire_id
+        self._stage({bonfire_id: (True, self._intensities[bonfire_id])}, rest=True)
 
     def _on_unlock_all(self) -> None:
-        ids = [i for i, lit in self._lit.items() if not lit]
-        self._apply(
-            "Unlock All Bonfires",
-            f"Light {counted(len(ids), 'unlit bonfire')} in this slot?\n\nA backup is made first.",
-            "unlock_bonfires",
-            lambda bonfires: bonfires.set_lit(ids, True),
+        self._stage(
+            {i: (True, self._intensities[i]) for i, lit in self._lit.items() if not lit}
         )
 
-    def _backup(self, save_path, description: str, operation: str) -> None:
-        """Raises when the backup fails, so the write does not go ahead."""
-        from er_save_manager.backup.manager import BackupManager
+    @staticmethod
+    def _pair_text(lit: bool, intensity: int) -> str:
+        return f"{'Lit' if lit else 'Unlit'}, intensity {intensity}"
 
-        try:
-            BackupManager(Path(save_path)).create_backup(
-                description=description, operation=operation
+    def staged_details(self) -> list[Change]:
+        if self.get_save() is None:
+            return []
+        rows = [
+            (
+                BONFIRES[bonfire_id],
+                self._pair_text(
+                    self._saved_lit[bonfire_id], self._saved_intensities[bonfire_id]
+                ),
+                self._pair_text(lit, intensity),
             )
-        except Exception as exc:
-            raise RuntimeError(f"Backup failed: {exc}") from exc
+            for bonfire_id, (lit, intensity) in self._staged.items()
+        ]
+        if self._staged_rest is not None:
+            rows.append(
+                (
+                    "Last rested bonfire",
+                    BONFIRES.get(self._saved_rest, "Unknown"),
+                    BONFIRES[self._staged_rest],
+                )
+            )
+        return rows
+
+    def _commit(self, save: DS2Save, slot: int):
+        bonfires = save.bonfires(slot)
+        if bonfires is None:
+            raise StageError("No bonfire data in this slot.")
+        staged = dict(self._staged)
+        rest = self._staged_rest
+        if rest is not None and not bonfires.can_set_last_rested(rest):
+            raise StageError(f"The map of {BONFIRES[rest]} is unknown.")
+        intensities = bonfires.intensities()
+
+        def commit() -> None:
+            # The last rested bonfire first: unlighting skips it.
+            if rest is not None:
+                bonfires.set_last_rested(rest)
+            by_intensity: dict[int, list[int]] = {}
+            for bonfire_id, (_lit, intensity) in staged.items():
+                if intensity != intensities[bonfire_id]:
+                    by_intensity.setdefault(intensity, []).append(bonfire_id)
+            for intensity, ids in by_intensity.items():
+                bonfires.set_intensity(ids, intensity)
+            bonfires.set_lit([i for i, (lit, _n) in staged.items() if lit], True)
+            bonfires.set_lit([i for i, (lit, _n) in staged.items() if not lit], False)
+
+        return commit

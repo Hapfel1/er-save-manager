@@ -3572,7 +3572,7 @@ class InventoryEditor:
             )
         else:
             confirmed = CTkMessageBox.askyesno(
-                "Confirm Remove",
+                "Remove Item",
                 f"Remove this item from {location}?\n\n{item_label}",
                 parent=self.parent,
             )

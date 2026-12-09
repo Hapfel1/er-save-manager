@@ -10,6 +10,11 @@ row, unless exactly one is already set) and unlighting clears all of them.
 Gestures: the character's gesture list stores an unlocked bit per row of
 the executable's gesture table; gestures.json names the rows. Unnamed rows
 are dummies and are not listed.
+
+Every action stages its change (rows marked " *"); Apply All writes them.
+Staging claims the stored bits the change writes (pending.claim): event
+flag ids, or ("ng_plus" / "gesture", byte offset, mask) for the NG+ counter
+and gesture entries.
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from pathlib import Path
 
 import customtkinter as ctk
 
-from er_save_manager.games.DS3.slot import GESTURE_COUNT
+from er_save_manager.games.DS3.slot import GESTURE_COUNT, NG_PLUS_FLAGS
 from er_save_manager.games.DS3.tabs.style import make_tree
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.messagebox import CTkMessageBox
@@ -28,44 +33,71 @@ from er_save_manager.ui.pending import (
     FieldTracker,
     PendingPage,
     StageError,
-    save_writable,
+    claim,
     var_state,
-    write_failed,
 )
 from er_save_manager.ui.toast import notify
-from er_save_manager.ui.utils import game_blocks_write
-
-
-def _game_blocks_write(parent) -> bool:
-    return game_blocks_write(parent, "darksoulsiii.exe", "Dark Souls III")
-
 
 _DATA_DIR = Path(__file__).parent.parent / "data"
 _NG_CHOICES = [str(i) for i in range(8)]
 _HINT = ("gray40", "gray60")
+_NG_PAGE = "New Game+"
+_BONFIRE_PAGE = "Bonfires"
+_GESTURE_PAGE = "Gestures"
 
 
 def _load(name: str) -> list[dict]:
     return json.loads((_DATA_DIR / name).read_text(encoding="utf-8"))
 
 
-def _backup_and_save(ds3_save, save_path: Path, op: str) -> None:
-    from er_save_manager.backup.manager import BackupManager
+def _lit(char, bonfire: dict) -> bool:
+    return any(char.get_flag(f) for f in bonfire["flags"])
 
-    BackupManager(save_path).create_backup(operation=op, save=None)
-    ds3_save.save_to_file(save_path)
+
+def _bonfire_noop(char, bonfire: dict, lit: bool) -> bool:
+    """True when lighting or unlighting leaves every flag as it is: unlit
+    with no flag set, lit with exactly one."""
+    count = sum(char.get_flag(f) for f in bonfire["flags"])
+    return count == (1 if lit else 0)
+
+
+def _set_bonfire(char, bonfire: dict, lit: bool) -> None:
+    flags = bonfire["flags"]
+    if not lit:
+        for flag in flags:
+            char.set_flag(flag, False)
+        return
+    lit_flags = [f for f in flags if char.get_flag(f)]
+    keep = lit_flags[0] if len(lit_flags) == 1 else flags[0]
+    for flag in flags:
+        char.set_flag(flag, flag == keep)
+
+
+def _span_keys(area: str, span: tuple[int, int]) -> set:
+    """Claim keys of an (offset, size) field written as a whole."""
+    off, size = span
+    return {(area, off + k, 0xFF) for k in range(size)}
+
+
+def _bonfire_text(lit: bool) -> str:
+    return "Lit" if lit else "Unlit"
+
+
+def _gesture_text(unlocked: bool) -> str:
+    return "Unlocked" if unlocked else "Locked"
 
 
 class DS3WorldStateTab:
-    def __init__(
-        self, parent, get_save, get_save_path, show_toast, register_pending=None
-    ) -> None:
+    def __init__(self, parent, get_save, register_pending=None) -> None:
         self.parent = parent
         self._get_save = get_save
-        self._get_save_path = get_save_path
-        self._show_toast = show_toast
         self._register_pending = register_pending
         self._current_slot = -1
+        # Row index -> staged state, only for rows that differ from the save
+        self._staged_bonfires: dict[int, bool] = {}
+        self._staged_gestures: dict[int, bool] = {}
+        # Save the staged rows belong to; another save drops them
+        self._staged_save = None
         self._bonfires = _load("bonfires.json")
         self._gestures = sorted(
             (g for g in _load("gestures.json") if 0 <= g["id"] < GESTURE_COUNT),
@@ -97,13 +129,39 @@ class DS3WorldStateTab:
         if self._register_pending is not None:
             self._register_pending(
                 PendingPage(
-                    "New Game+",
+                    _NG_PAGE,
                     self._ng_tracker.changes,
                     self._prepare_ng,
                     self._discard_ng,
                     details=self._ng_tracker.details,
+                    claims=self._ng_claims,
+                    drop_claims=self._drop_ng,
                 )
             )
+            self._register_pending(
+                PendingPage(
+                    _BONFIRE_PAGE,
+                    lambda: len(self._staged_bonfires),
+                    self._prepare_bonfires,
+                    self._discard_bonfires,
+                    details=self._bonfire_details,
+                    claims=self._bonfire_claims,
+                    drop_claims=self._drop_bonfires,
+                )
+            )
+            self._register_pending(
+                PendingPage(
+                    _GESTURE_PAGE,
+                    lambda: len(self._staged_gestures),
+                    self._prepare_gestures,
+                    self._discard_gestures,
+                    details=self._gesture_details,
+                    claims=self._gesture_claims,
+                    drop_claims=self._drop_gestures,
+                )
+            )
+        # Quest Progress in NPCs & Bosses writes flags at once
+        self.parent.bind("<Map>", lambda _e: self.refresh_view(), add="+")
 
     def _build_ng_row(self, parent) -> None:
         row = ctk.CTkFrame(parent, corner_radius=10)
@@ -120,7 +178,12 @@ class DS3WorldStateTab:
         self._ng_var = ctk.StringVar(value="0")
         self._ng_tracker = FieldTracker(var_state({"ng": self._ng_var}), {"ng": "NG+"})
         ctk.CTkComboBox(
-            row, variable=self._ng_var, values=_NG_CHOICES, state="readonly", width=80
+            row,
+            variable=self._ng_var,
+            values=_NG_CHOICES,
+            state="readonly",
+            width=80,
+            command=lambda _v: claim(_NG_PAGE, self._ng_keys()),
         ).pack(side="left", padx=(0, 10))
         ds.wrap_to_width(
             ctk.CTkLabel(
@@ -158,9 +221,16 @@ class DS3WorldStateTab:
                 for text, command in buttons
             )
         )
-        status = ctk.CTkLabel(box, text="", font=("Inter", 10), text_color=_HINT)
-        status.pack(anchor="w")
-        return status
+        # Packed only while it has text, so an empty status takes no list rows
+        return ctk.CTkLabel(box, text="", font=("Inter", 10), text_color=_HINT)
+
+    @staticmethod
+    def _set_status(label: ctk.CTkLabel, text: str) -> None:
+        label.configure(text=text)
+        if text:
+            label.pack(anchor="w")
+        else:
+            label.pack_forget()
 
     def _build_bonfires(self, parent) -> None:
         panel = self._panel(
@@ -190,22 +260,24 @@ class DS3WorldStateTab:
             )
         self._bonfire_tree.bind(
             "<Double-1>",
-            lambda e: self._toggle(self._bonfire_tree, e, self._set_bonfires),
+            lambda e: self._toggle(self._bonfire_tree, e, self._stage_bonfires),
         )
         self._bonfire_status = self._actions(
             panel,
             (
                 (
                     "Light Selected",
-                    lambda: self._set_bonfires(self._selected_bonfires(), True),
+                    lambda: self._stage_bonfires(self._selected_bonfires(), True),
                 ),
                 (
                     "Unlight Selected",
-                    lambda: self._set_bonfires(self._selected_bonfires(), False),
+                    lambda: self._stage_bonfires(self._selected_bonfires(), False),
                 ),
                 (
                     "Light All",
-                    lambda: self._set_bonfires(list(range(len(self._bonfires))), True),
+                    lambda: self._stage_bonfires(
+                        list(range(len(self._bonfires))), True
+                    ),
                 ),
             ),
         )
@@ -227,30 +299,34 @@ class DS3WorldStateTab:
             )
         self._gesture_tree.bind(
             "<Double-1>",
-            lambda e: self._toggle(self._gesture_tree, e, self._set_gestures),
+            lambda e: self._toggle(self._gesture_tree, e, self._stage_gestures),
         )
         self._gesture_status = self._actions(
             panel,
             (
                 (
                     "Unlock Selected",
-                    lambda: self._set_gestures(
+                    lambda: self._stage_gestures(
                         self._selected(self._gesture_tree), True
                     ),
                 ),
                 (
                     "Lock Selected",
-                    lambda: self._set_gestures(
+                    lambda: self._stage_gestures(
                         self._selected(self._gesture_tree), False
                     ),
                 ),
                 (
                     "Unlock All",
-                    lambda: self._set_gestures(list(range(len(self._gestures))), True),
+                    lambda: self._stage_gestures(
+                        list(range(len(self._gestures))), True
+                    ),
                 ),
                 (
                     "Lock All",
-                    lambda: self._set_gestures(list(range(len(self._gestures))), False),
+                    lambda: self._stage_gestures(
+                        list(range(len(self._gestures))), False
+                    ),
                 ),
             ),
         )
@@ -262,15 +338,27 @@ class DS3WorldStateTab:
         self.load_slot(self._current_slot)
 
     def load_slot(self, slot_idx: int) -> None:
-        """Show the character in slot_idx; -1 or an empty slot clears the tab."""
+        """Show the character in slot_idx; -1 or an empty slot clears the tab.
+        Staged rows are dropped when the slot or the save changes."""
         save = self._get_save()
         if save is None or not (
             0 <= slot_idx < len(save.characters) and save.characters[slot_idx]
         ):
             slot_idx = -1
+        if slot_idx != self._current_slot or save is not self._staged_save:
+            self._staged_bonfires.clear()
+            self._staged_gestures.clear()
         self._current_slot = slot_idx
+        self._staged_save = save
         self._ng_tracker.clear()
         self._update_states()
+
+    def refresh_view(self) -> None:
+        """Redraw from the save, keeping staged rows the save does not hold."""
+        if self._get_save() is not self._staged_save:
+            self.load_slot(self._current_slot)
+        else:
+            self._update_states()
 
     def _char(self):
         save = self._get_save()
@@ -294,27 +382,46 @@ class DS3WorldStateTab:
             self._ng_var.set(str(char.ng_plus))
             self._ng_tracker.mark_clean()
 
-        self._bonfire_status.configure(
-            text=f"Unavailable: {flags_error}" if flags_error else ""
+        self._set_status(
+            self._bonfire_status, f"Unavailable: {flags_error}" if flags_error else ""
         )
-        for i, bonfire in enumerate(self._bonfires):
-            lit = (
-                None if flags_error else any(char.get_flag(f) for f in bonfire["flags"])
-            )
+        if flags_error:
+            self._staged_bonfires.clear()
+        else:
+            for i, bonfire in enumerate(self._bonfires):
+                lit = self._staged_bonfires.get(i)
+                if lit is not None and _bonfire_noop(char, bonfire, lit):
+                    del self._staged_bonfires[i]
+        for i in range(len(self._bonfires)):
             self._bonfire_tree.set(
-                str(i), "state", "--" if lit is None else ("Lit" if lit else "Unlit")
+                str(i), "state", "--" if flags_error else self._bonfire_state(char, i)
             )
 
-        self._gesture_status.configure(
-            text=f"Unavailable: {layout_error}" if layout_error else ""
+        self._set_status(
+            self._gesture_status, f"Unavailable: {layout_error}" if layout_error else ""
         )
-        for i, gesture in enumerate(self._gestures):
-            unlocked = None if layout_error else char.gesture_unlocked(gesture["id"])
+        if layout_error:
+            self._staged_gestures.clear()
+        else:
+            for i, gesture in enumerate(self._gestures):
+                if self._staged_gestures.get(i) == char.gesture_unlocked(gesture["id"]):
+                    del self._staged_gestures[i]
+        for i in range(len(self._gestures)):
             self._gesture_tree.set(
-                str(i),
-                "state",
-                "--" if unlocked is None else ("Unlocked" if unlocked else "Locked"),
+                str(i), "state", "--" if layout_error else self._gesture_state(char, i)
             )
+
+    def _bonfire_state(self, char, i: int) -> str:
+        lit = self._staged_bonfires.get(i)
+        if lit is None:
+            return _bonfire_text(_lit(char, self._bonfires[i]))
+        return _bonfire_text(lit) + " *"
+
+    def _gesture_state(self, char, i: int) -> str:
+        unlocked = self._staged_gestures.get(i)
+        if unlocked is None:
+            return _gesture_text(char.gesture_unlocked(self._gestures[i]["id"]))
+        return _gesture_text(unlocked) + " *"
 
     # --- Selection --------------------------------------------------------- #
 
@@ -336,7 +443,7 @@ class DS3WorldStateTab:
         row = tree.identify_row(event.y)
         if not row.isdigit():
             return
-        state = tree.set(row, "state")
+        state = tree.set(row, "state").removesuffix(" *")
         if state == "--":
             return
         setter([int(row)], state in ("Unlit", "Locked"))
@@ -361,85 +468,177 @@ class DS3WorldStateTab:
 
         return commit
 
-    def _set_bonfires(self, rows: list[int], lit: bool) -> None:
+    def _stage_bonfires(self, rows: list[int], lit: bool) -> None:
         if not rows:
             notify(self.parent, "Select one or more bonfires first.", "warning")
             return
-        if _game_blocks_write(self.parent):
-            return
-        save, save_path, char = self._get_char()
+        char = self._loaded_char()
         if char is None:
             return
         if char.flags_error:
             CTkMessageBox.showerror(
-                "Unavailable",
+                "Bonfires Unavailable",
                 f"Event flags cannot be edited for this character: {char.flags_error}",
                 parent=self.parent,
             )
             return
+        keys = set().union(*(self._bonfire_keys(i) for i in rows))
+        self._drop_bonfires(keys, keep=rows)
         for i in rows:
-            flags = self._bonfires[i]["flags"]
-            if not lit:
-                for flag in flags:
-                    char.set_flag(flag, False)
+            if _bonfire_noop(char, self._bonfires[i], lit):
+                self._staged_bonfires.pop(i, None)
             else:
-                lit_flags = [f for f in flags if char.get_flag(f)]
-                keep = lit_flags[0] if len(lit_flags) == 1 else flags[0]
-                for flag in flags:
-                    char.set_flag(flag, flag == keep)
-        if self._save(save, save_path, "ds3_bonfires"):
-            self._show_toast(
-                f"{len(rows)} bonfire(s) {'lit' if lit else 'unlit'}. Backup created."
-            )
+                self._staged_bonfires[i] = lit
+            self._bonfire_tree.set(str(i), "state", self._bonfire_state(char, i))
+        claim(_BONFIRE_PAGE, keys)
 
-    def _set_gestures(self, rows: list[int], unlocked: bool) -> None:
+    def _stage_gestures(self, rows: list[int], unlocked: bool) -> None:
         if not rows:
             notify(self.parent, "Select one or more gestures first.", "warning")
             return
-        if _game_blocks_write(self.parent):
-            return
-        save, save_path, char = self._get_char()
+        char = self._loaded_char()
         if char is None:
             return
         if char.layout_error:
             CTkMessageBox.showerror(
-                "Unavailable",
+                "Gestures Unavailable",
                 f"Gestures cannot be edited for this character: {char.layout_error}",
                 parent=self.parent,
             )
             return
         for i in rows:
-            char.set_gesture_unlocked(self._gestures[i]["id"], unlocked)
-        # Dummy rows are never unlocked by the game; an earlier version of
-        # this tab unlocked some of them.
-        for gesture_id in set(range(GESTURE_COUNT)) - self._gesture_ids:
-            char.set_gesture_unlocked(gesture_id, False)
-        if self._save(save, save_path, "ds3_gestures"):
-            self._show_toast(
-                f"{len(rows)} gesture(s) {'unlocked' if unlocked else 'locked'}. Backup created."
-            )
+            if char.gesture_unlocked(self._gestures[i]["id"]) == unlocked:
+                self._staged_gestures.pop(i, None)
+            else:
+                self._staged_gestures[i] = unlocked
+            self._gesture_tree.set(str(i), "state", self._gesture_state(char, i))
+        claim(_GESTURE_PAGE, set().union(*(self._gesture_keys(char, i) for i in rows)))
 
-    def _save(self, save, save_path, op: str) -> bool:
-        try:
-            _backup_and_save(save, save_path, f"{op}_slot_{self._current_slot + 1}")
-        except Exception as exc:
-            write_failed(exc, self.parent)
-            return False
+    # --- Claims ------------------------------------------------------------ #
+
+    def _ng_keys(self) -> set:
+        char = self._char()
+        if char is None or char.layout_error:
+            return set()
+        return _span_keys("ng_plus", char.ng_plus_span()) | set(NG_PLUS_FLAGS)
+
+    def _ng_claims(self) -> set:
+        return self._ng_keys() if self._ng_tracker.changes() else set()
+
+    def _drop_ng(self, keys: set) -> None:
+        if self._ng_claims() & keys:
+            self._ng_var.set(str(self._char().ng_plus))
+            self._ng_tracker.mark_clean()
+
+    def _bonfire_keys(self, i: int) -> set:
+        return set(self._bonfires[i]["flags"])
+
+    def _bonfire_claims(self) -> set:
+        return set().union(*(self._bonfire_keys(i) for i in self._staged_bonfires))
+
+    def _drop_bonfires(self, keys: set, keep=()) -> None:
+        """Unstage the bonfires that write any of keys, except rows keep."""
+        char = self._char()
+        for i in list(self._staged_bonfires):
+            if i not in keep and self._bonfire_keys(i) & keys:
+                del self._staged_bonfires[i]
+                self._bonfire_tree.set(str(i), "state", self._bonfire_state(char, i))
+
+    def _gesture_keys(self, char, i: int) -> set:
+        return _span_keys("gesture", char.gesture_span(self._gestures[i]["id"]))
+
+    def _gesture_claims(self) -> set:
+        char = self._char()
+        if char is None or not self._staged_gestures:
+            return set()
+        keys = set().union(
+            *(self._gesture_keys(char, i) for i in self._staged_gestures)
+        )
+        # The commit also locks every dummy row
+        for gesture_id in set(range(GESTURE_COUNT)) - self._gesture_ids:
+            keys |= _span_keys("gesture", char.gesture_span(gesture_id))
+        return keys
+
+    def _drop_gestures(self, keys: set) -> None:
+        char = self._char()
+        for i in list(self._staged_gestures):
+            if self._gesture_keys(char, i) & keys:
+                del self._staged_gestures[i]
+                self._gesture_tree.set(str(i), "state", self._gesture_state(char, i))
+
+    def _bonfire_details(self):
+        return [
+            (self._bonfires[i]["name"], _bonfire_text(not lit), _bonfire_text(lit))
+            for i, lit in sorted(self._staged_bonfires.items())
+        ]
+
+    def _gesture_details(self):
+        return [
+            (
+                self._gestures[i]["name"],
+                _gesture_text(not unlocked),
+                _gesture_text(unlocked),
+            )
+            for i, unlocked in sorted(self._staged_gestures.items())
+        ]
+
+    def _discard_bonfires(self) -> None:
+        self._staged_bonfires.clear()
         self._update_states()
-        return True
+
+    def _discard_gestures(self) -> None:
+        self._staged_gestures.clear()
+        self._update_states()
+
+    def _prepare_bonfires(self):
+        char = self._char()
+        if char is None:
+            raise StageError("No character loaded.")
+        if char.flags_error:
+            raise StageError(
+                f"Event flags cannot be edited for this character: {char.flags_error}"
+            )
+        bonfires = [
+            (self._bonfires[i], lit) for i, lit in self._staged_bonfires.items()
+        ]
+
+        def commit() -> None:
+            for bonfire, lit in bonfires:
+                _set_bonfire(char, bonfire, lit)
+
+        return commit
+
+    def _prepare_gestures(self):
+        char = self._char()
+        if char is None:
+            raise StageError("No character loaded.")
+        if char.layout_error:
+            raise StageError(
+                f"Gestures cannot be edited for this character: {char.layout_error}"
+            )
+        gestures = [
+            (self._gestures[i]["id"], unlocked)
+            for i, unlocked in self._staged_gestures.items()
+        ]
+
+        def commit() -> None:
+            for gesture_id, unlocked in gestures:
+                char.set_gesture_unlocked(gesture_id, unlocked)
+            # Dummy rows are never unlocked by the game; an earlier version
+            # of this tab unlocked some of them.
+            for gesture_id in set(range(GESTURE_COUNT)) - self._gesture_ids:
+                char.set_gesture_unlocked(gesture_id, False)
+
+        return commit
 
     # --- Helpers ----------------------------------------------------------- #
 
-    def _get_char(self):
-        save = self._get_save()
-        save_path = self._get_save_path()
-        if save is None or save_path is None:
+    def _loaded_char(self):
+        """The shown character, or None after telling the user why not."""
+        if self._get_save() is None:
             notify(self.parent, "No DS3 save loaded.", "warning")
-            return None, None, None
-        char = save.characters[self._current_slot] if self._current_slot >= 0 else None
+            return None
+        char = self._char()
         if char is None:
             notify(self.parent, "No character in this slot.", "warning")
-            return None, None, None
-        if not save_writable():
-            return None, None, None
-        return save, save_path, char
+        return char

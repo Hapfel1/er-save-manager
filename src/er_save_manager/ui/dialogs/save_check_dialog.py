@@ -135,7 +135,7 @@ def _fix_all(dialog, game_key, save_path: Path, slot_idx, fixable, reload) -> No
     parent = dialog.master
     dialog.destroy()
     if not CTkMessageBox.askyesno(
-        "Confirm Fix",
+        "Fix All Issues",
         f"Fix all {len(fixable)} issue(s) in Slot {slot_idx + 1}?\n\n"
         "A backup will be created first.",
         parent=parent,
@@ -147,7 +147,7 @@ def _fix_all(dialog, game_key, save_path: Path, slot_idx, fixable, reload) -> No
             operation=f"fix_slot_{slot_idx + 1}",
             save=None,
         )
-        save_check.repair(game_key, save_path)
+        save_check.repair(game_key, save_path, slot_idx)
     except Exception as exc:
         CTkMessageBox.showerror(
             "Fix Failed", f"Failed to fix issues:\n{exc}", parent=parent

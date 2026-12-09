@@ -93,3 +93,29 @@ def test_create_backup_removes_temp_files_of_ended_writes(
 
     assert not any(p.exists() for p in stale)
     assert all(p.exists() for p in live)
+
+
+def test_restore_character_replaces_one_slot(sanitized_save_copy):
+    from er_save_manager.backup.character_restore import (
+        backup_characters,
+        restore_character,
+    )
+    from er_save_manager.parser import Save
+    from er_save_manager.transfer.character_ops import CharacterOperations as ops
+
+    manager = BackupManager(sanitized_save_copy)
+    backup_path, _ = manager.create_backup(description="test", operation="test")
+    original = sanitized_save_copy.read_bytes()
+    slot = backup_characters(manager, backup_path.name)[0].slot
+
+    save = Save.from_file(str(sanitized_save_copy))
+    ops.delete_slot(save, slot)
+    save.recalculate_checksums()
+    save.to_file(str(sanitized_save_copy))
+
+    restore_character(manager, backup_path.name, slot)
+    restored = sanitized_save_copy.read_bytes()
+    start = ops.get_slot_offset(Save.from_file(str(sanitized_save_copy)), slot)
+    end = start + ops.SLOT_SIZE
+    assert restored[start:end] == original[start:end]
+    assert len(manager.list_backups()) == 2

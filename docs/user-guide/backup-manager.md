@@ -15,7 +15,7 @@ The Backup Manager provides safety for all save file modifications through autom
 - Locked backups the retention limit never removes
 - Metadata tracking
 
-The **Backup Manager** button in the top bar opens the Backup Manager window for the loaded save, in every supported game. It has **Create Backup**, **Restore**, **View Details**, **Delete**, **Open Folder** and **Refresh**, a **Sort by** choice and the backup list.
+The **Backup Manager** button in the top bar opens the Backup Manager window for the loaded save, in every supported game. It has **Create Backup**, **Restore**, **Restore Character** (Elden Ring only), **View Details**, **Delete**, **Open Folder** and **Refresh**, a **Sort by** choice and the backup list.
 
 ---
 
@@ -105,6 +105,19 @@ Replaces current save with selected backup.
 2. Click **Restore**
 
 **Result:** Save file replaced with backup state
+
+### Restore Character (Elden Ring)
+
+Restores one character from a backup into the same slot of the current save; every other slot keeps its current data.
+
+**Steps:**
+
+1. Select backup from list
+2. Click **Restore Character**
+3. Pick the character; the dialog shows which character of the current save it replaces
+4. Click **Restore**
+
+The current save is backed up first, and the game must be closed. Switch 2 backups can be restored from as well. To put a character into a different slot, use Character Management.
 
 ### Safety Features
 

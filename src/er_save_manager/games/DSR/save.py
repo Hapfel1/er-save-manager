@@ -10,7 +10,8 @@ Offset       Size        Description
 0x0004       8           Unknown header fields
 0x000C       4           File count: always 11 (u32 LE)
 0x0010       8           Header size: 0x40 (u64 LE)
-0x0018       16          Version string (zero-padded ASCII)
+0x0018       8           Version string (zero-padded ASCII)
+0x0020       8           Entry record size: 0x20 (u64 LE)
 0x0028       8           Combined header+entries size: 0x2C0 (u64 LE)
 0x0040       11 * 0x20   BND4 file entry table (see below)
 0x01A0       variable    UTF-16LE file name strings (USER_DATA000..USER_DATA010)
@@ -915,6 +916,12 @@ class DSRCharacter:
         self._data[OFF_CLASS] = int(value) & 0xFF
 
     @property
+    def starting_gift(self) -> int:
+        """Gift chosen at character creation; the game grants CharaInitParam
+        row 2400 + this value."""
+        return self._data[OFF_GIFT]
+
+    @property
     def covenant(self) -> DSRCovenant:
         return DSRCovenant(self._data[OFF_COVENANT])
 
@@ -1429,6 +1436,39 @@ class DSRCharacter:
             "<I", self._data, word, current | mask if value else current & ~mask
         )
 
+    # --- Stored bits ------------------------------------------------------ #
+    # (byte offset in the slot data, single-bit mask) of every bit an edit
+    # writes. Flag ids of different groups can name the same bit; these
+    # positions compare edits made through any of them.
+
+    def flag_bits(self, flags) -> set[tuple[int, int]]:
+        out = set()
+        for flag in flags:
+            word, mask = self._flag_pos(flag)
+            byte = (mask.bit_length() - 1) // 8
+            out.add((word + byte, mask >> (8 * byte)))
+        return out
+
+    def bonfire_bits(self, entity: int) -> set[tuple[int, int]]:
+        """The kindle value's bits; empty when the map is not visited."""
+        off = self._bonfire_record(entity)
+        return set() if off < 0 else _u32_bits(off + BONFIRE_LEVEL_OFFSET)
+
+    def ng_plus_bits(self) -> set[tuple[int, int]]:
+        return _u32_bits(self._ng_cycle_offset())
+
+    def npc_state_bits(self, npc: dict, alive: bool) -> set[tuple[int, int]]:
+        """Bits set_npc_state(npc, alive) writes."""
+        out = self.flag_bits(range(npc["lo"], npc["hi"] + 1))
+        if alive:
+            out |= self.flag_bits(npc.get("revive_clear", []))
+            records = self.chr_records()
+            for area, block, index in npc.get("parts", []):
+                rec = records.get((area, block))
+                if rec is not None and index < rec[1]:
+                    out.add((rec[0] + index // 8, 1 << (index % 8)))
+        return out
+
     # --- Bonfires --------------------------------------------------------- #
 
     def _bonfire_record(self, entity: int) -> int:
@@ -1527,6 +1567,10 @@ class DSRCharacter:
 
 
 # --- Utility (module-level) -------------------------------------------------- #
+
+
+def _u32_bits(offset: int) -> set[tuple[int, int]]:
+    return {(offset + i, 1 << bit) for i in range(4) for bit in range(8)}
 
 
 # --- Save file --------------------------------------------------------------- #

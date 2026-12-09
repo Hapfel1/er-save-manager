@@ -1,6 +1,6 @@
 """
-DSR World State Tab - bonfires and NG+. All writes backup then save
-immediately.
+DSR World State Tab - bonfires and NG+. Edits are staged and written by
+Apply All.
 
 Bonfires (data/bonfires.json, named by their map's place names) are lit by
 their record in the visited maps' object data (see save.BONFIRE_RECORD_TYPE);
@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import tkinter as tk
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import customtkinter as ctk
 
@@ -23,31 +22,12 @@ from er_save_manager.ui.pending import (
     FieldTracker,
     PendingPage,
     StageError,
-    save_writable,
+    claim,
     var_state,
-    write_failed,
 )
 from er_save_manager.ui.toast import notify
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
-from er_save_manager.ui.utils import bind_mousewheel, game_blocks_write
-
-
-def _game_blocks_write(parent) -> bool:
-    return game_blocks_write(
-        parent, "darksoulsremastered.exe", "Dark Souls: Remastered"
-    )
-
-
-if TYPE_CHECKING:
-    pass
-
-
-def _backup_and_save(dsr_save, save_path: Path, operation: str) -> None:
-    from er_save_manager.backup.manager import BackupManager
-
-    BackupManager(save_path).create_backup(operation=operation, save=None)
-    dsr_save.save_to_file(save_path)
-
+from er_save_manager.ui.utils import bind_mousewheel
 
 _NOT_VISITED = (
     "This bonfire's map has not been visited yet. The game only stores a "
@@ -56,16 +36,23 @@ _NOT_VISITED = (
 )
 
 
+def _level_text(level: int | None) -> str:
+    if level is None:
+        return "Not visited"
+    if level == 0:
+        return "Unlit"
+    return "Lit" if level <= BONFIRE_LIT_LEVEL else f"Kindled {level}"
+
+
 class DSRWorldStateTab:
-    def __init__(
-        self, parent, get_dsr_save, get_save_path, show_toast, register_pending=None
-    ) -> None:
+    def __init__(self, parent, get_dsr_save, show_toast, register_pending=None) -> None:
         self._register_pending = register_pending
         self.parent = parent
         self._get_dsr_save = get_dsr_save
-        self._get_save_path = get_save_path
         self._show_toast = show_toast
         self._current_slot = -1
+        # Bonfire row -> staged lit state, only for rows that differ from the save
+        self._staged: dict[int, bool] = {}
         self._bonfires = json.loads(
             (Path(__file__).parent / "data" / "bonfires.json").read_text(
                 encoding="utf-8"
@@ -100,7 +87,7 @@ class DSRWorldStateTab:
             text=(
                 "Lit bonfires are warp destinations once warping is unlocked. "
                 "Bonfires in maps not visited yet cannot be lit here. "
-                "Double-click toggles."
+                "Double-click toggles; Apply All writes the changes."
             ),
             wraplength=680,
             justify="left",
@@ -170,6 +157,7 @@ class DSRWorldStateTab:
             values=[str(i) for i in range(8)],
             state="readonly",
             width=80,
+            command=lambda _v: self._claim_ng(),
         ).pack(side="left", padx=(0, 10))
         if self._register_pending is not None:
             self._register_pending(
@@ -179,6 +167,19 @@ class DSRWorldStateTab:
                     self._prepare_ng,
                     lambda: self.load_slot(self._current_slot),
                     details=self._ng_tracker.details,
+                    claims=self._ng_claims,
+                    drop_claims=lambda _keys: self.load_slot(self._current_slot),
+                )
+            )
+            self._register_pending(
+                PendingPage(
+                    "Bonfires",
+                    lambda: len(self._staged) if self._char() is not None else 0,
+                    self._prepare_bonfires,
+                    self._discard_bonfires,
+                    details=self._bonfire_details,
+                    claims=self._bonfire_claims,
+                    drop_claims=self._drop_bonfire_claims,
                 )
             )
 
@@ -201,39 +202,51 @@ class DSRWorldStateTab:
             0 <= slot_idx < len(save.characters) and save.characters[slot_idx]
         ):
             slot_idx = -1
+        if slot_idx != self._current_slot:
+            self._staged.clear()
         self._current_slot = slot_idx
         self._ng_tracker.clear()
+        self._drop_applied()
         self._refresh_display()
 
     # --- Internal helpers ----------------------------------------------------- #
 
-    def _refresh_display(self) -> None:
+    def _char(self):
         save = self._get_dsr_save()
-        char = (
-            save.characters[self._current_slot]
-            if save and self._current_slot >= 0
-            else None
-        )
-        for i, bonfire in enumerate(self._bonfires):
-            level = None if char is None else char.bonfire_level(bonfire["entity"])
-            state = (
-                "--"
-                if char is None
-                else "Not visited"
-                if level is None
-                else "Unlit"
-                if level == 0
-                else "Lit"
-                if level <= 10
-                else f"Kindled {level}"
-            )
+        if save is None or not 0 <= self._current_slot < len(save.characters):
+            return None
+        return save.characters[self._current_slot]
+
+    def _saved_lit(self, char, row: int) -> bool | None:
+        """Lit state in the save, None when the bonfire's map is not visited."""
+        level = char.bonfire_level(self._bonfires[row]["entity"])
+        return None if level is None else bool(level)
+
+    def _drop_applied(self) -> None:
+        """Forget staged rows the save already holds (after Apply All)."""
+        char = self._char()
+        if char is None:
+            self._staged.clear()
+            return
+        for row, lit in list(self._staged.items()):
+            if self._saved_lit(char, row) in (lit, None):
+                del self._staged[row]
+
+    def _row_state(self, char, row: int) -> str:
+        if row in self._staged:
+            return ("Lit" if self._staged[row] else "Unlit") + " *"
+        return _level_text(char.bonfire_level(self._bonfires[row]["entity"]))
+
+    def _refresh_display(self) -> None:
+        char = self._char()
+        for i in range(len(self._bonfires)):
+            state = "--" if char is None else self._row_state(char, i)
             self._bonfire_tree.set(str(i), "state", state)
         if char is None:
             self._ng_current_var.set("--")
             self._ng_tracker.clear()
             return
         self._ng_current_var.set(f"NG+{char.ng_plus}")
-        # Bonfire writes refresh the tab; an unapplied NG+ choice stays.
         if not self._ng_tracker.changes():
             self._ng_var.set(str(char.ng_plus))
             self._ng_tracker.mark_clean()
@@ -248,33 +261,23 @@ class DSRWorldStateTab:
                 "Bonfire Not Visited", _NOT_VISITED, parent=self.parent
             )
         elif state != "--":
-            self._set_bonfires([int(row)], state == "Unlit")
+            self._set_bonfires([int(row)], state.startswith("Unlit"))
 
     def _set_bonfires(self, rows: list[int], lit: bool) -> None:
+        """Stage rows as lit or unlit; rows set back to their saved state
+        leave the staged set."""
         if not rows:
             notify(self.parent, "Select one or more bonfires first.", "warning")
             return
-        if _game_blocks_write(self.parent):
-            return
-        save = self._get_dsr_save()
-        save_path = self._get_save_path()
-        char = (
-            save.characters[self._current_slot]
-            if save and self._current_slot >= 0
-            else None
-        )
-        if char is None or save_path is None:
+        char = self._char()
+        if char is None:
             notify(self.parent, "No character loaded.", "warning")
             return
+        visited = [i for i in rows if self._saved_lit(char, i) is not None]
+        unvisited = len(rows) - len(visited)
         changed = [
-            i
-            for i in rows
-            if char.bonfire_level(self._bonfires[i]["entity"]) is not None
-            and bool(char.bonfire_level(self._bonfires[i]["entity"])) != lit
+            i for i in visited if self._staged.get(i, self._saved_lit(char, i)) != lit
         ]
-        unvisited = sum(
-            1 for i in rows if char.bonfire_level(self._bonfires[i]["entity"]) is None
-        )
         if not changed:
             if unvisited:
                 CTkMessageBox.showinfo(
@@ -299,23 +302,83 @@ class DSRWorldStateTab:
             parent=self.parent,
         ):
             return
-        if not save_writable():
-            return
         for i in changed:
-            char.set_bonfire_lit(self._bonfires[i]["entity"], lit)
-        try:
-            _backup_and_save(save, save_path, f"bonfires_slot_{self._current_slot + 1}")
-        except Exception as exc:
-            write_failed(exc, self.parent)
-            return
+            if self._saved_lit(char, i) == lit:
+                del self._staged[i]
+            else:
+                self._staged[i] = lit
+            self._bonfire_tree.set(str(i), "state", self._row_state(char, i))
+        claim(
+            "Bonfires",
+            set().union(
+                *(char.bonfire_bits(self._bonfires[i]["entity"]) for i in changed)
+            ),
+        )
+        if unvisited:
+            notify(
+                self.parent,
+                f"{unvisited} in maps not visited yet were skipped.",
+                "warning",
+            )
+
+    def _bonfire_details(self):
+        char = self._char()
+        if char is None:
+            return []
+        return [
+            (
+                self._bonfires[i]["name"],
+                _level_text(char.bonfire_level(self._bonfires[i]["entity"])),
+                "Lit" if lit else "Unlit",
+            )
+            for i, lit in sorted(self._staged.items())
+        ]
+
+    def _bonfire_claims(self) -> set:
+        char = self._char()
+        if char is None:
+            return set()
+        return set().union(
+            *(char.bonfire_bits(self._bonfires[i]["entity"]) for i in self._staged)
+        )
+
+    def _drop_bonfire_claims(self, keys: set) -> None:
+        char = self._char()
+        for i in list(self._staged):
+            if char is None or char.bonfire_bits(self._bonfires[i]["entity"]) & keys:
+                del self._staged[i]
         self._refresh_display()
-        skipped = (
-            f" {unvisited} in maps not visited yet were skipped." if unvisited else ""
-        )
-        self._show_toast(
-            f"{len(changed)} bonfire(s) {'lit' if lit else 'unlit'}. Backup created."
-            + skipped
-        )
+
+    def _ng_bits(self) -> set:
+        """Bits of the NG+ counter; empty without a character or its flag
+        data."""
+        char = self._char()
+        try:
+            return set() if char is None else char.ng_plus_bits()
+        except ValueError:
+            return set()
+
+    def _claim_ng(self) -> None:
+        claim("New Game+", self._ng_bits())
+
+    def _ng_claims(self) -> set:
+        return self._ng_bits() if self._ng_tracker.changes() else set()
+
+    def _discard_bonfires(self) -> None:
+        self._staged.clear()
+        self._refresh_display()
+
+    def _prepare_bonfires(self):
+        char = self._char()
+        if char is None:
+            raise StageError("No character loaded.")
+        staged = [(self._bonfires[i]["entity"], lit) for i, lit in self._staged.items()]
+
+        def commit() -> None:
+            for entity, lit in staged:
+                char.set_bonfire_lit(entity, lit)
+
+        return commit
 
     def _prepare_ng(self):
         save = self._get_dsr_save()

@@ -92,6 +92,9 @@ _TAB_BUILD_DELAY_MS = 15
 # Main window height (logical px) below which the header is compacted
 _COMPACT_HEIGHT = 900
 
+# Smallest font size of a tab title; section labels inside a tab are smaller
+_TAB_TITLE_SIZE = 16
+
 # Tab labels used when the full names do not fit the window width
 _SHORT_TAB_NAMES = {
     "Save Fixer": "Fixer",
@@ -99,7 +102,6 @@ _SHORT_TAB_NAMES = {
     "Character Management": "Characters",
     "Character Editor": "Editor",
     "World State": "World",
-    "World Flags": "Flags",
     "SteamID Patcher": "SteamID",
     "Event Flags": "Flags",
     "Advanced Tools": "Tools",
@@ -229,6 +231,52 @@ def _console_button_text(game_key: str) -> str:
 _log = logging.getLogger(__name__)
 
 
+def _font_size(label) -> int:
+    font = label.cget("font")
+    if isinstance(font, tuple):
+        return int(font[1]) if len(font) > 1 else 0
+    return int(font.cget("size"))
+
+
+def _find_title(frame, name: str, depth: int = 6):
+    """The packed CTkLabel showing name within depth levels of frame,
+    nearest level first (titles sit at the top of a tab)."""
+    level = [frame]
+    for _ in range(depth):
+        below = []
+        for widget in level:
+            for child in widget.winfo_children():
+                if isinstance(child, ctk.CTkLabel):
+                    if (
+                        child.winfo_manager() == "pack"
+                        and child.cget("text") == name
+                        and _font_size(child) >= _TAB_TITLE_SIZE
+                    ):
+                        return child
+                else:
+                    below.append(child)
+        level = below
+    return None
+
+
+def _pack_spot(widget) -> tuple[dict, object]:
+    """Pack options of widget and the sibling packed after it."""
+    info = widget.pack_info()
+    slaves = widget.master.pack_slaves()
+    index = slaves.index(widget)
+    after = slaves[index + 1] if index + 1 < len(slaves) else None
+    return info, after
+
+
+def _repack(widget, spot: tuple[dict, object]) -> None:
+    # Plain Tk pack: pack_info holds scaled pixels, which CTk's pack() would
+    # scale again
+    info, after = spot
+    if after is not None and after.winfo_exists() and after.winfo_manager() == "pack":
+        info = {**info, "before": after}
+    tk.Pack.pack_configure(widget, info)
+
+
 class SaveManagerGUI:
     """Main GUI application for Elden Ring Save Manager"""
 
@@ -237,6 +285,10 @@ class SaveManagerGUI:
         error_report.install(root)
         self.root.title("Elden Ring Save Manager")
         self.root.geometry("1200x1000")
+        if sys.platform.startswith("linux"):
+            # Hidden until _restore_window_state places it: KWin under
+            # Xwayland can ignore a move of a window it already placed
+            self.root.withdraw()
 
         try:
             if getattr(sys, "frozen", False):
@@ -401,6 +453,11 @@ class SaveManagerGUI:
         # Placed after scaling is applied so the scaled size is used
         self._normal_geometry: str | None = None
         self._compact = False
+        # Tab title label -> how to put it and its emptied header row back,
+        # and its tab
+        self._hidden_titles: dict = {}
+        # Built tabs without a title label, so the search runs once per tab
+        self._untitled_tabs: set = set()
         self._game_row_inline = False
         self._header_narrow = False
         self._restore_window_state()
@@ -592,6 +649,48 @@ class SaveManagerGUI:
         self._place_game_row()
         self._fit_header_buttons()
         self._fit_tab_labels()
+        self._fit_tab_title()
+
+    def _fit_tab_title(self) -> None:
+        """Hide the shown tab's own title label while the header is compact
+        (the tab bar names the tab), and put titles back when it is not.
+
+        A tab title is a label whose text is the tab name, packed near the top
+        of the tab. Its header row goes too when the title was its only
+        packed widget, as an empty frame keeps its default height.
+        """
+        if not self._compact:
+            for label, (spot, header_spot, _tab) in list(self._hidden_titles.items()):
+                del self._hidden_titles[label]
+                if not label.winfo_exists():
+                    continue
+                if header_spot is not None:
+                    _repack(label.master, header_spot)
+                _repack(label, spot)
+            return
+        for stale in [w for w in self._hidden_titles if not w.winfo_exists()]:
+            del self._hidden_titles[stale]
+        name = self.notebook.get()
+        if not name:
+            return
+        frame = self.notebook.tab(name)
+        if frame in self._untitled_tabs or any(
+            tab is frame for _s, _h, tab in self._hidden_titles.values()
+        ):
+            return
+        label = _find_title(frame, name)
+        if label is None:
+            if name not in self._pending_tabs:
+                self._untitled_tabs.add(frame)
+            return
+        spot = _pack_spot(label)
+        label.pack_forget()
+        header = label.master
+        header_spot = None
+        if header is not frame and not header.pack_slaves():
+            header_spot = _pack_spot(header)
+            header.pack_forget()
+        self._hidden_titles[label] = (spot, header_spot, frame)
 
     def _place_game_row(self) -> None:
         """Game selector inside the save path row when compact and it fits
@@ -707,20 +806,24 @@ class SaveManagerGUI:
             w, h, x, y = (int(state[k]) for k in ("width", "height", "x", "y"))
         except (KeyError, TypeError, ValueError):
             w = h = x = y = None
-        if w is None:
-            center_window(self.root, 1200, 1000)
-        elif sys.platform != "win32":
+        size = (1200, 1000)
+        if w is not None and sys.platform != "win32":
             if fit_size_to_work_area(self.root, w, h) == (w, h):
-                center_window(self.root, w, h)
-            else:
-                center_window(self.root, 1200, 1000)
-        elif self._fits_work_area(w, h, x, y):
+                size = (w, h)
+        elif w is not None and self._fits_work_area(w, h, x, y):
+            size = None
             self.root.geometry(f"{w}x{h}+{x}+{y}")
-        else:
-            center_window(self.root, 1200, 1000)
+        if size is not None:
+            center_window(self.root, *size)
+        if sys.platform.startswith("linux"):
+            self.root.deiconify()
         if state.get("maximized"):
             # After the first map; CTk shows the window once mainloop starts
             self.root.after(50, self._maximize)
+        # Where the window manager put the window, for placement reports
+        self.root.after(
+            2000, lambda: _log.debug("main window at %s", self.root.geometry())
+        )
 
     def _fits_work_area(self, width: int, height: int, x: int, y: int) -> bool:
         """Whether the framed window at (x, y) lies inside one monitor's work area."""
@@ -1565,7 +1668,9 @@ class SaveManagerGUI:
         if game == "nightreign" and self._nr_save is not None:
             entries = []
             for i, slot in enumerate(self._nr_save.slots):
-                if slot.is_unreadable:
+                if self._nr_save.entries[i].wiped:
+                    entries.append((i, f"Slot {i + 1} - (wiped)", True))
+                elif slot.is_unreadable:
                     # The parsed name offset does not match an unreadable slot
                     entries.append((i, f"Slot {i + 1} - (unreadable)", True))
                 elif slot.player_name:
@@ -1863,6 +1968,7 @@ class SaveManagerGUI:
             "ds3_appearance_tab",
             "ds3_world_tab",
             "ds3_npcs_bosses_tab",
+            "ds3_flags_tab",
             "ds3_char_mgmt_tab",
             "ds2_inspector_tab",
             "ds2_editor_tab",
@@ -2184,32 +2290,66 @@ class SaveManagerGUI:
             self.ds3_world_tab = DS3WorldStateTab(
                 self.notebook.tab("World State"),
                 get_save=lambda: self.ds3_save,
-                get_save_path=lambda: self.save_path,
-                show_toast=self.show_toast,
                 register_pending=self._pending_register("World State"),
             )
             self._build_tab("World State", self.ds3_world_tab.setup_ui)
 
-            def ds3_page(cls):
-                return lambda p: cls(
-                    p,
-                    get_save=lambda: self.ds3_save,
-                    get_save_path=lambda: self.save_path,
-                    show_toast=self.show_toast,
-                )
+            def ds3_register(page_name: str) -> Callable[[PendingPage], None]:
+                """Register function that also brings the sub-tab forward."""
+                register = self._pending_register("NPCs & Bosses")
+
+                def run(page: PendingPage) -> None:
+                    register(
+                        replace(
+                            page,
+                            show=lambda: self.ds3_npcs_bosses_tab.select(page_name),
+                        )
+                    )
+
+                return run
 
             self.notebook.add("NPCs & Bosses")
             self.ds3_npcs_bosses_tab = CharacterPagesTab(
                 self.notebook.tab("NPCs & Bosses"),
                 "NPCs & Bosses",
-                [("NPCs", ds3_page(DS3NpcsTab)), ("Bosses", ds3_page(DS3BossesTab))],
+                [
+                    (
+                        "NPCs",
+                        lambda p: DS3NpcsTab(
+                            p,
+                            get_save=lambda: self.ds3_save,
+                            get_save_path=lambda: self.save_path,
+                            show_toast=self.show_toast,
+                            register_pending=ds3_register("NPCs"),
+                        ),
+                    ),
+                    (
+                        "Bosses",
+                        lambda p: DS3BossesTab(
+                            p,
+                            get_save=lambda: self.ds3_save,
+                            register_pending=ds3_register("Bosses"),
+                        ),
+                    ),
+                ],
             )
             self._build_tab("NPCs & Bosses", self.ds3_npcs_bosses_tab.setup_steps)
+
+            from er_save_manager.games.DS3.tabs.event_flags import DS3EventFlagsTab
+
+            self.notebook.add("Event Flags")
+            self.ds3_flags_tab = DS3EventFlagsTab(
+                self.notebook.tab("Event Flags"),
+                get_save=lambda: self.ds3_save,
+                register_pending=self._pending_register("Event Flags"),
+            )
+            self._build_tab("Event Flags", self.ds3_flags_tab.setup_ui)
             self._character_tabs = {
                 "Character Editor": self.ds3_editor_tab.load_slot,
                 "Appearance": self.ds3_appearance_tab.load_slot,
                 "World State": self.ds3_world_tab.load_slot,
                 "NPCs & Bosses": self.ds3_npcs_bosses_tab.load_slot,
+                "Event Flags": self.ds3_flags_tab.load_slot,
             }
             self._feature_links = {
                 "Character Editor": [
@@ -2306,16 +2446,31 @@ class SaveManagerGUI:
                 DS2DoorsPanel,
                 DS2FlagsPanel,
                 DS2ItemsPanel,
+                DS2RangePanel,
             )
 
-            def ds2_page(cls):
+            def ds2_page(cls, tab: str, holder: str, sub: str, **kwargs):
+                """Build cls as sub-tab sub of the CharacterPagesTab stored as
+                self.<holder>; its staged edits go to the bar under tab."""
+                register = self._pending_register(tab)
+
+                def register_sub(page: PendingPage) -> None:
+                    register(
+                        replace(page, show=lambda: getattr(self, holder).select(sub))
+                    )
+
                 return lambda p: SlotPanelPage(
                     cls,
                     p,
                     lambda: self.ds2_save,
-                    get_save_path=lambda: self.save_path,
-                    show_toast=self.show_toast,
+                    register_pending=register_sub,
+                    **kwargs,
                 )
+
+            npc_kwargs = {
+                "get_save_path": lambda: self.save_path,
+                "show_toast": self.show_toast,
+            }
 
             self.notebook.add("Appearance")
             self.ds2_appearance_tab = CharacterPagesTab(
@@ -2342,39 +2497,62 @@ class SaveManagerGUI:
             self.ds2_world_tab = CharacterPagesTab(
                 self.notebook.tab("World State"),
                 "World State",
-                [("Bonfires", ds2_page(DS2BonfirePanel))],
-            )
-            self._build_tab("World State", self.ds2_world_tab.setup_steps)
-
-            self.notebook.add("World Flags")
-            self.ds2_world_flags_tab = CharacterPagesTab(
-                self.notebook.tab("World Flags"),
-                "World Flags",
                 [
-                    ("Doors", ds2_page(DS2DoorsPanel)),
-                    ("Item Pickups", ds2_page(DS2ItemsPanel)),
-                    ("Event Flags", ds2_page(DS2FlagsPanel)),
+                    (
+                        "Bonfires",
+                        ds2_page(
+                            DS2BonfirePanel, "World State", "ds2_world_tab", "Bonfires"
+                        ),
+                    )
                 ],
             )
-            self._build_tab("World Flags", self.ds2_world_flags_tab.setup_steps)
+            self._build_tab("World State", self.ds2_world_tab.setup_steps)
 
             self.notebook.add("NPCs & Bosses")
             self.ds2_npcs_bosses_tab = CharacterPagesTab(
                 self.notebook.tab("NPCs & Bosses"),
                 "NPCs & Bosses",
                 [
-                    ("NPCs", ds2_page(DS2NpcPanel)),
-                    ("Invaders", ds2_page(DS2InvaderPanel)),
-                    ("Bosses", ds2_page(DS2BossPanel)),
+                    (
+                        name,
+                        ds2_page(
+                            cls, "NPCs & Bosses", "ds2_npcs_bosses_tab", name, **kwargs
+                        ),
+                    )
+                    for name, cls, kwargs in (
+                        ("NPCs", DS2NpcPanel, npc_kwargs),
+                        ("Invaders", DS2InvaderPanel, npc_kwargs),
+                        ("Bosses", DS2BossPanel, {}),
+                    )
                 ],
             )
             self._build_tab("NPCs & Bosses", self.ds2_npcs_bosses_tab.setup_steps)
+
+            self.notebook.add("Event Flags")
+            self.ds2_world_flags_tab = CharacterPagesTab(
+                self.notebook.tab("Event Flags"),
+                "Event Flags",
+                [
+                    (
+                        name,
+                        ds2_page(cls, "Event Flags", "ds2_world_flags_tab", name),
+                    )
+                    for name, cls in (
+                        ("Flags", DS2FlagsPanel),
+                        ("Doors", DS2DoorsPanel),
+                        ("Item Pickups", DS2ItemsPanel),
+                        ("Range", DS2RangePanel),
+                    )
+                ],
+            )
+            self._build_tab("Event Flags", self.ds2_world_flags_tab.setup_steps)
+
             self._character_tabs = {
                 "Character Editor": self.ds2_editor_tab.load_slot,
                 "Appearance": self.ds2_appearance_tab.load_slot,
                 "World State": self.ds2_world_tab.load_slot,
-                "World Flags": self.ds2_world_flags_tab.load_slot,
                 "NPCs & Bosses": self.ds2_npcs_bosses_tab.load_slot,
+                "Event Flags": self.ds2_world_flags_tab.load_slot,
             }
             ed = self.ds2_editor_tab
             self._feature_links = {
@@ -2484,7 +2662,7 @@ class SaveManagerGUI:
             self.notebook.add("Character Management")
             self.dsr_char_mgmt_tab = DSRCharacterManagementTab(
                 self.notebook.tab("Character Management"),
-                get_dsr_save=lambda: self.dsr_save,
+                get_save=lambda: self.dsr_save,
                 get_save_path=lambda: self.save_path,
                 reload_callback=self.reload_save,
                 show_toast=self.show_toast,
@@ -2528,7 +2706,6 @@ class SaveManagerGUI:
             self.dsr_world_tab = DSRWorldStateTab(
                 self.notebook.tab("World State"),
                 get_dsr_save=lambda: self.dsr_save,
-                get_save_path=lambda: self.save_path,
                 show_toast=self.show_toast,
                 register_pending=self._pending_register("World State"),
             )
@@ -2540,6 +2717,7 @@ class SaveManagerGUI:
                 get_dsr_save=lambda: self.dsr_save,
                 get_save_path=lambda: self.save_path,
                 show_toast=self.show_toast,
+                register_pending=self._pending_register("NPCs & Bosses"),
             )
             self._build_tab("NPCs & Bosses", self.dsr_npc_tab.setup_ui)
 
@@ -2549,8 +2727,7 @@ class SaveManagerGUI:
             self.dsr_flags_tab = DSREventFlagsTab(
                 self.notebook.tab("Event Flags"),
                 get_dsr_save=lambda: self.dsr_save,
-                get_save_path=lambda: self.save_path,
-                show_toast=self.show_toast,
+                register_pending=self._pending_register("Event Flags"),
             )
             self._build_tab("Event Flags", self.dsr_flags_tab.setup_ui)
             self._character_tabs = {
@@ -2614,7 +2791,7 @@ class SaveManagerGUI:
         self.notebook.add("Character Management")
         self.nr_char_mgmt_tab = NRCharacterManagementTab(
             self.notebook.tab("Character Management"),
-            get_nr_save=lambda: self._nr_save,
+            get_save=lambda: self._nr_save,
             get_save_path=lambda: self.save_path,
             reload_callback=self.reload_save,
             show_toast=self.show_toast,
@@ -3365,6 +3542,7 @@ class SaveManagerGUI:
         current_tab = self.notebook.get()
         self._ensure_tab_built(current_tab)
         self._update_character_bar_state()
+        self._fit_tab_title()
 
         # Load tab content in background for non-blocking UI
         if not self.tabs_loaded.get(current_tab, False):

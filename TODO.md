@@ -112,21 +112,25 @@ Sekiro save editing: commit er-wt/sekiro on the PC, in game S0000_chartest.sl2 +
 
 AC6: drop editing (backups + SteamID only), check the Nexus description
 
-translations: decide keep (branch locale, German 657/1308, 2 compile errors) or drop from On the horizon
+ER: duplicate item remover (questions open), flask split crimson/cerulean (pair), preset to/from the character's own face (pair + in game), multiplayer/group passwords + cipher ring toggles, compare two saves/backups, read-only online stats, event flag range browser
 
-ER: duplicate item remover (questions open), flask split crimson/cerulean (pair), preset to/from the character's own face (pair + in game), multiplayer/group passwords + cipher ring toggles, restore one slot from a backup, compare two saves/backups, read-only online stats, event flag range browser
+DS3: item pickups, warning when stored HP/FP does not match stats
 
-DS3: event flag lookup tab, item pickups, warning when stored HP/FP does not match stats, show soul memory
+DSR: bonfire kindle level, item pickups
 
-DSR: bonfire kindle level, item pickups, show the starting gift
+DS2: HP after a vigor edit (in-game check)
 
-DS2: Inspector warnings for invalid boss arena state and wrong soul memory, write HP after a vigor edit (test first)
-
-NR: detect wiped entries in the Save Fixer, Murk and Sovereign Sigil caps in game, spawn when item numbering wraps, edited records, .nrc import
-
-DS3/DSR/NR character management tabs share about 1500 duplicated lines
+NR: Murk and Sovereign Sigil caps and edited records (in-game check), spawn when item numbering wraps, .nrc import
 
 save format docs revision (notes/docs.md)
+
+translations dropped (branch locale deleted) done
+
+ER restore one character from a backup done
+
+DS3 Event Flags tab and soul memory, DSR starting gift, DS2 Inspector boss and soul memory checks, NR wiped entries done
+
+DS3/DSR/NR shared character management base done
 
 update all docs with newly added stuff (last task) done
 

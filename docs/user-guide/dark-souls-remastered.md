@@ -11,8 +11,8 @@ DSR support uses these tabs:
 - Character Editor (Stats, Identity, Covenants, Equipment and Inventory sub-tabs)
 - Appearance
 - World State (bonfires and NG+)
-- NPCs & Bosses
-- Event Flags
+- NPCs & Bosses (NPCs, Bosses and NPC States pages)
+- Event Flags (Flags, Doors, Shortcuts and Item Pickups pages)
 - Backup Manager (top-level button)
 - Settings
 
@@ -38,11 +38,13 @@ The **Character** bar under the file row picks the character for every tab that 
 
 Edits are staged until they are applied. The unapplied-changes bar names the changed fields, and **Review** lists each one with its old and new value: **Apply All** writes all of them in one save write with one backup, **Discard** drops them. Switching characters, loading another save, switching games or closing the window with unapplied changes asks whether to apply or discard them first.
 
+The buttons and toggles of World State, NPCs & Bosses and Event Flags stage their change the same way: the row shows ` *` after its state until **Apply All** writes it. When two pages stage the same stored data, such as one event flag staged on NPC States and in the flag id row of Flags, the newest edit replaces the older one and a message names the page and rows that were unstaged. **Quest Progress** writes at once, so opening it with unapplied changes asks to apply or discard them first.
+
 ---
 
 ## Save Inspector
 
-Lists every character as a card with slot, level, class, souls, NG+ and play time, and a status on the right: **OK**, or the number of issues detected (hover for the list). **View All Issues** lists them for the whole save. Select a character and click **Edit Character** to open it in the editor tabs.
+Lists every character as a card with slot, level, class, souls, NG+ and play time, and a status on the right: **OK**, or the number of issues detected (hover for the list). Select a character and click **View All Issues** to list its issues and those of the save file; **Fix All Issues** repairs the fixable ones for that character and the save file after a backup, and leaves the other characters as stored. **Edit Character** opens the selected character in the editor tabs.
 
 ---
 
@@ -71,6 +73,7 @@ Saving **Vitality** updates max HP; saving **Endurance** updates max Stamina.
 - **Covenant** - current covenant
 - **NG+** - New Game+ cycle (0-7)
 - **Play time** - read-only
+- **Starting gift** - read-only
 
 ### Covenants
 
@@ -121,18 +124,22 @@ Shows the current NG+ cycle and sets it to any value 0-7 (0 = NG, 1 = NG+, 2 = N
 
 ## NPCs & Bosses
 
-- **Bosses**: kill or respawn. Defeat flags are per playthrough, so bosses show as alive again after starting NG+.
-- **NPCs**: kill or revive. Only the NPC's alive/hostile/dead state changes, the way the game's own NPC death event does it; quest progress is kept.
-- **Quest Progress**: each NPC's quest states (where they are, which path they took) with the current one marked. **Apply** moves the NPC to that state the way the game's events do: the NPC's other states are cleared. A backup is made first.
+- **NPCs**: **Revive Selected** or **Kill Selected** (double-click toggles one). Only the NPC's alive/hostile/dead state changes, the way the game's own NPC death event does it; quest progress is kept.
+- **Bosses**: **Respawn Selected** or **Kill Selected** (double-click toggles one). Defeat flags are per playthrough, so bosses show as alive again after starting NG+.
+- **NPC States**: the individual quest-state flags of every major NPC; select a row and click **Toggle Selected**.
+- **Quest Progress** (tab header): each NPC's quest states (where they are, which path they took) with the current one marked. **Apply** moves the NPC to that state the way the game's events do: the NPC's other states are cleared. A backup is made first.
 - Kingseeker Frampt and Darkstalker Kaathe cannot be killed. Attacking them makes them leave (shown as Hostile); Revive brings them back.
 
 ---
 
 ## Event Flags
 
-- **NPC States** - the individual quest-state flags of every major NPC; select a row and click **Toggle Selected**.
-- **World Flags** - persistent world flags (Rite of Kindling, Bottomless Box, Sin flags) and the gesture CanLearn flags (1 = not yet taught by the NPC, 0 = taught; they reset on NG+). Flags marked * are reset on NG+ or set by event scripts at load.
-- **Flag Lookup** - read or set any event flag by its numeric ID.
+- **Flags** - persistent world flags (Rite of Kindling, Bottomless Box, Sin flags), world events and the gesture CanLearn flags (1 = not yet taught by the NPC, 0 = taught; they reset on NG+), each with **Toggle**. Flags marked * in front of the name are reset on NG+ or set by event scripts at load. Any other flag can be read with the **Flag id** row: **Check** shows its state, **Set** and **Clear** change it.
+- **Doors** - doors with their key and state. **Open Selected** sets every flag the game sets when the door is unlocked; the key is not used up. **Close Selected** clears them, which brings the prompt back so the door can be unlocked in the game again. **Partly open** means some of the flags are set but not the one that holds the door open.
+- **Shortcuts** - levers, ladders and handles whose state the game keeps once used, with **Mark Used** and **Reset Selected**. Elevator call levers reset on their own and are not listed.
+- **Item Pickups** - item pickups and chest contents placed in the maps, taken or available. **Respawn Selected** and **Respawn All in Area** clear the pickup flag and close the chest, so the item lies there again the next time the area loads. Enemy drops are not listed.
+
+Doors, Shortcuts and Item Pickups have an **Area** filter and a search field.
 
 ---
 

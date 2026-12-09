@@ -41,6 +41,15 @@ MAX_MATCHMAKING_LEVEL = 25
 # Memory Stone goods; the held quantity matches PlayerGameData memory_stone_count
 _MEMORY_STONE = 0x4000272E
 
+# PlayerGameData online counters shown read-only. total_summon_count also
+# counts invasions, so it is labelled as online sessions.
+_ONLINE_COUNTERS = (
+    ("total_summon_count", "Online sessions"),
+    ("coop_success_count", "Successful co-ops"),
+    ("invasions_success_count", "Invasions won"),
+    ("invaders_killed", "Invaders killed"),
+)
+
 
 # Region shown for a last rested grace the dropdowns cannot represent.
 _CURRENT_GRACE_REGION = "Current value"
@@ -180,6 +189,7 @@ class StatsEditor:
         self._last_grace_raw = 0
         self._last_grace_loaded: tuple[str, str] = ("", "")
         self._matchmaking_min = 0  # floor derived from inventory scan
+        self._online_labels: dict[str, ctk.CTkLabel] = {}
         self.tracker = FieldTracker(
             self._tracked_state,
             {
@@ -572,6 +582,26 @@ class StatsEditor:
             lambda *_a: self._on_range_change("matchmaking"),
         )
 
+        # Online counters, read-only
+        online_frame = ctk.CTkFrame(self.frame, fg_color=("gray86", "gray25"))
+        online_frame.pack(fill=ctk.X, pady=5, padx=10)
+
+        ctk.CTkLabel(
+            online_frame,
+            text="Online",
+            font=("Inter", 12, "bold"),
+            text_color=("black", "white"),
+        ).grid(row=0, column=0, columnspan=2, sticky=ctk.W, padx=5, pady=(5, 0))
+
+        for row, (attr, label) in enumerate(_ONLINE_COUNTERS, start=1):
+            pady = (2, 10) if row == len(_ONLINE_COUNTERS) else 2
+            ctk.CTkLabel(
+                online_frame, text=f"{label}:", text_color=("black", "white")
+            ).grid(row=row, column=0, sticky=ctk.W, padx=5, pady=pady)
+            value = ctk.CTkLabel(online_frame, text="0", anchor="w")
+            value.grid(row=row, column=1, sticky=ctk.W, padx=5, pady=pady)
+            self._online_labels[attr] = value
+
     def load_stats(self):
         """Load stats from current character slot"""
         # Errors belong to the edits that load or discard replaces.
@@ -645,6 +675,8 @@ class StatsEditor:
         self.revered_spirit_ash_var.set(str(char.revered_spirit_ash_blessing))
         self.memory_stone_var.set(str(char.memory_stone_count))
         self._refresh_matchmaking_min(slot)
+        for attr, label in self._online_labels.items():
+            label.configure(text=f"{getattr(char, attr):,}")
 
         self.calculate_character_level()
         self._loaded_archetype = self._current_archetype

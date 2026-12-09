@@ -1744,7 +1744,7 @@ class AppearanceTab:
             return
 
         if not CTkMessageBox.askyesno(
-            "Confirm Delete",
+            "Delete Preset",
             f"Delete preset in Slot {slot + 1}?\n\nThis will clear the slot.",
             parent=self.parent,
         ):
