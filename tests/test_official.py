@@ -6,10 +6,7 @@ from er_save_manager import community_fetch as cf
 from er_save_manager.character_manager import CharacterManager
 from er_save_manager.transfer import official
 from er_save_manager.transfer.official import OfficialOptions
-from er_save_manager.ui.dialogs.community.characters import (
-    OFFICIAL,
-    ERCharacterAdapter,
-)
+from er_save_manager.ui.dialogs.community.characters import ERCharacterAdapter
 
 
 def test_er_options_written(sanitized_save, tmp_path):
@@ -79,11 +76,11 @@ def test_official_entries_from_local_folder(tmp_path, monkeypatch):
     entries = adapter.fetch_entries()
     adapter.sort_entries(entries, "Recent")
     assert [(e["id"], e.get("official", False)) for e in entries] == [
-        ("character_9000", True),
         ("character_000", False),
+        ("character_9000", True),
     ]
-    assert [e["id"] for e in entries if adapter.matches(e, "", OFFICIAL)] == [
-        "character_9000"
+    assert [e["id"] for e in entries if adapter.matches(e, "", "All")] == [
+        "character_000"
     ]
 
 
