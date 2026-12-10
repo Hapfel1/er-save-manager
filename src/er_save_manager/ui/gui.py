@@ -2634,32 +2634,6 @@ class SaveManagerGUI:
             self._build_tab("Settings", self.settings_tab.setup_steps)
             return
 
-        # DSR has no embedded SteamID - SteamID Patcher tab is not shown.
-        # All other non-ER games get: SteamID Patcher + Settings.
-        # Backup Manager is available via the top-level button, not as a tab.
-
-        if profile.key != "dark_souls_remastered":
-            self.notebook.add("SteamID Patcher")
-            tab_steamid = self.notebook.tab("SteamID Patcher")
-            self.steamid_tab = SteamIDPatcherTab(
-                tab_steamid,
-                lambda: self.save_file,
-                lambda: self.save_path,
-                self.reload_save,
-                self.show_toast,
-            )
-            if profile.key not in _EDITOR_GAMES:
-                self.steamid_tab.game_note = (
-                    f"{profile.name}: SteamID patching and backups",
-                    _STEAMID_ONLY_NOTE,
-                )
-            steamid_tab = self.steamid_tab
-            self._build_tab(
-                "SteamID Patcher",
-                steamid_tab.setup_ui,
-                lambda: steamid_tab.set_active_profile(profile.name),
-            )
-
         if profile.key == "sekiro":
             from er_save_manager.games.Sekiro.character_management_tab import (
                 SekiroCharacterManagementTab,
@@ -2709,6 +2683,32 @@ class SaveManagerGUI:
             self._character_tabs = {
                 "Character Editor": self.sekiro_editor_tab.load_slot,
             }
+
+        # DSR has no embedded SteamID - SteamID Patcher tab is not shown.
+        # All other non-ER games get: SteamID Patcher + Settings.
+        # Backup Manager is available via the top-level button, not as a tab.
+
+        if profile.key != "dark_souls_remastered":
+            self.notebook.add("SteamID Patcher")
+            tab_steamid = self.notebook.tab("SteamID Patcher")
+            self.steamid_tab = SteamIDPatcherTab(
+                tab_steamid,
+                lambda: self.save_file,
+                lambda: self.save_path,
+                self.reload_save,
+                self.show_toast,
+            )
+            if profile.key not in _EDITOR_GAMES:
+                self.steamid_tab.game_note = (
+                    f"{profile.name}: SteamID patching and backups",
+                    _STEAMID_ONLY_NOTE,
+                )
+            steamid_tab = self.steamid_tab
+            self._build_tab(
+                "SteamID Patcher",
+                steamid_tab.setup_ui,
+                lambda: steamid_tab.set_active_profile(profile.name),
+            )
 
         if profile.key == "dark_souls_remastered":
             from er_save_manager.games.DSR.appearance_tab import DSRAppearanceTab

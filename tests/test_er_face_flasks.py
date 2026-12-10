@@ -60,6 +60,20 @@ def test_apply_preset_and_save_face(sanitized_save, tmp_path):
     )
     assert FacePreset.dict_problem(saved.to_dict()) is None
 
+    # body_type=True gives the character, and its load screen copy, the
+    # preset's body type
+    other = 1 - preset.get_body_type()
+    character_face._set_body_type(written, plain, other)
+    character_face.apply_preset(written, plain, preset, body_type=True)
+    written = _reload(written, tmp_path)
+    assert written.character_slots[plain].player_game_data.gender == (
+        preset.get_body_type()
+    )
+    _, base = CharacterOperations.get_profile_summary_offsets(written)
+    assert written._raw_data[base + plain * PROFILE_SIZE + 0x242] == (
+        preset.get_body_type()
+    )
+
 
 def test_flask_split(sanitized_save, tmp_path):
     idx = 1

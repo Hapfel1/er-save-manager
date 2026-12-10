@@ -124,11 +124,10 @@ def export_character(
     Path(output_path).write_bytes(body + hashlib.md5(body).digest())
 
 
-def import_character(
-    save: SekiroSave, slot_index: int, input_path: str | Path
-) -> SekiroSlot:
-    """Load a .sekc file into a slot."""
-    _check_bounds(slot_index)
+def read_character_file(
+    save: SekiroSave, input_path: str | Path
+) -> tuple[bytearray, bytes]:
+    """Slot data and summary record of a .sekc file that fits save."""
     raw = Path(input_path).read_bytes()
     body, checksum = raw[:-_MD5_SIZE], raw[-_MD5_SIZE:]
     if body[:4] != _EXPORT_MAGIC:
@@ -150,4 +149,23 @@ def import_character(
     record = body[pos : pos + record_size]
     if pos + record_size != len(body):
         raise ValueError("Character file has trailing or missing data")
+    if SekiroSlot(slot_index=0, data=bytearray(data)).is_empty:
+        raise ValueError("Character data is empty")
+    return data, record
+
+
+def import_character_data(
+    save: SekiroSave, slot_index: int, data: bytearray, record: bytes
+) -> SekiroSlot:
+    """Place data read by read_character_file into a slot."""
+    _check_bounds(slot_index)
+    return _place(save, slot_index, data, record)
+
+
+def import_character(
+    save: SekiroSave, slot_index: int, input_path: str | Path
+) -> SekiroSlot:
+    """Load a .sekc file into a slot."""
+    _check_bounds(slot_index)
+    data, record = read_character_file(save, input_path)
     return _place(save, slot_index, data, record)
