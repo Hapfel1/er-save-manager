@@ -66,6 +66,14 @@ The Character Editor allows you to modify:
 - **Scadutree Blessing** / **Revered Spirit Ash Blessing** - Shadow of the Erdtree blessing levels
 - **Memory Stones** - Memory Stones obtained (0-8)
 
+### Flask Charges
+
+**Flask of Crimson Tears** and **Flask of Cerulean Tears** split the character's flask charges, as allotting them at a grace does. The two must add up to the character's total charges; moving charges refills both flasks.
+
+### Online
+
+Read-only counters the game keeps: online sessions (co-op and invasions), successful co-ops, invasions won and invaders killed.
+
 ---
 
 ## Usage

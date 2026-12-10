@@ -25,6 +25,7 @@ Slots 0-9 are characters, slot 10 is system/profile and holds the character sele
 
 | Offset | Size | Field |
 | --- | --- | --- |
+| 0x0018 | 4 | map id, AA << 24 \| BB << 16; the game loads this map |
 | 0x001C | 4 | play time, milliseconds |
 | 0x0074 | 4 | current HP |
 | 0x0078 | 4 | max HP with equipment |
@@ -118,6 +119,19 @@ Not event flags. Each visited map has object records, and a bonfire record is 20
 
 The bonfire list comes from the emevd Register Bonfire entities, named by map place name + ordinal.
 
+
+## Position and respawn
+
+| Field | Where |
+| --- | --- |
+| position | " JBO" magic (once in the slot), u32 size at magic - 4; f32 x, y, z at magic + size, facing angle (radians) at + 0x14 |
+| respawn point | u32 4 bytes into the event flag record match (flag array - 0xD + 4) |
+| respawn copy | u32 6 bytes after the end of the last section (section table entry at 0x68: u32 offset from 0x14, u32 size), followed by FF FF FF FF |
+| load screen | directory entry + 0x58: u32 map id, u32 place name id (PlaceName FMG) |
+
+Resting at a bonfire sets both respawn copies to the bonfire entity + 1000 (its spawn point). The game loads the 0x18 map whatever maps the CHR and JBO blocks list, so a move to another map writes 0x18, the position and the load-screen entry and leaves those blocks as they are.
+
+The Lordvessel placed at Firelink is flag 11800100, with 710 and the Kingseeker Frampt state 1644.
 
 ---
 

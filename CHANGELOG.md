@@ -3,6 +3,90 @@
 > A comprehensive changelog for the Elden Ring Save Manager application.
 > All notable changes to this project are documented here.
 
+## 📦 Release 2.8.0
+**Released:** December 2026
+
+
+### ✨ New Features
+
+- General: 100% characters for Elden Ring (base game and with Shadow of the Erdtree), Dark Souls Remastered, Dark Souls II and Dark Souls III in their own tab of the character browser: pick name, class, appearance, body type and attributes, bosses defeated or alive; ER can start before or after the Erdtree burns, DSR with the Lordvessel placed (#537, #539)
+
+- General: Community character and preset browsers for Dark Souls Remastered, II and III; submissions for every game go to a drop box with no account needed, reports go straight to the maintainer, and characters list the mods they were made with, with a Vanilla / Seamless Co-op / Other mods filter (#528, #529, #530, #531)
+
+- General: Event Flags tabs get a Range page to read and set any flag id range (#532)
+
+- General: Favorite saves: star a save in the save list to list it first (#524)
+
+- ER: Apply a community or save preset to the character's own face, with its body type, and save the current face as a preset or contribute it (#536, #538)
+
+- ER: Move flask charges between Crimson and Cerulean in the Character Editor; the Stats page shows the online counters (#532, #536)
+
+- ER: Invaders and red summon signs: reset NPC invasions and red sign NPCs from Event Flags and the map, with their quest conditions (#522, #523)
+
+- ER: World map: crafting material nodes with collected state for non-respawning ones, Unlock Area for any selection, Done % entries select like map pins, Go to Character and Go to Bloodstain, resizable sidebars (#511, #527)
+
+- ER: Batch Add can skip weapons, armor, talismans and Ashes of War already owned (#527)
+
+- ER: Backup Manager restores one character from a backup (#532)
+
+- DSR: Teleport to any lit bonfire, in any map; set the bonfire kindle level (#536, #537)
+
+- DSR: Doors, Shortcuts and Item Pickups pages and world events in Event Flags (#513)
+
+- DS2: Teleport to any bonfire, in any map (#537, #539)
+
+- DS3: Teleport to a bonfire in the current map; Soul Memory shown (#532, #537)
+
+- DS2, DSR, DS3: One Event Flags tab layout; world, NPC, boss and flag edits are staged and written with Apply All (#532)
+
+- DS3, DSR: Spawn All Listed can skip weapons, armor and rings already owned (#527)
+
+- Nightreign: Event Flags tab (#536)
+
+- Sekiro: Character Management (copy, transfer, swap, export, import, delete) and an inventory editor with item spawning (#537, #538)
+
+- Armored Core 6: Auto-Find finds Seamless Co-op .co2 saves (#515)
+
+- Save Inspector: DS2 boss record and Soul Memory checks, DS3 max HP and FP checks, Fix All repairs only the chosen slot, Nightreign wiped entries are reported (#532)
+
+
+### 🔧 Bug Fixes
+
+- General: The app could freeze when a closed window's data was freed while a map image loaded (#534)
+
+- General: Dialogs opened from a hidden tab center on the main window; the SteamID check runs again for a replaced save (#526)
+
+- General: Character exports (ER, DS3, DSR, Nightreign) are written atomically, so an interrupted export leaves no truncated file (#508)
+
+- General: Character and preset downloads check ids, URLs and sizes from the community indexes (#514)
+
+- General: No empty slot warning for DS3, DSR, Nightreign and Sekiro imports, which mark the slot in use (#539)
+
+- ER: Crumbling Farum Azula and Finger Birthing Grounds pins are placed on their map art (#512)
+
+- ER: Save version 262 recognized (#521)
+
+- DSR: The NPC and boss tabs were empty on some characters; moving a character into a save of an older game version is refused (#521)
+
+- DS2: Boss Respawn also brings back arena minions outside the fight's event groups; Repair clears arena drop records left without a kill count; the Ascetic bonfire column names the bosses still needed (#508, #521, #526)
+
+- DS2: Weapons a blacksmith cannot upgrade are capped at +0 (#521)
+
+- DS2: Attribute edits keep the HP bar's share filled; Kill marks the boss arena as cleared (#536, #539)
+
+- Linux: The main window opens centered on the primary monitor (#521, #532)
+
+- Troubleshooter: Updates download the release asset by name (#521)
+
+- Copy to Another Extension: no empty option row (#510)
+
+
+### 📦 Build
+
+- Release builds ship THIRD_PARTY_NOTICES.txt; the Linux AppImage no longer bundles GNU readline (#517, #518)
+
+
+---
 ## 📦 Release 2.7.1
 **Released:** November 23, 2026
 

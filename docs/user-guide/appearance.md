@@ -44,6 +44,7 @@ The Appearance tab manages character appearance presets stored in your save file
 
 **Main Actions:**
 
+- **Apply to Character** - Give the selected character the face and body type of the selected preset, as loading it at a mirror does; **Apply All** writes it
 - **View Details** - View complete preset data
 - **Export to JSON** - Save preset to file
 - **Import from JSON** - Load preset from file
@@ -53,6 +54,13 @@ The Appearance tab manages character appearance presets stored in your save file
 - **Browse Community Presets** - Open community browser
 - **Export to Code** / **Import from Code** - Share a preset as a short code
 - **Warped Face Sliders** - Edit the hidden secondary face sliders of the selected preset (shown when enabled in Settings)
+
+### Current Face
+
+The **Current face** card at the top of the list shows the selected character's own face and body type:
+
+- **Save to Slot** - Store the character's face as a preset in a preset slot you pick
+- **Contribute** - Submit the character's face to the community presets
 
 ### Eye Overrides
 

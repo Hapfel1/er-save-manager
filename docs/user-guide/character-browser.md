@@ -6,7 +6,7 @@ Browse, download, and share complete character builds with the community.
 
 Share your character builds and download builds from other players through the integrated community browser.
 
-Located inside of the Character Management tab
+Open it with **Browse Character Library** on the Character Management tab. It is available for Elden Ring, Dark Souls Remastered, Dark Souls II and Dark Souls III; each game has its own library.
 
 **Features:**
 
@@ -16,7 +16,8 @@ Located inside of the Character Management tab
 - Like and track downloads
 - Report inappropriate content
 - Local caching for offline access
-- Convergence mod support
+- **100% Characters**: a character with every item of the game, made to your choices
+- Mod filter: Vanilla, Seamless Co-op and Other mods
 
 ---
 
@@ -32,6 +33,10 @@ Located inside of the Character Management tab
 - Like count and download count
 - Uploader name
 
+
+### Filter
+
+**Filter** picks Vanilla characters, Seamless Co-op characters or characters made with other mods. Cards and the details view name the mods a character was made with.
 
 ### Search
 
@@ -87,6 +92,20 @@ Located inside of the Character Management tab
 
 ---
 
+## 100% Characters
+
+The **100% Characters** tab lists a character with every item of the game per edition (for example base game and with the DLC). Pick the **Target slot** and click **Create Character**; a dialog asks for:
+
+- **Character name**, **Starting class**, **Appearance** (the character's own or a community preset) and **Body type**
+- The attributes; the level follows from them
+- **Bosses**: **Defeated** or **Alive**. With Alive, the items the bosses give are left out
+- **Erdtree** (Elden Ring, with bosses defeated): **Burned** for a world after Maliketh; unticked, Maliketh and the bosses after him are alive and their items left out
+- **Lordvessel** (Dark Souls Remastered): placed at Firelink Shrine, which opens bonfire warping
+
+The character is imported through Character Management, with a backup first. Like any edited character, it can get an account banned online.
+
+---
+
 ## Uploading Characters
 
 ### Requirements
@@ -107,10 +126,10 @@ Located inside of the Character Management tab
    - Tags
 6. Add images (face and body required)
 7. Tick the box that you made the character or may share it
-8. Click **Submit**
+8. Click **Submit**; no account is needed
 9. Wait for a maintainer to review it
 
-**Submit via GitHub** opens a prefilled GitHub issue instead and needs a GitHub account.
+**Submit via GitHub** (Elden Ring only) opens a prefilled GitHub issue instead and needs a GitHub account.
 
 **Result:** Character uploaded, visible to community
 
@@ -125,10 +144,11 @@ Located inside of the Character Management tab
 - Screenshots
 - Terms checkbox
 
-**Convergence/other overhaul mods:**
+**Mods:**
 
-- Checkbox if modded character
-- Select mod and version
+- A character from a Seamless Co-op `.co2` save is tagged Seamless Co-op
+- **Other mods** takes further mod names, comma-separated
+- Elden Ring: **Uses an overhaul mod** with the mod (for example Convergence) and its version
 
 ---
 
@@ -241,7 +261,7 @@ A: Characters are scanned for corruption. SteamID auto-patched.
 A: Yes, no limit on uploads.
 
 **Q: Do I need an account?**  
-A: No account needed for downloading. Github account needed for uploading.
+A: No. Only **Submit via GitHub** needs a GitHub account.
 
 **Q: Can I update uploaded characters?**  
 A: No, you must upload new version with updated name.

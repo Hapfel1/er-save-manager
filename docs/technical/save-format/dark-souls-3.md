@@ -41,7 +41,7 @@ A decrypted PS4 export is a folder of files: userdata0000 to userdata0009 are th
 | 0x18 | player game data: gaitem table through the gesture list |
 | 0x20 | not a section: (0x5C, u32 value) |
 | 0x28, 0x30 | two small sections after 0x18, inside 0x10. 0x30 is [u32 0][u32 NG+ cycle] |
-| 0x38 | event flags: u32 prefix, then flag blocks |
+| 0x38 | event flags: u32 respawn point, then flag blocks |
 | 0x40 | character death state (CHR block, below) |
 | 0x48, 0x50, 0x58 | rest, back to back. SteamID is 0x6F into the 0x58 one |
 
@@ -173,6 +173,8 @@ common.emevd event 700 sets lap flag 50 + cycle for NG to NG+5 and 56 for NG+6 a
 | 1510 | 24 | Ringed City |
 | 1511 | 25 | Filianore's Rest |
 
+One-time item pickup flags (ItemLotParam getItemFlagId) 5000xxxx sit in block 66 (the global block + 66); 5AABxxxx sit in the block of map 1AAB + 66.
+
 NPC state block from base B: B+15 alive, B+16 / B+17 hostile, B+18 dead (common_func 20006000-2).
 
 ## Character death state (section 0x40)
@@ -186,6 +188,18 @@ NPC state block from base B: B+15 alive, B+16 / B+17 hostile, B+18 dead (common_
 
 Bit k is the k-th enemy part in that map's MSB, LSB first (byte k // 8, mask 1 << k % 8). A set bit means that character is dead and spawns dead on load, and its death event then sets the dead flag again. Reviving an NPC requires clearing both the bit and the flags. Andre is m40_00 bit 95, the Undead Settlement hag is m31_00 bit 158.
 
+
+## Position and respawn
+
+| Field | Where |
+| --- | --- |
+| JBO record | directly after the CHR block of section 0x40: u32 size, then that many bytes starting with " JBO"; map key (AA << 24 \| BB << 16) at magic + 8 |
+| position | after the JBO record comes a u32 size and that many bytes; f32 x, y, z follow, at section 0x48 offset + 4. Facing angle (radians) at position + 0x14 |
+| last point | u32 9 bytes before the end of section 0x10 (player data) |
+| last point copy | u32 at section 0x58 + 0xA; a Homeward Bone returns here |
+| respawn point | the u32 before the event flag blocks |
+
+A bonfire warp writes the position, the last point (both copies) and the respawn point with the bonfire's spawn point entity. The map key is not changed by a write within the current map.
 
 ---
 

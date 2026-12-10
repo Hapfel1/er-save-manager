@@ -12,6 +12,7 @@ Nightreign support uses these tabs:
 - Relics
 - Loadouts
 - Records
+- Event Flags
 - SteamID Patcher
 - Backup Manager (top-level button)
 - Settings
@@ -24,7 +25,7 @@ Nightreign saves are AES-encrypted BND4 containers; the parser decrypts each slo
 
 The **Character** bar under the file row picks the character for every tab that edits one; switching tabs keeps the selection. The first character is loaded when a save opens.
 
-Character Editor, Records and loadout slot edits are staged until they are applied: **Apply All** in the unapplied-changes bar writes them with one backup, **Discard** drops them. Relic actions (Spawn, Apply Edit, Remove, JSON import) write when clicked. Switching characters, loading another save, switching games or closing the window with unapplied changes asks whether to apply or discard them first.
+Character Editor, Records, Event Flags and loadout slot edits are staged until they are applied: **Apply All** in the unapplied-changes bar writes them with one backup, **Discard** drops them. Relic actions (Spawn, Apply Edit, Remove, JSON import) write when clicked. Switching characters, loading another save, switching games or closing the window with unapplied changes asks whether to apply or discard them first.
 
 ---
 
@@ -78,6 +79,15 @@ The character's Visual Codex battle record, laid out like the game's Battle Reco
 - **Character Usage and Victories** - expeditions and wins per Nightfarer, victories per Nightlord
 
 The game keeps total expeditions equal to the sum of the Nightfarer expeditions, and wins equal to both the Nightfarer wins and the Nightlord victories. The header shows the table sums; **Match Totals** sets total expeditions and wins from the Nightfarer table. Applying totals that differ from the sums asks first. Play time is also written to the load screen.
+
+---
+
+## Event Flags
+
+- **Event flags** - the flags the game data names, by **Category** (Nightlords, Nightfarers, Chalices, Remembrance) with a search, plus any other flag by id in the **Flag id** row (**Check**, **Set**, **Clear**). **Set Selected** and **Clear Selected** stage the selected flags for **Apply All**.
+- **Flag range** - every flag id from **From** to **To** (at most 10,000 at a time) with its state, named or not.
+
+Only flags whose place in the save is known can be changed; the others show as Not stored. The battle records and each Nightfarer's Remembrance chapter are stored apart and do not follow these flags.
 
 ---
 

@@ -34,8 +34,16 @@ The **Character** bar under the file row picks the character; its flags load as 
 - Advanced... (check or toggle a single flag by ID)
 - Unlock All in Category
 - Export Flags... / Import Flags...
-- Boss Respawn..., Boss Status..., NPC Revival..., Quest Progress...
+- Boss Respawn..., Boss Status..., NPC Revival..., Invaders..., Quest Progress...
 - Summoning Pools..., Sites of Grace..., Item Pickups..., Merchant Restock...
+
+### Browse by Id Range
+
+**Browse by id range** lists every flag id from **From** to **To** (at most 10,000 at a time) with its state, whether it has a name or not. Ids the save does not store are left out.
+
+### Invaders
+
+**Invaders...** lists the scripted NPC invasions and the red summon sign NPCs with their state. Resetting a defeated one brings the invasion or sign back. **Blocked** means the NPC's quest has moved on, so the invasion or sign does not return after a reset; a reset of a blocked one asks first. **Also reset rewards** lets the item the NPC drops be awarded again on the next defeat. NPC Revival lists the other NPCs.
 
 ### Category Selection
 
