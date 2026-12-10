@@ -68,6 +68,8 @@
 
 - ER: Save version 262 recognized (#521)
 
+- ER: Presets imported from Elden Sliders or Elden Bling as Type B gave a Type A body; preset slots showed the opposite body type
+
 - DSR: The NPC and boss tabs were empty on some characters; moving a character into a save of an older game version is refused (#521)
 
 - DS2: Boss Respawn also brings back arena minions outside the fight's event groups; Repair clears arena drop records left without a kill count; the Ascetic bonfire column names the bosses still needed (#508, #521, #526)

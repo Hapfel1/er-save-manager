@@ -30,7 +30,8 @@ class FacePreset:
     """
 
     # Header section (0x18 bytes)
-    # 20 bytes: 0x8 = 1 on a used slot, 0x9 = body_type, 0xA-0x13 uninitialized
+    # 20 bytes: 0x8 = 1 on a used slot, 0x9 = body type (1 = Type B, the
+    # inverse of PlayerGameData's byte), 0xA-0x13 uninitialized
     # memory (pointer fragments, changes on every save)
     unk0x00: bytes = b""
     # Also uninitialized on most used slots; emptiness comes from magic
@@ -644,16 +645,17 @@ class FacePreset:
         return self.magic != b"FACE"
 
     def get_body_type(self) -> int:
-        """Extract body type from unk0x00 at offset 0x9"""
+        """Body type the preset gives, as PlayerGameData stores it (1 = Type A,
+        0 = Type B). The preset header byte 0x9 holds the inverse."""
         if len(self.unk0x00) >= 10:
-            return self.unk0x00[9]
-        return 0
+            return 0 if self.unk0x00[9] == 1 else 1
+        return 1
 
     def to_dict(self) -> dict:
         """Export ALL parameters to dictionary"""
         return {
             # Basic info
-            "body_type": self.get_body_type(),
+            "body_type": self.unk0x00[9] if len(self.unk0x00) >= 10 else 0,
             # Face models
             "face_model": self.face_model,
             "hair_model": self.hair_model,
@@ -1263,7 +1265,7 @@ class FacePreset:
         }
 
         base = data.get("base", {})
-        body_type = 0 if base.get("body_type", "A") == "B" else 1
+        type_b = base.get("body_type", "A") == "B"
 
         preset = cls()
         preset.magic = b"FACE"
@@ -1340,11 +1342,11 @@ class FacePreset:
         )
         preset.left_arm_leg_size = bytes([128, 128])
         preset.pad = bytes(10)
-        preset.eyelash_model = 1 if body_type == 0 else 3
+        preset.eyelash_model = 1 if type_b else 3
 
         our_unk0x00 = [0] * 20
         our_unk0x00[8] = 0x01
-        our_unk0x00[9] = body_type
+        our_unk0x00[9] = int(type_b)
         preset.unk0x00 = bytes(our_unk0x00)
 
         ft = data.get("face_template", {})
@@ -1373,7 +1375,7 @@ class FacePreset:
         preset.brow_white_hairs = 0
 
         fh = data.get("facial_hair", {})
-        beard_list = _BEARD_F if body_type == 0 else _BEARD_M
+        beard_list = _BEARD_F if type_b else _BEARD_M
         preset.beard_model = _idx(beard_list, int(fh.get("beard", 1)))
         preset.stubble = int(fh.get("stubble", 0))
         preset.beard_color_r = preset.hair_color_r

@@ -16,7 +16,8 @@ def test_elden_sliders_null_controls_use_defaults():
 
     preset = FacePreset.from_elden_bling(data)
 
-    assert preset.get_body_type() == 0
+    # Type B: preset header byte 1, PlayerGameData body type 0
+    assert (preset.unk0x00[9], preset.get_body_type()) == (1, 0)
     assert (preset.left_iris_size, preset.left_iris_color_r) == (215, 0)
     assert (preset.eyepatch_model, preset.tattoo_mark_flip) == (0, 0)
     assert preset.head_size == 80
