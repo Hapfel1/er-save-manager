@@ -8,12 +8,17 @@ are always verified and every response has a size cap.
 
 from __future__ import annotations
 
+import os
 import re
 import ssl
 import urllib.error
 import urllib.request
 
 ALLOWED_PREFIX = "https://raw.githubusercontent.com/Hapfel1/"
+
+# Folder that stands in for ALLOWED_PREFIX (<dir>/<repo>/main/...), for
+# testing index and file changes before they are pushed.
+LOCAL_DIR_ENV = "ESM_COMMUNITY_DIR"
 
 INDEX_MAX_BYTES = 8 * 1024 * 1024
 JSON_MAX_BYTES = 1024 * 1024
@@ -110,11 +115,26 @@ def fetch_bytes(
 ) -> bytes:
     """Body of url (already resolved), CommunityFetchError past max_bytes."""
     _check_allowed(url)
+    local = os.environ.get(LOCAL_DIR_ENV)
+    if local:
+        return _read_local(local, url, max_bytes)
     with _opener(context).open(url, timeout=timeout) as response:
         length = response.headers.get("Content-Length")
         if length and length.isdigit() and int(length) > max_bytes:
             raise CommunityFetchError(f"Response larger than {max_bytes} bytes")
         data = response.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise CommunityFetchError(f"Response larger than {max_bytes} bytes")
+    return data
+
+
+def _read_local(folder: str, url: str, max_bytes: int) -> bytes:
+    rel = url.split("?", 1)[0][len(ALLOWED_PREFIX) :]
+    try:
+        with open(os.path.join(folder, *rel.split("/")), "rb") as f:
+            data = f.read(max_bytes + 1)
+    except OSError as exc:
+        raise CommunityFetchError(f"Not in {LOCAL_DIR_ENV}: {rel}") from exc
     if len(data) > max_bytes:
         raise CommunityFetchError(f"Response larger than {max_bytes} bytes")
     return data

@@ -17,6 +17,7 @@ from er_save_manager.own_writes import atomic_write
 
 from .save import (
     CHARACTER_SLOTS,
+    OFF_MAP_ID,
     SLOT_DATA_SIZE,
     SLOT_SIZE,
     SLOTS_OFFSET,
@@ -68,6 +69,8 @@ FORMAT_TOO_NEW_MESSAGE = (
 # Layout per entry (400 bytes), offsets relative to entry start:
 #   +0x28  34   Character name (UTF-16LE, mirrors OFF_NAME_PRIMARY)
 #   +0x4C   4   Level (u32 LE)
+#   +0x58   4   Map id (u32 LE, mirrors OFF_MAP_ID)
+#   +0x5C   4   Place name shown on the load screen (Place_name FMG id)
 #   +0x88  16   Hair color RGBA (mirrors OFF_HAIR_RGBA)
 #   +0x98  16   Eye color RGBA (mirrors OFF_EYE_RGBA)
 #   +0xA8 100   Face data (mirrors OFF_FACE_DATA)
@@ -81,6 +84,8 @@ DIR_BASE = 172
 DIR_STRIDE = 400
 DIR_NAME_OFFSET = 0x28
 DIR_LEVEL_OFFSET = 0x4C
+DIR_MAP_OFFSET = 0x58
+DIR_PLACE_OFFSET = 0x5C
 DIR_HAIR_RGBA_OFFSET = 0x88
 DIR_EYE_RGBA_OFFSET = 0x98
 DIR_FACE_DATA_OFFSET = 0xA8
@@ -190,6 +195,19 @@ def _sync_dir_appearance(save: DSRSave, slot_index: int, char: DSRCharacter) -> 
     entry[DIR_FACE_DATA_OFFSET : DIR_FACE_DATA_OFFSET + len(face)] = face
     struct.pack_into("<I", entry, DIR_HAIR_ITEM_OFFSET, char.hair_item_id)
     _write_dir_entry(save, slot_index, entry)
+
+
+def sync_dir_location(save: DSRSave, slot_index: int, place: int) -> None:
+    """Copy a character's map id into its directory entry and set the place
+    name the load screen shows. An empty-template entry is left alone."""
+    char = save.characters[slot_index]
+    off = _dir_entry_offset(slot_index)
+    if char is None or bytes(save.system_data[off : off + DIR_STRIDE]) == (
+        _DIR_EMPTY_TEMPLATE
+    ):
+        return
+    map_id = struct.unpack_from("<I", char.get_raw(), OFF_MAP_ID)[0]
+    struct.pack_into("<II", save.system_data, off + DIR_MAP_OFFSET, map_id, place)
 
 
 def save_slot_format(save: DSRSave) -> int | None:

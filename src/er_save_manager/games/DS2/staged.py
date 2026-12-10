@@ -60,7 +60,7 @@ class StagedPanel:
         if save is None or slot != self._staged_slot:
             self._clear_staged()
         self._staged_slot = slot
-        if save is not None and self._staged:
+        if save is not None and self.staged_changes():
             self._drop_applied(save, slot)
         return save
 

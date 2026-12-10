@@ -540,3 +540,35 @@ def test_equipment_check_rejects_removed_pick(slot):
     slot.remove_item(slot.entry_at(dagger.offset))
     with pytest.raises(ValueError, match="no longer at its inventory position"):
         adapter.check(staged)
+
+
+def test_teleport_to_bonfire_in_current_map(slot, slot_bytes):
+    """Position sits in section 0x48 after the JBO record; the last point
+    ends the player data section and the respawn point precedes the flag
+    blocks. Firelink Shrine keeps the respawn point; other maps are
+    refused."""
+    bonfires = json.loads((DATA / "bonfires.json").read_text(encoding="utf-8"))
+    by_name = {b["name"]: b for b in bonfires}
+    assert slot.map_id() == (40, 0)
+    assert (slot.last_point, slot.respawn_point) == (4002951, 4002951)
+
+    slot.teleport_to_bonfire(by_name["Iudex Gundyr"])
+    x, y, z, angle = slot.position()
+    assert [round(v, 2) for v in (x, y, z, angle)] == [140.93, -68.89, 593.6, -2.05]
+    assert (slot.last_point, slot.respawn_point) == (4002952, 4002952)
+    pos_section = _dir(slot_bytes)[_DIR_PAIRS.index(0x48)][0]
+    assert struct.unpack_from("<3f", slot.get_raw(), pos_section + 4) == (x, y, z)
+    copy_section = _dir(slot_bytes)[_DIR_PAIRS.index(0x58)][0]
+    assert struct.unpack_from("<I", slot.get_raw(), copy_section + 0xA)[0] == 4002952
+    changed = {
+        k
+        for k, (a, b) in enumerate(zip(slot_bytes, slot.get_raw(), strict=True))
+        if a != b
+    }
+    spans = {k for off, n in slot.position_spans() for k in range(off, off + n)}
+    assert changed <= spans
+
+    slot.teleport_to_bonfire(by_name["Firelink Shrine"])
+    assert (slot.last_point, slot.respawn_point) == (4002950, 4002952)
+    with pytest.raises(ValueError):
+        slot.teleport_to_bonfire(by_name["Halfway Fortress"])

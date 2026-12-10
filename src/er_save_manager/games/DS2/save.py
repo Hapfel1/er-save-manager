@@ -59,6 +59,7 @@ project
 
 from __future__ import annotations
 
+import math
 import struct
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
@@ -70,7 +71,7 @@ from pathlib import Path
 
 from er_save_manager import aes_cbc
 from er_save_manager.games import ps_userdata
-from er_save_manager.games.DS2.bonfire_database import BONFIRES
+from er_save_manager.games.DS2.bonfire_database import BONFIRE_OBJECTS, BONFIRES
 from er_save_manager.games.DS2.boss_arenas import ARENA_GENERATORS
 from er_save_manager.games.DS2.boss_database import BOSS_NAMES
 from er_save_manager.games.DS2.invader_database import INVADERS, Invader
@@ -145,6 +146,19 @@ STARTING_CLASSES = {
     9: "Swordsman",
     10: "Deprived",
 }
+
+# Load position: u32 map id (AA << 24 | BB << 16), f32 x, y, z, f32 angle in
+# radians (facing sin(angle) in x, cos(angle) in z). The game loads the
+# character into this map at this point. Two u32 follow that change with the
+# position (unknown meaning); set_position leaves them.
+POSITION_OFFSET = 0x183C
+# Second copy of the position: f32 x, y, z, f32 1.0, then the facing as
+# f32 sin(angle), 0, cos(angle); a u32 copy of the map id follows at 0x3BC.
+_BODY_POSITION_OFFSET = 0x39C
+_BODY_FACING_OFFSET = 0x3AC
+# Arriving at a bonfire places the character this far from the bonfire object,
+# on the side opposite the object's facing, turned toward it.
+_BONFIRE_ARRIVAL_DISTANCE = 1.1
 
 # Remaining torch time in seconds, a float32.
 TORCH_TIME_OFFSET = 0x11E94
@@ -429,6 +443,8 @@ _CACHE_APPEARANCE_FROM_NAME = -0x18A
 # one spelling per value for every page. An event flag is its flag id, which
 # names the bit in both copies of a global flag; the other values are tuples.
 LAST_RESTED_KEY = ("last rested",)
+# Both position copies in the profile entry.
+POSITION_KEY = ("position",)
 
 
 def bonfire_key(bonfire_id: int) -> tuple:
@@ -1899,6 +1915,24 @@ class Character:
             self.hp = hp * new_base // old_base
 
     @property
+    def location(self) -> tuple[int, float, float, float, float]:
+        """(map id, x, y, z, angle) the game loads the character at."""
+        return struct.unpack_from("<I4f", self._data, POSITION_OFFSET)
+
+    def set_position(self, x: float, y: float, z: float, angle: float) -> None:
+        """Place the character in its current map, in both position copies."""
+        struct.pack_into("<4f", self._data, POSITION_OFFSET + 4, x, y, z, angle)
+        struct.pack_into("<3f", self._data, _BODY_POSITION_OFFSET, x, y, z)
+        struct.pack_into(
+            "<3f",
+            self._data,
+            _BODY_FACING_OFFSET,
+            math.sin(angle),
+            0.0,
+            math.cos(angle),
+        )
+
+    @property
     def torch_seconds(self) -> float:
         return struct.unpack_from("<f", self._data, TORCH_TIME_OFFSET)[0]
 
@@ -2900,6 +2934,67 @@ class DS2Save:
             self.regulation.bonfire_maps(),
         )
         return view if view.found else None
+
+    def bonfire_arrival(
+        self, bonfire_id: int
+    ) -> tuple[int, float, float, float, float] | None:
+        """(map id, x, y, z, angle) where arriving at the bonfire places the
+        character, or None when its map or object is unknown."""
+        map_id = self.regulation.bonfire_maps().get(bonfire_id)
+        if map_id is None or bonfire_id not in BONFIRE_OBJECTS:
+            return None
+        x, y, z, rotation = BONFIRE_OBJECTS[bonfire_id]
+        angle = math.radians(rotation)
+        return (
+            map_id,
+            x - _BONFIRE_ARRIVAL_DISTANCE * math.sin(angle),
+            y,
+            z - _BONFIRE_ARRIVAL_DISTANCE * math.cos(angle),
+            angle,
+        )
+
+    def can_teleport(self, slot_index: int, bonfire_id: int) -> bool:
+        """Whether the bonfire is in the character's current map and can be
+        made the last rested one."""
+        arrival = self.bonfire_arrival(bonfire_id)
+        bonfires = self.bonfires(slot_index)
+        return (
+            arrival is not None
+            and bonfires is not None
+            and bonfires.can_set_last_rested(bonfire_id)
+            and self.characters[slot_index].location[0] == arrival[0]
+        )
+
+    def at_bonfire(self, slot_index: int, bonfire_id: int) -> bool:
+        """Whether the character stands at the bonfire's arrival point with
+        it as the last rested bonfire."""
+        arrival = self.bonfire_arrival(bonfire_id)
+        bonfires = self.bonfires(slot_index)
+        if arrival is None or bonfires is None:
+            return False
+        location = self.characters[slot_index].location
+        return (
+            bonfires.last_rested == bonfire_id
+            and location[0] == arrival[0]
+            and all(
+                abs(a - b) < 1e-3
+                for a, b in zip(location[1:], arrival[1:], strict=True)
+            )
+        )
+
+    def teleport_to_bonfire(self, slot_index: int, bonfire_id: int) -> None:
+        """Place the character at a bonfire in its current map as arriving
+        there does, and make it the last rested bonfire (set_last_rested).
+        The map is left unchanged: entering another map rewrites the large
+        entry's records of the loaded map. Raises ValueError for a bonfire
+        outside the current map or with an unknown map or object."""
+        if not self.can_teleport(slot_index, bonfire_id):
+            raise ValueError(
+                f"Bonfire {bonfire_id} is not in the character's current map"
+            )
+        _map_id, x, y, z, angle = self.bonfire_arrival(bonfire_id)
+        self.bonfires(slot_index).set_last_rested(bonfire_id)
+        self.characters[slot_index].set_position(x, y, z, angle)
 
     def npcs(self, slot_index: int) -> NpcStates | None:
         """The slot's NPC states, or None when the slot holds no bonfire data to

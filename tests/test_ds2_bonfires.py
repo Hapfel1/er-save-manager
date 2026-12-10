@@ -8,7 +8,13 @@ import struct
 import pytest
 
 from er_save_manager.games.DS2.bonfire_database import BONFIRES
-from er_save_manager.games.DS2.save import Bonfires
+from er_save_manager.games.DS2.save import (
+    BIG_ENTRY_START,
+    POSITION_OFFSET,
+    PROFILE_ENTRY_START,
+    Bonfires,
+    DS2Save,
+)
 
 IDS = list(BONFIRES)
 ARRAY = 0x100
@@ -96,3 +102,45 @@ def test_last_rested():
     assert not bonfires.can_set_last_rested(2650)
     with pytest.raises(ValueError):
         bonfires.set_last_rested(2650)
+
+
+class _Container:
+    def __init__(self, big: bytearray) -> None:
+        self.entries = {i: bytearray(0x2000) for i in range(23)}
+        self.entries[BIG_ENTRY_START] = big
+
+    def get_entry(self, index: int) -> bytearray:
+        return self.entries[index]
+
+
+def test_teleport_to_bonfire_in_current_map():
+    """Arrival is 1.1 units behind the bonfire object, facing it; both
+    position copies and the last rested record change, the map does not."""
+    big = _rested_data()
+    struct.pack_into("<3I", big, ARRAY + 0xC00, 0x0A0A0000, 10670, 0)
+    container = _Container(big)
+    save = DS2Save(container)
+    profile = container.entries[PROFILE_ENTRY_START]
+    struct.pack_into("<I4f", profile, POSITION_OFFSET, 0x0A0A0000, -112, -17, -164, 0)
+    before = bytes(profile)
+
+    assert save.can_teleport(0, CARDINAL_TOWER)
+    assert not save.can_teleport(0, MAJULA)
+    save.teleport_to_bonfire(0, CARDINAL_TOWER)
+    map_id, *pos = save.characters[0].location
+    assert map_id == 0x0A0A0000
+    assert [round(v, 4) for v in pos] == [78.7429, 1.6105, -183.1576, 1.5708]
+    assert struct.unpack_from("<3f", profile, 0x39C) == tuple(
+        struct.unpack_from("<3f", profile, POSITION_OFFSET + 4)
+    )
+    assert round(struct.unpack_from("<f", profile, 0x3AC)[0], 4) == 1.0
+    changed = {
+        k for k, (a, b) in enumerate(zip(before, profile, strict=True)) if a != b
+    }
+    assert changed <= set(range(POSITION_OFFSET + 4, POSITION_OFFSET + 20)) | set(
+        range(0x39C, 0x3B8)
+    )
+    assert save.bonfires(0).last_rested == CARDINAL_TOWER
+    assert save.at_bonfire(0, CARDINAL_TOWER)
+    with pytest.raises(ValueError):
+        save.teleport_to_bonfire(0, MAJULA)

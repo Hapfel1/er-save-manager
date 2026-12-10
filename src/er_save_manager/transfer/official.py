@@ -1,0 +1,454 @@
+"""Player options for an official character from the community library.
+
+An official character ships with a placeholder name, class and stats. The
+download dialog collects a name, class, body type, attributes, boss state
+and a community appearance preset; level follows from the attributes as in
+the stats editor. Each entry holds one file with every boss defeated and
+may list a second one with the bosses alive under variants["alive"].
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from io import BytesIO
+
+from er_save_manager.validation.names import name_problem
+
+MAX_STAT = 99
+
+ER_STATS = (
+    "vigor",
+    "mind",
+    "endurance",
+    "strength",
+    "dexterity",
+    "intelligence",
+    "faith",
+    "arcane",
+)
+# 16 UTF-16 code units plus a terminator
+ER_NAME_UNITS = 16
+# Tarnished Pack classes need the pack's ownership flag on the character
+_ER_PACK_CLASSES = frozenset({10, 11})
+# Index = stored body type
+ER_BODY_TYPES = ("Type B", "Type A")
+
+
+@dataclass
+class OfficialOptions:
+    name: str
+    class_id: int
+    body_type: int
+    stats: dict[str, int] = field(default_factory=dict)
+    bosses_alive: bool = False
+    # "appearance" of a community preset's data, None keeps the file's own
+    appearance: dict | None = None
+
+
+# Community preset the dialog starts on: the creator's character per game
+DEFAULT_APPEARANCE = {
+    "er": "preset_006",
+    "ds1": "preset_000",
+    "ds2": "preset_000",
+    "ds3": "preset_000",
+}
+# DS appearances carry the body type; ER faces fit either body type
+APPEARANCE_SETS_BODY_TYPE = frozenset({"ds1", "ds2", "ds3"})
+
+
+def appearance_body_type(game: str, appearance: dict) -> int:
+    """Stored body type of a community preset's appearance.
+
+    Raises ValueError when the appearance is not one of the game's.
+    """
+    if game == "er":
+        from er_save_manager.parser.character_presets import FacePreset
+
+        problem = FacePreset.dict_problem(appearance)
+        if problem:
+            raise ValueError(problem)
+        return FacePreset.from_dict(appearance).get_body_type()
+    if game == "ds2":
+        from er_save_manager.games.DS2.appearance import GENDER, Appearance
+
+        return Appearance.from_json(appearance).block[GENDER]
+    return _ds_appearance_class(game).from_json(appearance).body_type
+
+
+def _ds_appearance_class(game: str):
+    if game == "ds1":
+        from er_save_manager.games.DSR.appearance import Appearance
+    elif game == "ds2":
+        from er_save_manager.games.DS2.appearance import Appearance
+    elif game == "ds3":
+        from er_save_manager.games.DS3.appearance import Appearance
+    else:
+        raise ValueError(f"No DS appearance for {game}")
+    return Appearance
+
+
+def file_url(entry: dict, url_field: str, options: OfficialOptions) -> str | None:
+    """Download URL of the file matching the options' boss state."""
+    if options.bosses_alive:
+        variants = entry.get("variants")
+        return variants.get("alive") if isinstance(variants, dict) else None
+    return entry.get(url_field)
+
+
+def has_alive_variant(entry: dict) -> bool:
+    variants = entry.get("variants")
+    return isinstance(variants, dict) and isinstance(variants.get("alive"), str)
+
+
+# ------------------------------------------------------------------ ER ----
+def er_classes() -> dict[int, dict]:
+    """Vanilla starting classes the dialog offers, by archetype."""
+    from er_save_manager.data.starting_classes import get_all_classes
+
+    return {
+        k: v for k, v in get_all_classes(False).items() if k not in _ER_PACK_CLASSES
+    }
+
+
+def er_level(options: OfficialOptions) -> int:
+    from er_save_manager.data.starting_classes import calculate_level_from_stats
+
+    return calculate_level_from_stats(
+        *(options.stats[s] for s in ER_STATS), options.class_id, False
+    )
+
+
+def er_problem(options: OfficialOptions) -> str | None:
+    """Message for options the game cannot hold, None when they are valid."""
+    problem = name_problem(options.name.strip(), ER_NAME_UNITS)
+    if problem:
+        return problem
+    return _stat_problem(options, er_classes(), ER_STATS)
+
+
+def apply_er(save, slot_idx: int, options: OfficialOptions) -> None:
+    """Write name, class, body type, attributes and level into the slot.
+
+    Runes memory is raised to at least the cost of the levels above the
+    class start plus the held runes, as the stats editor does. The load
+    screen profile and PlayerGameDataHash follow on the next write.
+    """
+    from er_save_manager.data.starting_classes import (
+        get_class_data,
+        runes_to_reach_level,
+    )
+
+    problem = er_problem(options)
+    if problem:
+        raise ValueError(problem)
+    slot = save.character_slots[slot_idx]
+    char = slot.player_game_data
+    char.character_name = options.name.strip()
+    char.archetype = options.class_id
+    char.gender = options.body_type
+    for stat in ER_STATS:
+        setattr(char, stat, options.stats[stat])
+    char.level = er_level(options)
+    start = get_class_data(options.class_id, False)["level"]
+    floor = runes_to_reach_level(start, char.level) + char.runes
+    char.runes_memory = max(char.runes_memory, floor)
+
+    buf = BytesIO()
+    char.write(buf)
+    data = buf.getvalue()
+    if isinstance(save._raw_data, bytes):
+        save._raw_data = bytearray(save._raw_data)
+    off = slot.player_game_data_offset
+    save._raw_data[off : off + len(data)] = data
+    if options.appearance is not None:
+        from er_save_manager.editors.character_face import apply_preset
+        from er_save_manager.parser.character_presets import FacePreset
+
+        apply_preset(save, slot_idx, FacePreset.from_dict(options.appearance))
+
+
+# ----------------------------------------------------------------- DS2 ----
+DS2_STATS = (
+    "vigor",
+    "endurance",
+    "vitality",
+    "attunement",
+    "strength",
+    "dexterity",
+    "adaptability",
+    "intelligence",
+    "faith",
+)
+
+
+def ds2_classes() -> dict[int, dict]:
+    """Starting classes with their level and attributes from the vanilla
+    regulation, by stored class id."""
+    from er_save_manager.games.DS2.regulation import Regulation
+    from er_save_manager.games.DS2.save import STARTING_CLASSES
+
+    regulation = Regulation.vanilla()
+    out = {}
+    for class_id, name in STARTING_CLASSES.items():
+        base = regulation.class_base((class_id + 1) * 10)
+        if base is not None:
+            out[class_id] = {"name": name, "level": base.level, **base.stats}
+    return out
+
+
+def ds2_level(options: OfficialOptions) -> int:
+    return _level_from_base(ds2_classes()[options.class_id], options, DS2_STATS)
+
+
+def ds2_problem(options: OfficialOptions) -> str | None:
+    from er_save_manager.games.DS2.save import NAME_MAX_CHARS
+
+    problem = name_problem(options.name.strip(), NAME_MAX_CHARS)
+    if problem:
+        return problem
+    return _stat_problem(options, ds2_classes(), DS2_STATS)
+
+
+def apply_ds2_profile(profile: bytes, options: OfficialOptions) -> bytes:
+    """Profile entry bytes of a .ds2c export with the options written in.
+
+    Soul memory is raised to cover the level-ups, as the stats editor does.
+    """
+    from er_save_manager.games.DS2.appearance import set_gender
+    from er_save_manager.games.DS2.regulation import Regulation
+    from er_save_manager.games.DS2.save import Character
+
+    problem = ds2_problem(options)
+    if problem:
+        raise ValueError(problem)
+    regulation = Regulation.vanilla()
+    char = Character(bytearray(profile), lambda: regulation)
+    char.starting_class = options.class_id
+    char.name = options.name.strip()
+    char.appearance_block = set_gender(char.appearance_block, options.body_type)
+    _apply_ds_appearance("ds2", char, options)
+    char.set_stat("level", ds2_level(options))
+    char.set_attributes({s: options.stats[s] for s in DS2_STATS})
+    char.sync_soul_memory()
+    return bytes(char.raw())
+
+
+def apply_ds2_file(path, options: OfficialOptions) -> None:
+    """Rewrite a .ds2c file with the options written into its profile."""
+    import hashlib
+    import struct
+
+    from er_save_manager.games.DS2.character_ops import (
+        _EXPORT_MAGIC,
+        _EXPORT_VERSION,
+        DS2CharacterOperations,
+    )
+    from er_save_manager.own_writes import atomic_write
+
+    profile, big = DS2CharacterOperations.read_export(str(path))
+    profile = apply_ds2_profile(profile, options)
+    body = (
+        _EXPORT_MAGIC
+        + struct.pack("<II", _EXPORT_VERSION, len(profile))
+        + profile
+        + struct.pack("<I", len(big))
+        + big
+    )
+    atomic_write(str(path), body + hashlib.md5(body).digest())
+
+
+# ----------------------------------------------------------------- DS3 ----
+DS3_STATS = ("vig", "atn", "end", "vit", "str", "dex", "int", "fth", "lck")
+DS3_STAT_NAMES = {
+    "vig": "Vigor",
+    "atn": "Attunement",
+    "end": "Endurance",
+    "vit": "Vitality",
+    "str": "Strength",
+    "dex": "Dexterity",
+    "int": "Intelligence",
+    "fth": "Faith",
+    "lck": "Luck",
+}
+_DS3_RESOURCE_STAT = {"vig": "hp", "atn": "fp", "end": "stamina"}
+# Index = stored body type
+DS_BODY_TYPES = ("Type B", "Type A")
+
+
+def ds3_classes() -> dict[int, dict]:
+    """Vanilla starting classes by stored class index."""
+    from er_save_manager.games.DS3 import catalog
+
+    return {
+        i: {"name": c.name, "level": c.level, **c.stats}
+        for i, c in enumerate(catalog.starting_classes("vanilla"))
+    }
+
+
+def ds3_level(options: OfficialOptions) -> int:
+    return _level_from_base(ds3_classes()[options.class_id], options, DS3_STATS)
+
+
+def ds3_problem(options: OfficialOptions) -> str | None:
+    from er_save_manager.games.DS3.slot import NAME_MAX_CHARS
+
+    problem = name_problem(options.name.strip(), NAME_MAX_CHARS)
+    if problem:
+        return problem
+    return _stat_problem(options, ds3_classes(), DS3_STATS, DS3_STAT_NAMES)
+
+
+def apply_ds3_file(path, options: OfficialOptions) -> None:
+    """Rewrite a .ds3c file with the options written into its slot data."""
+    import hashlib
+    import struct
+
+    from er_save_manager.games.DS3 import catalog
+    from er_save_manager.games.DS3.character_ops import (
+        _ERC_MAGIC,
+        _ERC_VERSION,
+        parse_character_file,
+    )
+    from er_save_manager.games.DS3.slot import DS3Slot
+    from er_save_manager.own_writes import atomic_write
+
+    problem = ds3_problem(options)
+    if problem:
+        raise ValueError(problem)
+    char = DS3Slot(0, parse_character_file(path))
+    char.name = options.name.strip()
+    char.starting_class = options.class_id
+    char.body_type = options.body_type
+    _apply_ds_appearance("ds3", char, options)
+    # Base max HP, FP and stamina from the vanilla curves for the attribute
+    for stat, kind in _DS3_RESOURCE_STAT.items():
+        char.set_base_resource(
+            kind, catalog.base_resource("vanilla", kind, options.stats[stat])
+        )
+    for stat in DS3_STATS:
+        char.set_stat(stat, options.stats[stat])
+    char.level = ds3_level(options)
+    data = bytes(char._data)
+    body = _ERC_MAGIC + struct.pack("<II", _ERC_VERSION, len(data)) + data
+    atomic_write(str(path), body + hashlib.md5(body).digest())
+
+
+# ----------------------------------------------------------------- DSR ----
+DSR_STATS = ("vit", "atn", "end", "str", "dex", "int", "fth", "res")
+DSR_STAT_NAMES = {
+    "vit": "Vitality",
+    "atn": "Attunement",
+    "end": "Endurance",
+    "str": "Strength",
+    "dex": "Dexterity",
+    "int": "Intelligence",
+    "fth": "Faith",
+    "res": "Resistance",
+}
+
+
+def dsr_classes() -> dict[int, dict]:
+    """Starting classes by stored class id."""
+    from er_save_manager.games.DSR.save import (
+        _CLASS_BASE_STATS,
+        DSRClass,
+        class_base_stats,
+    )
+
+    return {
+        int(c): {
+            "name": c.name,
+            "level": _CLASS_BASE_STATS[int(c)][0],
+            **class_base_stats(int(c)),
+        }
+        for c in DSRClass
+    }
+
+
+def dsr_level(options: OfficialOptions) -> int:
+    return _level_from_base(dsr_classes()[options.class_id], options, DSR_STATS)
+
+
+def dsr_problem(options: OfficialOptions) -> str | None:
+    from er_save_manager.games.DSR.save import NAME_MAX_CHARS
+
+    problem = name_problem(options.name.strip(), NAME_MAX_CHARS)
+    if problem:
+        return problem
+    return _stat_problem(options, dsr_classes(), DSR_STATS, DSR_STAT_NAMES)
+
+
+def apply_dsr_file(path, options: OfficialOptions) -> None:
+    """Rewrite a .dsrc file with the options written into its slot data."""
+    import hashlib
+    import struct
+
+    from er_save_manager.games.DSR.character_ops import (
+        _ERC_MAGIC,
+        _ERC_VERSION,
+        read_character_file,
+    )
+    from er_save_manager.games.DSR.save import DSRCharacter
+    from er_save_manager.own_writes import atomic_write
+
+    problem = dsr_problem(options)
+    if problem:
+        raise ValueError(problem)
+    char = DSRCharacter(_data=bytearray(read_character_file(path)))
+    char.name = options.name.strip()
+    char.player_class = options.class_id
+    char.body_type = options.body_type
+    _apply_ds_appearance("ds1", char, options)
+    for stat in DSR_STATS:
+        char.set_stat(stat, options.stats[stat])
+    char.level = dsr_level(options)
+    data = bytes(char._data)
+    body = _ERC_MAGIC + struct.pack("<II", _ERC_VERSION, len(data)) + data
+    atomic_write(str(path), body + hashlib.md5(body).digest())
+
+
+def _apply_ds_appearance(game: str, char, options: OfficialOptions) -> None:
+    if options.appearance is not None:
+        _ds_appearance_class(game).from_json(options.appearance).apply_to(char)
+
+
+_FILE_WRITERS = {"ds1": apply_dsr_file, "ds2": apply_ds2_file, "ds3": apply_ds3_file}
+
+
+def apply_file(game: str, path, options: OfficialOptions) -> None:
+    """Write the options into a downloaded character file of a DS game."""
+    writer = _FILE_WRITERS.get(game)
+    if writer is None:
+        raise ValueError(f"No official characters for {game}")
+    writer(path, options)
+
+
+def _level_from_base(base: dict, options: OfficialOptions, stats) -> int:
+    return base["level"] + sum(options.stats[s] - base[s] for s in stats)
+
+
+def _stat_problem(
+    options: OfficialOptions,
+    classes: dict[int, dict],
+    stats: tuple[str, ...],
+    names: dict[str, str] | None = None,
+) -> str | None:
+    def label(stat: str) -> str:
+        return (names or {}).get(stat, stat.capitalize())
+
+    if options.class_id not in classes:
+        return "Pick a starting class."
+    if options.body_type not in (0, 1):
+        return "Pick a body type."
+    base = classes[options.class_id]
+    low = [
+        f"{label(s)}: minimum {base[s]}"
+        for s in stats
+        if options.stats.get(s, 0) < base[s]
+    ]
+    if low:
+        return f"Below the {base['name']} minimum:\n" + "\n".join(low)
+    high = [label(s) for s in stats if options.stats[s] > MAX_STAT]
+    if high:
+        return f"Above {MAX_STAT}: {', '.join(high)}"
+    return None

@@ -98,7 +98,7 @@ class AppearanceAdapter(BrowserAdapter):
     # appearances belong to a character picked from a list
     slot_radios = True
     target_label = "Preset slot:"
-    target_width = 110
+    target_width = 140
     apply_text = "Apply to Slot"
     contribute_slot_title = "1) Select appearance preset slot"
     slot_hint = "Slots from the in-game 'Detailed Appearance' menu"
@@ -146,6 +146,15 @@ class AppearanceAdapter(BrowserAdapter):
         """Write the appearance into the save; False when nothing was written."""
         raise NotImplementedError
 
+    def target_labels(self) -> list[str]:
+        """Labels of the apply target dropdown."""
+        return self.slot_labels()
+
+    def stage_current_face(self, appearance: dict[str, Any], name: str) -> bool:
+        """Stage the appearance onto the selected character; False when
+        nothing was staged. Only games with a current_face_label use it."""
+        raise NotImplementedError
+
     # ---------------------- Index ----------------------
     def fetch_entries(self) -> list[dict[str, Any]]:
         index = self.manager.fetch_index(force_refresh=True)
@@ -191,7 +200,7 @@ class AppearanceAdapter(BrowserAdapter):
         ctk.CTkLabel(slot_frame, text=self.target_label, font=ds.FONT).pack(
             side=ctk.LEFT, padx=(0, 8)
         )
-        labels = self.slot_labels()
+        labels = self.target_labels()
         self.target_slot_var = ctk.StringVar(value=labels[0] if labels else "")
         patch_combo_scroll(
             ctk.CTkComboBox(
@@ -377,19 +386,27 @@ class AppearanceAdapter(BrowserAdapter):
         preset = self.browser.current
         if not preset:
             return
-        target_slot = self._slot_index(self.target_slot_var)
+        to_face = (
+            self.current_face_label is not None
+            and self.target_slot_var.get() == self.current_face_label
+        )
+        target_slot = None if to_face else self._slot_index(self.target_slot_var)
         name = preset.get("name", "preset")
 
-        if not self.save_loaded() or target_slot is None:
+        if not self.save_loaded() or (target_slot is None and not to_face):
             notify(self.dialog, "No save file loaded", "warning")
             return
 
-        if not CTkMessageBox.askyesno(
-            "Apply Preset", self.apply_prompt(name, target_slot), parent=self.dialog
-        ):
-            return
-        if not guard_before_write("apply the preset"):
-            return
+        # Staging the face writes nothing until Apply All
+        if not to_face:
+            if not CTkMessageBox.askyesno(
+                "Apply Preset",
+                self.apply_prompt(name, target_slot),
+                parent=self.dialog,
+            ):
+                return
+            if not guard_before_write("apply the preset"):
+                return
         try:
             preset_id = preset.get("id", "")
             preset_data = self.manager.get_cached_preset(preset_id)
@@ -415,18 +432,23 @@ class AppearanceAdapter(BrowserAdapter):
                 )
                 return
 
-            # Applying pending edits reloads the save
-            if not self.save_loaded():
-                return
-            if not self.write_slot(appearance, target_slot):
-                return
+            if to_face:
+                if not self.stage_current_face(appearance, name):
+                    return
+            else:
+                # Applying pending edits reloads the save
+                if not self.save_loaded():
+                    return
+                if not self.write_slot(appearance, target_slot):
+                    return
 
             if preset_id:
                 self.metrics.record_download(self.metrics_id(preset_id))
                 self.browser.update_metrics(preset_id)
                 self.browser.preview(preset)
 
-            notify(self.dialog, self.applied_text(name, target_slot), "success")
+            if not to_face:
+                notify(self.dialog, self.applied_text(name, target_slot), "success")
 
         except Exception as exc:  # pragma: no cover - UI path
             CTkMessageBox.showerror(
@@ -791,10 +813,20 @@ class ERAppearanceAdapter(AppearanceAdapter):
     def read_current_face(self) -> dict[str, Any] | None:
         return self.appearance_tab.current_face_dict()
 
+    def target_labels(self) -> list[str]:
+        return [self.current_face_label, *self.slot_labels()]
+
     def appearance_problem(self, appearance: Any) -> str | None:
         from er_save_manager.parser.character_presets import FacePreset
 
         return FacePreset.dict_problem(appearance)
+
+    def stage_current_face(self, appearance: dict[str, Any], name: str) -> bool:
+        from er_save_manager.parser.character_presets import FacePreset
+
+        return self.appearance_tab.stage_face(
+            FacePreset.from_dict(appearance), f"'{name}'", self.dialog
+        )
 
     def apply_prompt(self, name: str, slot: int) -> str:
         # Presets live in USER_DATA_10 and are shared by every character

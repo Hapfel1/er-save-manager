@@ -5,7 +5,8 @@ Apply All.
 Bonfires (data/bonfires.json, named by their map's place names) are lit and
 kindled by their record in the visited maps' object data (see
 save.BONFIRE_RECORD_TYPE); bonfires in maps the character has not visited have
-no record yet.
+no record yet. Teleport moves the character to a bonfire's respawn point
+in any map (see DSRCharacter.teleport_to_bonfire).
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ from pathlib import Path
 
 import customtkinter as ctk
 
-from er_save_manager.games.DSR.save import BONFIRE_LIT_LEVEL
+from er_save_manager.games.DSR.character_ops import sync_dir_location
+from er_save_manager.games.DSR.save import BONFIRE_LIT_LEVEL, RESPAWN_FROM_BONFIRE
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import (
@@ -64,6 +66,8 @@ class DSRWorldStateTab:
         # Bonfire row -> staged kindle value, only for rows that differ from
         # the save
         self._staged: dict[int, int] = {}
+        # Bonfire row of the staged teleport
+        self._teleport: int | None = None
         self._bonfires = json.loads(
             (Path(__file__).parent / "data" / "bonfires.json").read_text(
                 encoding="utf-8"
@@ -99,7 +103,9 @@ class DSRWorldStateTab:
                 "Lit bonfires are warp destinations once warping is unlocked. "
                 "Bonfires in maps not visited yet cannot be lit here. "
                 "Double-click toggles lit; Set Kindle Level sets the Estus "
-                "a rest refills. Apply All writes the changes."
+                "a rest refills. Teleport to Selected moves the character to "
+                "a lit bonfire and makes it the last rested bonfire. Apply All "
+                "writes the changes."
             ),
             wraplength=680,
             justify="left",
@@ -108,7 +114,7 @@ class DSRWorldStateTab:
         ).pack(anchor="w", padx=14, pady=(0, 6))
         tree_frame, self._bonfire_tree = ds.themed_tree(
             bonfire_card,
-            columns=("name", "state"),
+            columns=("name", "map", "state"),
             show="headings",
             height=12,
             selectmode="extended",
@@ -116,16 +122,18 @@ class DSRWorldStateTab:
         tree_frame.pack(fill="x", padx=14, pady=(0, 6))
         add_tooltip(self._bonfire_tree, MULTI_SELECT_TIP)
         self._bonfire_tree.heading("name", text="Bonfire")
+        self._bonfire_tree.heading("map", text="Map")
         self._bonfire_tree.heading("state", text="State")
         self._bonfire_tree.column("name", width=360, anchor="w")
+        self._bonfire_tree.column("map", width=80, anchor="center", stretch=False)
         self._bonfire_tree.column("state", width=150, anchor="center", stretch=False)
         for i, bonfire in enumerate(self._bonfires):
             self._bonfire_tree.insert(
-                "", "end", iid=str(i), values=(bonfire["name"], "--")
+                "", "end", iid=str(i), values=(bonfire["name"], bonfire["map"], "--")
             )
         self._bonfire_tree.bind("<Double-1>", self._on_bonfire_double_click)
         actions = ctk.CTkFrame(bonfire_card, fg_color="transparent")
-        actions.pack(fill="x", padx=14, pady=(0, 12))
+        actions.pack(fill="x", padx=14, pady=(0, 6))
         for text, rows, lit in (
             ("Light Selected", None, True),
             ("Unlight Selected", None, False),
@@ -161,6 +169,19 @@ class DSRWorldStateTab:
         )
         kindle_combo.pack(side="right", padx=(0, 6))
         patch_combo_scroll(kindle_combo)
+
+        teleport_row = ctk.CTkFrame(bonfire_card, fg_color="transparent")
+        teleport_row.pack(fill="x", padx=14, pady=(0, 12))
+        self._location_var = tk.StringVar(value="")
+        ctk.CTkLabel(teleport_row, textvariable=self._location_var, anchor="w").pack(
+            side="left", fill="x", expand=True
+        )
+        ctk.CTkButton(
+            teleport_row,
+            text="Teleport to Selected",
+            width=160,
+            command=self._stage_teleport,
+        ).pack(side="right")
 
         # --- NG+ section, above the long bonfire list ---
         ng_card = ctk.CTkFrame(scroll, corner_radius=10)
@@ -204,6 +225,19 @@ class DSRWorldStateTab:
             )
             self._register_pending(
                 PendingPage(
+                    "Teleport",
+                    lambda: int(
+                        self._teleport is not None and self._char() is not None
+                    ),
+                    self._prepare_teleport,
+                    self._discard_teleport,
+                    details=self._teleport_details,
+                    claims=self._teleport_claims,
+                    drop_claims=lambda _keys: self._discard_teleport(),
+                )
+            )
+            self._register_pending(
+                PendingPage(
                     "Bonfires",
                     lambda: len(self._staged) if self._char() is not None else 0,
                     self._prepare_bonfires,
@@ -235,6 +269,7 @@ class DSRWorldStateTab:
             slot_idx = -1
         if slot_idx != self._current_slot:
             self._staged.clear()
+            self._teleport = None
         self._current_slot = slot_idx
         self._ng_tracker.clear()
         self._drop_applied()
@@ -258,7 +293,10 @@ class DSRWorldStateTab:
         char = self._char()
         if char is None:
             self._staged.clear()
+            self._teleport = None
             return
+        if self._teleport is not None and self._at_bonfire(char, self._teleport):
+            self._teleport = None
         for row, level in list(self._staged.items()):
             if self._saved_level(char, row) in (level, None):
                 del self._staged[row]
@@ -273,6 +311,7 @@ class DSRWorldStateTab:
         for i in range(len(self._bonfires)):
             state = "--" if char is None else self._row_state(char, i)
             self._bonfire_tree.set(str(i), "state", state)
+        self._location_var.set(self._location_text(char))
         if char is None:
             self._ng_current_var.set("--")
             self._ng_tracker.clear()
@@ -281,6 +320,114 @@ class DSRWorldStateTab:
         if not self._ng_tracker.changes():
             self._ng_var.set(str(char.ng_plus))
             self._ng_tracker.mark_clean()
+
+    # --- Teleport ------------------------------------------------------------ #
+
+    def _map_text(self, char) -> str | None:
+        map_id = char.map_id()
+        return None if map_id is None else f"m{map_id[0]:02}_{map_id[1]:02}"
+
+    def _respawn_row(self, char) -> int | None:
+        try:
+            respawn = char.respawn_point
+        except ValueError:
+            return None
+        return next(
+            (
+                i
+                for i, b in enumerate(self._bonfires)
+                if b["entity"] + RESPAWN_FROM_BONFIRE == respawn
+            ),
+            None,
+        )
+
+    def _at_bonfire(self, char, row: int) -> bool:
+        bonfire = self._bonfires[row]
+        try:
+            pos = char.position()
+        except ValueError:
+            return False
+        return (
+            self._map_text(char) == bonfire["map"]
+            and self._respawn_row(char) == row
+            and all(
+                abs(a - b) < 1e-3
+                for a, b in zip(
+                    pos, (*bonfire["position"], bonfire["angle"]), strict=True
+                )
+            )
+        )
+
+    def _location_text(self, char) -> str:
+        if char is None:
+            return ""
+        map_text = self._map_text(char) or "unknown"
+        row = self._respawn_row(char)
+        last = "none" if row is None else self._bonfires[row]["name"]
+        text = f"Current map: {map_text}. Last rested: {last}."
+        if self._teleport is not None:
+            text += f" Teleport to {self._bonfires[self._teleport]['name']} *"
+        return text
+
+    def _stage_teleport(self) -> None:
+        rows = [int(i) for i in self._bonfire_tree.selection()]
+        if len(rows) != 1:
+            notify(self.parent, "Select one bonfire to teleport to.", "warning")
+            return
+        char = self._char()
+        if char is None:
+            notify(self.parent, "No character loaded.", "warning")
+            return
+        self._teleport = None if self._at_bonfire(char, rows[0]) else rows[0]
+        claim("Teleport", self._teleport_bits())
+        self._location_var.set(self._location_text(char))
+        if self._teleport is None:
+            self._show_toast("Nothing to change, already at this bonfire.")
+
+    def _teleport_bits(self) -> set:
+        char = self._char()
+        try:
+            return set() if char is None else char.position_bits()
+        except ValueError:
+            return set()
+
+    def _teleport_claims(self) -> set:
+        return self._teleport_bits() if self._teleport is not None else set()
+
+    def _teleport_details(self):
+        char = self._char()
+        if char is None or self._teleport is None:
+            return []
+        try:
+            x, y, z, _angle = char.position()
+        except ValueError:
+            return []
+        bonfire = self._bonfires[self._teleport]
+        return [
+            (
+                "Position",
+                f"{self._map_text(char) or 'unknown'}: {x:.1f}, {y:.1f}, {z:.1f}",
+                f"{bonfire['map']}: {bonfire['name']}",
+            )
+        ]
+
+    def _discard_teleport(self) -> None:
+        self._teleport = None
+        self._location_var.set(self._location_text(self._char()))
+
+    def _prepare_teleport(self):
+        char = self._char()
+        if char is None or self._teleport is None:
+            raise StageError("No character loaded.")
+        bonfire = self._bonfires[self._teleport]
+        save = self._get_dsr_save()
+        slot = self._current_slot
+
+        def commit() -> None:
+            char.teleport_to_bonfire(bonfire)
+            sync_dir_location(save, slot, bonfire["place"])
+
+        return commit
 
     def _on_bonfire_double_click(self, event) -> None:
         row = self._bonfire_tree.identify_row(event.y)
