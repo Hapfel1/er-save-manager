@@ -202,6 +202,7 @@ class SaveManagerGUI:
 
         # DSR-specific parsed save (separate from ER save_file)
         self.dsr_save = None
+        self.sekiro_save = None
         self.ds3_save = None
         self.ds2_save = None
         self._nr_save: NightreignSave | None = None
@@ -1231,6 +1232,7 @@ class SaveManagerGUI:
         save = {
             "dark_souls_3": self.ds3_save,
             "dark_souls_remastered": self.dsr_save,
+            "sekiro": self.sekiro_save,
         }.get(game)
         if save is not None:
             return [
@@ -1330,6 +1332,7 @@ class SaveManagerGUI:
             "dark_souls_remastered": self.dsr_save,
             "dark_souls_2": self.ds2_save,
             "nightreign": self._nr_save,
+            "sekiro": self.sekiro_save,
         }.get(self.active_game)
 
     def _pending_backup(self, slot: int, changes: str) -> None:
@@ -1387,6 +1390,8 @@ class SaveManagerGUI:
                 self._load_ds2_save(path)
             elif self.active_game == "nightreign":
                 self._load_nr_save(path)
+            elif self.active_game == "sekiro":
+                self._load_non_er_save(path)
         finally:
             self._guard_bypass = False
 
@@ -1428,6 +1433,7 @@ class SaveManagerGUI:
         # Null out all tab references so _finalize_save_load doesn't call methods
         # on widgets that are about to be destroyed.
         self.dsr_save = None
+        self.sekiro_save = None
         self.ds3_save = None
         self.ds2_save = None
         self._nr_save = None
@@ -1450,6 +1456,9 @@ class SaveManagerGUI:
             "dsr_world_tab",
             "dsr_flags_tab",
             "dsr_char_mgmt_tab",
+            "sekiro_char_mgmt_tab",
+            "sekiro_inspector_tab",
+            "sekiro_editor_tab",
             "ds3_inspector_tab",
             "ds3_editor_tab",
             "ds3_appearance_tab",
@@ -2011,6 +2020,56 @@ class SaveManagerGUI:
                 steamid_tab.setup_ui,
                 lambda: steamid_tab.set_active_profile(profile.name),
             )
+
+        if profile.key == "sekiro":
+            from er_save_manager.games.Sekiro.character_management_tab import (
+                SekiroCharacterManagementTab,
+            )
+            from er_save_manager.games.Sekiro.inspector_tab import SekiroInspectorTab
+            from er_save_manager.games.Sekiro.inventory_tab import SekiroInventoryTab
+
+            self.notebook.add("Save Inspector")
+            self.sekiro_inspector_tab = SekiroInspectorTab(
+                self.notebook.tab("Save Inspector"),
+                get_save=lambda: self.sekiro_save,
+                on_slot_selected=self._open_in_editor,
+            )
+            self._build_tab("Save Inspector", self.sekiro_inspector_tab.setup_ui)
+
+            self.notebook.add("Character Management")
+            self.sekiro_char_mgmt_tab = SekiroCharacterManagementTab(
+                self.notebook.tab("Character Management"),
+                get_save=lambda: self.sekiro_save,
+                get_save_path=lambda: self.save_path,
+                reload_callback=self.load_save,
+                show_toast=self.show_toast,
+                is_game_running=lambda: (
+                    not self.settings.get("skip_game_running_check", False)
+                    and self.is_game_running(profile.process_name)
+                ),
+            )
+            self._build_tab("Character Management", self.sekiro_char_mgmt_tab.setup_ui)
+
+            self.notebook.add("Character Editor")
+            self.sekiro_editor_tab = CharacterPagesTab(
+                self.notebook.tab("Character Editor"),
+                "Character Editor",
+                [
+                    (
+                        "Inventory",
+                        lambda p: SekiroInventoryTab(
+                            p,
+                            get_save=lambda: self.sekiro_save,
+                            get_save_path=lambda: self.save_path,
+                            show_toast=self.show_toast,
+                        ),
+                    )
+                ],
+            )
+            self._build_tab("Character Editor", self.sekiro_editor_tab.setup_steps)
+            self._character_tabs = {
+                "Character Editor": self.sekiro_editor_tab.load_slot,
+            }
 
         if profile.key == "dark_souls_remastered":
             from er_save_manager.games.DSR.appearance_tab import DSRAppearanceTab
@@ -3020,10 +3079,31 @@ class SaveManagerGUI:
             if not self._handle_game_running_dialog(profile):
                 return
 
+        sekiro_save = None
+        if self.active_game == "sekiro":
+            from er_save_manager.games.Sekiro.save import SekiroSave
+
+            try:
+                sekiro_save = SekiroSave.from_file(save_path)
+            except Exception as e:
+                CTkMessageBox.showerror(
+                    "Load Failed",
+                    f"Failed to load Sekiro save:\n{e}",
+                    parent=self.root,
+                )
+                return
+
         self.save_path = Path(save_path)
         self.save_file = None
         self._update_watched_mtime()
         self._start_file_watcher()
+        if self.active_game == "sekiro":
+            self.sekiro_save = sekiro_save
+            for attr in ("sekiro_inspector_tab", "sekiro_char_mgmt_tab"):
+                tab = getattr(self, attr, None)
+                if tab is not None:
+                    tab.refresh()
+            self._refresh_character_bar()
         self.status_var.set(f"Selected: {os.path.basename(save_path)}")
         self.show_toast(
             f"Save file loaded: {os.path.basename(save_path)}", duration=2500
@@ -3091,6 +3171,9 @@ class SaveManagerGUI:
             return
         if self.active_game == "nightreign" and _NR_AVAILABLE:
             self._load_nr_save(save_path)
+            return
+        if self.active_game == "sekiro":
+            self._load_non_er_save(save_path)
             return
 
         self.status_var.set("Loading save file...")

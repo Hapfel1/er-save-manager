@@ -65,6 +65,7 @@ pyinstaller --clean --noconfirm \
     --add-data src/er_save_manager/fixes/EventFlagBits.bin:er_save_manager/fixes \
     --add-data src/er_save_manager/games/DSR/data:er_save_manager/games/DSR/data \
     --add-data src/er_save_manager/games/DS3/data:er_save_manager/games/DS3/data \
+    --add-data src/er_save_manager/games/Sekiro/data:er_save_manager/games/Sekiro/data \
     --add-data src/er_save_manager/games/NR/data:er_save_manager/games/NR/data \
     --add-data src/er_save_manager/games/DS2/data:er_save_manager/games/DS2/data \
     --collect-data customtkinterthemes \

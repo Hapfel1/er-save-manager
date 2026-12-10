@@ -128,6 +128,7 @@ include_files = [
     ),
     ("src/er_save_manager/games/DSR/data/", "er_save_manager/games/DSR/data/"),
     ("src/er_save_manager/games/DS3/data/", "er_save_manager/games/DS3/data/"),
+    ("src/er_save_manager/games/Sekiro/data/", "er_save_manager/games/Sekiro/data/"),
     ("src/er_save_manager/games/NR/data/", "er_save_manager/games/NR/data/"),
     ("src/er_save_manager/games/DS2/data/", "er_save_manager/games/DS2/data/"),
 ]
