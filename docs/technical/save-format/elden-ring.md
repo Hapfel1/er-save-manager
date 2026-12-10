@@ -712,6 +712,7 @@ A block that is not in the tree has no storage, and setting a flag there does no
 | 9420, 9421, 9430-9433 | face param overrides (see [FaceData](#appearance-facedata)) |
 | 82001 | Underground entered; the map menu offers the Underground map only once it is set |
 | 62002, 82002 | Realm of Shadow entered; the map menu offers the Realm of Shadow map only once they are set |
+| 300, 301, 302, 118 | Erdtree burn. common.emevd event 900 runs when 9116 (Maliketh defeated) is on and 118 off: it sets 300, 301 and 71300 (Maliketh grace), clears 302 and the Royal Capital graces 71100-71110, warps to m11_05 and then sets 118. A save with 9116 on and 118 off loads into the burn warp |
 | 9800-9809 | exactly one is set, picked at random by common.emevd event 980; used to choose between alternative NPC placements |
 | WorldMapPieceParam `openEventFlagId` (62004-62012, 62020-62084) | map piece revealed on the map menu (see [map pieces](#menusaveload-variable)) |
 
