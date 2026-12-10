@@ -123,11 +123,17 @@ def test_ds3_dsr_files_written(tmp_path):
     char = DS3Slot(0, parse_character_file(ds3))
     assert (char.body_type, char.face_block[-1]) == (1, 7)
 
+    from er_save_manager.games.DSR.save import FLAG_SEARCH_START
+
     dsr = tmp_path / "o.dsrc"
-    _ds_file(dsr, b"DSRC", bytes(SLOT_DATA_SIZE))
+    data = bytearray(SLOT_DATA_SIZE)
+    # Flag array record, so flags can be written
+    record = FLAG_SEARCH_START + 0x1000
+    data[record : record + 10] = bytes.fromhex("ffffffff123456000008")
+    _ds_file(dsr, b"DSRC", bytes(data))
     pyro = official.dsr_classes()[7]
     stats = {s: pyro[s] for s in official.DSR_STATS}
-    options = OfficialOptions("Kirin", 7, 1, dict(stats, int=20))
+    options = OfficialOptions("Kirin", 7, 1, dict(stats, int=20), lordvessel=True)
     assert "Intelligence: minimum" in official.dsr_problem(
         OfficialOptions("Kirin", 7, 1, dict(stats, int=1))
     )
@@ -135,6 +141,8 @@ def test_ds3_dsr_files_written(tmp_path):
     char = DSRCharacter(_data=bytearray(read_character_file(dsr)))
     assert (char.name, int(char.player_class), char.body_type) == ("Kirin", 7, 1)
     assert char.level == pyro["level"] + 20 - pyro["int"]
+    assert char.get_flag(11800100) and char.get_flag(710)
+    assert [f for f in official.DSR_FRAMPT_STATES if char.get_flag(f)] == [1644]
 
     entry = {"erc_url": "a.erc", "variants": {"alive": "b.erc"}}
     assert official.has_alive_variant(entry)

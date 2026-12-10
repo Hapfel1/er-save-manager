@@ -191,6 +191,16 @@ def ask_options(
             anchor="w",
         ).grid(row=5, column=1, sticky="w")
 
+    lordvessel_var = tk.BooleanVar(value=True)
+    if game == "ds1":
+        row_label(6, "Lordvessel:")
+        ctk.CTkCheckBox(
+            form,
+            text="Placed at Firelink (bonfire warping)",
+            variable=lordvessel_var,
+            font=ds.FONT,
+        ).grid(row=6, column=1, sticky="w", pady=4)
+
     box = ds.box(main, pady=(12, 0))
     stat_vars: dict[str, tk.StringVar] = {}
     min_labels: dict[str, ctk.CTkLabel] = {}
@@ -240,6 +250,7 @@ def ask_options(
             spec.body_types.index(body_var.get()),
             stats,
             bosses_alive=boss_var.get() == BOSS_STATES[1],
+            lordvessel=game == "ds1" and lordvessel_var.get(),
             appearance=chosen["appearance"],
         )
 

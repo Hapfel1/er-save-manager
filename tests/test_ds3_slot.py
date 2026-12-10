@@ -144,6 +144,12 @@ def test_event_flags(slot, slot_bytes):
     assert all(DS3Slot.flag_stored(f) for f in infos)
     assert not DS3Slot.flag_stored(99999999)
     assert not DS3Slot.flag_stored(-1)
+    # Item pickup flags: map block + 66 (High Wall block 3, global block 0)
+    assert DS3Slot.flag_stored(53000130) and DS3Slot.flag_stored(50002000)
+    assert not DS3Slot.flag_stored(53400040)
+    claymore, _ = slot._flag_pos(53000130)
+    high_wall, _ = slot._flag_pos(13000130)
+    assert claymore - high_wall == 66 * 1280
 
 
 def test_gestures(slot):

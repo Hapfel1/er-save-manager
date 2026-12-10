@@ -41,6 +41,8 @@ class OfficialOptions:
     body_type: int
     stats: dict[str, int] = field(default_factory=dict)
     bosses_alive: bool = False
+    # DSR: the Lordvessel placed at Firelink, which opens bonfire warping
+    lordvessel: bool = False
     # "appearance" of a community preset's data, None keeps the file's own
     appearance: dict | None = None
 
@@ -378,6 +380,14 @@ def dsr_problem(options: OfficialOptions) -> str | None:
     return _stat_problem(options, dsr_classes(), DSR_STATS, DSR_STAT_NAMES)
 
 
+# Lordvessel obtained, Lordvessel placed (Firelink altar event)
+DSR_LORDVESSEL_FLAGS = (710, 11800100)
+# Kingseeker Frampt's state flags, one set at a time; 1644 = after the
+# Lordvessel is placed
+DSR_FRAMPT_STATES = range(1640, 1650)
+DSR_FRAMPT_PLACED = 1644
+
+
 def apply_dsr_file(path, options: OfficialOptions) -> None:
     """Rewrite a .dsrc file with the options written into its slot data."""
     import hashlib
@@ -402,6 +412,11 @@ def apply_dsr_file(path, options: OfficialOptions) -> None:
     for stat in DSR_STATS:
         char.set_stat(stat, options.stats[stat])
     char.level = dsr_level(options)
+    if options.lordvessel:
+        for flag in DSR_LORDVESSEL_FLAGS:
+            char.set_flag(flag, True)
+        for flag in DSR_FRAMPT_STATES:
+            char.set_flag(flag, flag == DSR_FRAMPT_PLACED)
     data = bytes(char._data)
     body = _ERC_MAGIC + struct.pack("<II", _ERC_VERSION, len(data)) + data
     atomic_write(str(path), body + hashlib.md5(body).digest())
