@@ -558,6 +558,7 @@ class CharacterAdapter(BrowserAdapter):
             f"100% Character ({edition})" if edition else "100% Character",
             body if body in (0, 1) else 0,
             official.has_alive_variant(character),
+            official.has_variant(character, "preburn"),
         )
 
     def apply_official(self, slot: int, options) -> None:

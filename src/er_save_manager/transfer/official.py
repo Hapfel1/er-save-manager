@@ -4,7 +4,8 @@ An official character ships with a placeholder name, class and stats. The
 download dialog collects a name, class, body type, attributes, boss state
 and a community appearance preset; level follows from the attributes as in
 the stats editor. Each entry holds one file with every boss defeated and
-may list a second one with the bosses alive under variants["alive"].
+may list more under variants: "alive" with the bosses alive, and for ER
+"preburn" with the bosses defeated up to Maliketh, before the Erdtree burns.
 """
 
 from __future__ import annotations
@@ -43,6 +44,8 @@ class OfficialOptions:
     bosses_alive: bool = False
     # DSR: the Lordvessel placed at Firelink, which opens bonfire warping
     lordvessel: bool = False
+    # ER with bosses defeated: False picks the file from before the burn
+    erdtree_burned: bool = True
     # "appearance" of a community preset's data, None keeps the file's own
     appearance: dict | None = None
 
@@ -90,16 +93,23 @@ def _ds_appearance_class(game: str):
 
 
 def file_url(entry: dict, url_field: str, options: OfficialOptions) -> str | None:
-    """Download URL of the file matching the options' boss state."""
+    """Download URL of the file matching the options' boss and Erdtree state."""
+    variants = entry.get("variants")
+    variants = variants if isinstance(variants, dict) else {}
     if options.bosses_alive:
-        variants = entry.get("variants")
-        return variants.get("alive") if isinstance(variants, dict) else None
+        return variants.get("alive")
+    if not options.erdtree_burned:
+        return variants.get("preburn")
     return entry.get(url_field)
 
 
-def has_alive_variant(entry: dict) -> bool:
+def has_variant(entry: dict, name: str) -> bool:
     variants = entry.get("variants")
-    return isinstance(variants, dict) and isinstance(variants.get("alive"), str)
+    return isinstance(variants, dict) and isinstance(variants.get(name), str)
+
+
+def has_alive_variant(entry: dict) -> bool:
+    return has_variant(entry, "alive")
 
 
 # ------------------------------------------------------------------ ER ----

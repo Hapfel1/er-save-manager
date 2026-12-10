@@ -1352,9 +1352,10 @@ class BossStates:
     def kill(self, row_ids: Iterable[int]) -> int:
         """Record a win over the selected bosses still in their arenas, as the
         game does on a kill: defeat count plus one and the defeated flag in
-        both copies, and the map's defeated flag, which keeps the boss out of
-        its arena. Rewards and other effects of the fight are not given.
-        Return how many bosses changed."""
+        both copies, the map's defeated flag, which keeps the boss out of its
+        arena, and a kill count on the fight's boss and enemies, without which
+        the boss model still spawns. Rewards and other effects of the fight
+        are not given. Return how many bosses changed."""
         changed = 0
         for fight in self._selected(row_ids):
             span = self._map_flag_span(fight.killed_flag)
@@ -1367,6 +1368,8 @@ class BossStates:
             for offset, mask in self._global_flag_spans(fight.once_killed_flag):
                 self._data[offset] |= mask
             self._data[span[0]] |= span[1]
+            for kill, _enemy, _state in self._arena_rows(fight):
+                self._data[kill] = self._data[kill] or 1
             changed += 1
         return changed
 

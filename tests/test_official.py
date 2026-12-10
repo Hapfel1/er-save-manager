@@ -144,8 +144,11 @@ def test_ds3_dsr_files_written(tmp_path):
     assert char.get_flag(11800100) and char.get_flag(710)
     assert [f for f in official.DSR_FRAMPT_STATES if char.get_flag(f)] == [1644]
 
-    entry = {"erc_url": "a.erc", "variants": {"alive": "b.erc"}}
+    entry = {"erc_url": "a.erc", "variants": {"alive": "b.erc", "preburn": "c.erc"}}
     assert official.has_alive_variant(entry)
+    assert official.has_variant(entry, "preburn")
     assert official.file_url(entry, "erc_url", options) == "a.erc"
+    options.erdtree_burned = False
+    assert official.file_url(entry, "erc_url", options) == "c.erc"
     options.bosses_alive = True
     assert official.file_url(entry, "erc_url", options) == "b.erc"
