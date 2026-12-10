@@ -513,18 +513,11 @@ class AppearanceTab:
         if self._staged_face is None:
             raise StageError("No preset is staged.")
         slot_idx = self.current_slot
-        label, preset = self._staged_face
-        body = save_file.character_slots[slot_idx].player_game_data.gender
+        _label, preset = self._staged_face
 
         def commit() -> list[str]:
-            character_face.apply_preset(save_file, slot_idx, preset)
+            character_face.apply_preset(save_file, slot_idx, preset, body_type=True)
             self._staged_face = None
-            if preset.get_body_type() != body:
-                kept = "Type A" if body == 1 else "Type B"
-                return [
-                    f"{label} was made on the other body type. "
-                    f"The character keeps body type {kept}, as at a mirror."
-                ]
             return []
 
         return commit

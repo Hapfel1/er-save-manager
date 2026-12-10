@@ -3,8 +3,9 @@
 Applying a saved appearance at a mirror copies the preset's FACE block into
 the slot FaceData and into the slot's ProfileSummary entry. Everything else
 stays: the FaceData marker and override trailer, the padding after the
-FACE block in both copies, and the body type in PlayerGameData and the
-profile (a Type A preset applied to a Type B character leaves it Type B).
+FACE block in both copies, and, unless asked for, the body type in
+PlayerGameData (a mirror leaves a Type B character Type B under a Type A
+preset). The profile's body type follows PlayerGameData on the next write.
 
 A preset stores the FACE block from its magic up to 0x118 bytes; the
 remaining 8 bytes of the 0x120 block are padding the preset slot has no
@@ -79,6 +80,19 @@ def _profile_offset(save: Save, slot_idx: int) -> int | None:
     return base + slot_idx * PROFILE_SIZE + _PROFILE_FACE
 
 
+def _set_body_type(save: Save, slot_idx: int, body_type: int) -> None:
+    slot = save.character_slots[slot_idx]
+    char = slot.player_game_data
+    if char.gender == body_type:
+        return
+    char.gender = body_type
+    buf = BytesIO()
+    char.write(buf)
+    data = buf.getvalue()
+    off = slot.player_game_data_offset
+    save._raw_data[off : off + len(data)] = data
+
+
 def _override_shown(face: bytes) -> bool:
     """True when an override changes the face the load screen draws."""
     return any(
@@ -87,8 +101,11 @@ def _override_shown(face: bytes) -> bool:
     )
 
 
-def apply_preset(save: Save, slot_idx: int, preset: FacePreset) -> None:
-    """Write the preset's face onto the character, as the mirror does."""
+def apply_preset(
+    save: Save, slot_idx: int, preset: FacePreset, body_type: bool = False
+) -> None:
+    """Write the preset's face onto the character, as the mirror does;
+    body_type also gives the character the preset's body type."""
     if preset.is_empty():
         raise ValueError("the preset is empty")
     new = preset_face(preset)
@@ -100,6 +117,9 @@ def apply_preset(save: Save, slot_idx: int, preset: FacePreset) -> None:
         raise ValueError("the character has no face data")
     if isinstance(save._raw_data, bytes):
         save._raw_data = bytearray(save._raw_data)
+
+    if body_type:
+        _set_body_type(save, slot_idx, preset.get_body_type())
 
     face = bytearray(old_slot)
     face[_FACE : _FACE + FACE_SIZE] = new
