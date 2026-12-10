@@ -13,7 +13,8 @@
       606.284
     ],
     "angle": 1.3757,
-    "respawn": false
+    "respawn": false,
+    "place": 4005
   },
   {
     "name": "Cemetery of Ash",
@@ -28,7 +29,8 @@
       -49.58,
       506.985
     ],
-    "angle": -1.9225
+    "angle": -1.9225,
+    "place": 4000
   },
   {
     "name": "Iudex Gundyr",
@@ -43,7 +45,8 @@
       -68.89,
       593.604
     ],
-    "angle": -2.0548
+    "angle": -2.0548,
+    "place": 4000
   },
   {
     "name": "Untended Graves",
@@ -58,7 +61,8 @@
       -62.65,
       519.252
     ],
-    "angle": -2.1148
+    "angle": -2.1148,
+    "place": 4000
   },
   {
     "name": "Champion Gundyr",
@@ -73,7 +77,8 @@
       -68.89,
       593.604
     ],
-    "angle": -2.0548
+    "angle": -2.0548,
+    "place": 4000
   },
   {
     "name": "High Wall of Lothric",
@@ -91,7 +96,8 @@
       41.23,
       -13.09
     ],
-    "angle": 1.6502
+    "angle": 1.6502,
+    "place": 3000
   },
   {
     "name": "Tower on the Wall",
@@ -106,7 +112,8 @@
       33.77,
       66.69
     ],
-    "angle": -2.0209
+    "angle": -2.0209,
+    "place": 3000
   },
   {
     "name": "Vordt of the Boreal Valley",
@@ -121,7 +128,8 @@
       -25.03,
       6.03
     ],
-    "angle": -0.0414
+    "angle": -0.0414,
+    "place": 3000
   },
   {
     "name": "Dancer of the Boreal Valley",
@@ -136,7 +144,8 @@
       -9.84,
       158.02
     ],
-    "angle": -3.0646
+    "angle": -3.0646,
+    "place": 3010
   },
   {
     "name": "Oceiros, the Consumed King",
@@ -151,7 +160,8 @@
       -48.58,
       425.36
     ],
-    "angle": 2.939
+    "angle": 2.939,
+    "place": 3015
   },
   {
     "name": "Lothric Castle",
@@ -166,7 +176,8 @@
       6.05,
       168.64
     ],
-    "angle": 0.3761
+    "angle": 0.3761,
+    "place": 3010
   },
   {
     "name": "Dragon Barracks",
@@ -181,7 +192,8 @@
       26.73,
       135.36
     ],
-    "angle": 1.6884
+    "angle": 1.6884,
+    "place": 3010
   },
   {
     "name": "Dragonslayer Armour",
@@ -196,7 +208,8 @@
       59.84,
       222.81
     ],
-    "angle": 1.2924
+    "angle": 1.2924,
+    "place": 3010
   },
   {
     "name": "Grand Archives",
@@ -211,7 +224,8 @@
       62.89,
       221.61
     ],
-    "angle": 1.3265
+    "angle": 1.3265,
+    "place": 3410
   },
   {
     "name": "Twin Princes",
@@ -226,7 +240,8 @@
       146.18,
       338.56
     ],
-    "angle": -2.1174
+    "angle": -2.1174,
+    "place": 3040
   },
   {
     "name": "Foot of the High Wall",
@@ -241,7 +256,9 @@
       -137.07,
       -484.485
     ],
-    "angle": 0.5341
+    "angle": 0.5341,
+    "load_map": "m31_00",
+    "place": 3100
   },
   {
     "name": "Undead Settlement",
@@ -256,7 +273,8 @@
       -156.52,
       -593.918
     ],
-    "angle": -1.2963
+    "angle": -1.2963,
+    "place": 3100
   },
   {
     "name": "Cliff Underside",
@@ -271,7 +289,8 @@
       -183.03,
       -761.336
     ],
-    "angle": -1.1533
+    "angle": -1.1533,
+    "place": 3100
   },
   {
     "name": "Dilapidated Bridge",
@@ -286,7 +305,8 @@
       -194.89,
       -714.084
     ],
-    "angle": 0.0234
+    "angle": 0.0234,
+    "place": 3100
   },
   {
     "name": "Pit of Hollows",
@@ -301,7 +321,8 @@
       -239.01,
       -962.318
     ],
-    "angle": 0.955
+    "angle": 0.955,
+    "place": 3100
   },
   {
     "name": "Archdragon Peak",
@@ -316,7 +337,8 @@
       20.78,
       119.65
     ],
-    "angle": -2.7342
+    "angle": -2.7342,
+    "place": 3200
   },
   {
     "name": "Dragon-Kin Mausoleum",
@@ -331,7 +353,8 @@
       60.97,
       157.7
     ],
-    "angle": 2.618
+    "angle": 2.618,
+    "place": 3200
   },
   {
     "name": "Great Belfry",
@@ -346,7 +369,8 @@
       77.15,
       371.65
     ],
-    "angle": -0.9833
+    "angle": -0.9833,
+    "place": 3200
   },
   {
     "name": "Nameless King",
@@ -361,7 +385,8 @@
       68.19,
       321.85
     ],
-    "angle": 0.576
+    "angle": 0.576,
+    "place": 3200
   },
   {
     "name": "Road of Sacrifices",
@@ -376,7 +401,8 @@
       -213.71,
       -673.448
     ],
-    "angle": 2.7646
+    "angle": 2.7646,
+    "place": 3300
   },
   {
     "name": "Halfway Fortress",
@@ -391,7 +417,8 @@
       -237.03,
       -559.514
     ],
-    "angle": -2.1597
+    "angle": -2.1597,
+    "place": 3300
   },
   {
     "name": "Crucifixion Woods",
@@ -406,7 +433,8 @@
       -256.84,
       -489.942
     ],
-    "angle": 1.953
+    "angle": 1.953,
+    "place": 3300
   },
   {
     "name": "Crystal Sage",
@@ -421,7 +449,8 @@
       -245.93,
       -424.794
     ],
-    "angle": -0.1023
+    "angle": -0.1023,
+    "place": 3300
   },
   {
     "name": "Farron Keep",
@@ -436,7 +465,8 @@
       -277.83,
       -401.303
     ],
-    "angle": -2.2558
+    "angle": -2.2558,
+    "place": 3300
   },
   {
     "name": "Keep Ruins",
@@ -451,7 +481,8 @@
       -272.28,
       -305.223
     ],
-    "angle": -0.736
+    "angle": -0.736,
+    "place": 3300
   },
   {
     "name": "Farron Keep Perimeter",
@@ -466,7 +497,8 @@
       -260.59,
       -470.221
     ],
-    "angle": -1.3189
+    "angle": -1.3189,
+    "place": 3300
   },
   {
     "name": "Old Wolf of Farron",
@@ -481,7 +513,8 @@
       -254.69,
       -339.059
     ],
-    "angle": 1.9345
+    "angle": 1.9345,
+    "place": 3300
   },
   {
     "name": "Abyss Watchers",
@@ -496,7 +529,8 @@
       -247.29,
       -496.096
     ],
-    "angle": -1.4294
+    "angle": -1.4294,
+    "place": 3300
   },
   {
     "name": "Cathedral of the Deep",
@@ -511,7 +545,8 @@
       -242.11,
       -555.103
     ],
-    "angle": 0.2958
+    "angle": 0.2958,
+    "place": 3500
   },
   {
     "name": "Cleansing Chapel",
@@ -526,7 +561,8 @@
       -205.62,
       -598.3
     ],
-    "angle": -0.5411
+    "angle": -0.5411,
+    "place": 3500
   },
   {
     "name": "Deacons of the Deep",
@@ -541,7 +577,8 @@
       -197.02,
       -627.408
     ],
-    "angle": 1.117
+    "angle": 1.117,
+    "place": 3500
   },
   {
     "name": "Rosaria's Bed Chamber",
@@ -556,7 +593,8 @@
       -172.05,
       -483.585
     ],
-    "angle": 2.5726
+    "angle": 2.5726,
+    "place": 3500
   },
   {
     "name": "Irithyll of the Boreal Valley",
@@ -571,7 +609,8 @@
       -252.19,
       -762.768
     ],
-    "angle": -0.2384
+    "angle": -0.2384,
+    "place": 3700
   },
   {
     "name": "Central Irithyll",
@@ -586,7 +625,8 @@
       -263.35,
       -910.065
     ],
-    "angle": 0.3351
+    "angle": 0.3351,
+    "place": 3700
   },
   {
     "name": "Church of Yorshka",
@@ -601,7 +641,8 @@
       -232.76,
       -1031.985
     ],
-    "angle": 3.1276
+    "angle": 3.1276,
+    "place": 3700
   },
   {
     "name": "Distant Manor",
@@ -616,7 +657,8 @@
       -281.55,
       -936.218
     ],
-    "angle": -0.4402
+    "angle": -0.4402,
+    "place": 3700
   },
   {
     "name": "Pontiff Sulyvahn",
@@ -631,7 +673,8 @@
       -223.76,
       -1184.455
     ],
-    "angle": -0.014
+    "angle": -0.014,
+    "place": 3700
   },
   {
     "name": "Water Reserve",
@@ -646,7 +689,8 @@
       -247.76,
       -1179.203
     ],
-    "angle": -1.5848
+    "angle": -1.5848,
+    "place": 3700
   },
   {
     "name": "Anor Londo",
@@ -661,7 +705,8 @@
       -146.95,
       -1085.142
     ],
-    "angle": -1.5848
+    "angle": -1.5848,
+    "place": 3700
   },
   {
     "name": "Prison Tower",
@@ -676,7 +721,8 @@
       -174.35,
       -1029.122
     ],
-    "angle": -1.5848
+    "angle": -1.5848,
+    "place": 3700
   },
   {
     "name": "Aldrich, Devourer of Gods",
@@ -691,7 +737,8 @@
       -120.56,
       -1078.673
     ],
-    "angle": 1.5568
+    "angle": 1.5568,
+    "place": 3700
   },
   {
     "name": "Catacombs of Carthus",
@@ -706,7 +753,8 @@
       -280.018,
       -503.222
     ],
-    "angle": 1.601
+    "angle": 1.601,
+    "place": 3800
   },
   {
     "name": "High Lord Wolnir",
@@ -721,7 +769,8 @@
       -274.298,
       -697.293
     ],
-    "angle": 0.4177
+    "angle": 0.4177,
+    "place": 3800
   },
   {
     "name": "Abandoned Tomb",
@@ -736,7 +785,8 @@
       -319.088,
       -723.903
     ],
-    "angle": 1.9371
+    "angle": 1.9371,
+    "place": 3800
   },
   {
     "name": "Old King's Antechamber",
@@ -751,7 +801,8 @@
       -339.538,
       -791.702
     ],
-    "angle": -1.9295
+    "angle": -1.9295,
+    "place": 3800
   },
   {
     "name": "Demon Ruins",
@@ -766,7 +817,8 @@
       -331.148,
       -879.908
     ],
-    "angle": -1.9392
+    "angle": -1.9392,
+    "place": 3800
   },
   {
     "name": "Old Demon King",
@@ -781,7 +833,8 @@
       -328.978,
       -962.887
     ],
-    "angle": -0.2449
+    "angle": -0.2449,
+    "place": 3800
   },
   {
     "name": "Irithyll Dungeon",
@@ -796,7 +849,8 @@
       -324.26,
       -880.502
     ],
-    "angle": 1.7226
+    "angle": 1.7226,
+    "place": 3900
   },
   {
     "name": "Profaned Capital",
@@ -811,7 +865,8 @@
       -366.27,
       -737.014
     ],
-    "angle": 1.7675
+    "angle": 1.7675,
+    "place": 3900
   },
   {
     "name": "Yhorm the Giant",
@@ -826,7 +881,8 @@
       -424.86,
       -556.35
     ],
-    "angle": -2.9897
+    "angle": -2.9897,
+    "place": 3900
   },
   {
     "name": "Flameless Shrine",
@@ -841,7 +897,8 @@
       1578.33,
       -304.31
     ],
-    "angle": -2.8828
+    "angle": -2.8828,
+    "place": 4100
   },
   {
     "name": "Kiln of the First Flame",
@@ -856,7 +913,8 @@
       1561.49,
       -29.4
     ],
-    "angle": -2.0141
+    "angle": -2.0141,
+    "place": 4100
   },
   {
     "name": "The First Flame",
@@ -871,7 +929,8 @@
       1578.31,
       -302.74
     ],
-    "angle": -2.8828
+    "angle": -2.8828,
+    "place": 4100
   },
   {
     "name": "Snowfield",
@@ -886,7 +945,8 @@
       20.43,
       -186.07
     ],
-    "angle": 1.1613
+    "angle": 1.1613,
+    "place": 4500
   },
   {
     "name": "Rope Bridge Cave",
@@ -901,7 +961,8 @@
       -2.0,
       -153.28
     ],
-    "angle": 0.6217
+    "angle": 0.6217,
+    "place": 4500
   },
   {
     "name": "Corvian Settlement",
@@ -916,7 +977,8 @@
       -59.68,
       -341.62
     ],
-    "angle": 1.2511
+    "angle": 1.2511,
+    "place": 4500
   },
   {
     "name": "Snowy Mountain Pass",
@@ -931,7 +993,8 @@
       -38.83,
       -402.18
     ],
-    "angle": 0.6843
+    "angle": 0.6843,
+    "place": 4500
   },
   {
     "name": "Ariandel Chapel",
@@ -946,7 +1009,8 @@
       36.68,
       -230.14
     ],
-    "angle": 1.5425
+    "angle": 1.5425,
+    "place": 4500
   },
   {
     "name": "Sister Friede",
@@ -961,7 +1025,8 @@
       27.38,
       -230.08
     ],
-    "angle": -1.5725
+    "angle": -1.5725,
+    "place": 4500
   },
   {
     "name": "Depths of the Painting",
@@ -976,7 +1041,8 @@
       -94.09,
       -275.48
     ],
-    "angle": -2.4293
+    "angle": -2.4293,
+    "place": 4500
   },
   {
     "name": "Champion's Gravetender",
@@ -991,7 +1057,8 @@
       -99.18,
       -330.14
     ],
-    "angle": 1.7099
+    "angle": 1.7099,
+    "place": 4500
   },
   {
     "name": "The Dreg Heap",
@@ -1006,7 +1073,8 @@
       214.63,
       257.3
     ],
-    "angle": 1.3149
+    "angle": 1.3149,
+    "place": 5000
   },
   {
     "name": "Earthen Peak Ruins",
@@ -1021,7 +1089,8 @@
       -42.84,
       87.41
     ],
-    "angle": -1.4151
+    "angle": -1.4151,
+    "place": 5000
   },
   {
     "name": "Within the Earthen Peak Ruins",
@@ -1036,7 +1105,8 @@
       -83.96,
       75.82
     ],
-    "angle": -1.0633
+    "angle": -1.0633,
+    "place": 5000
   },
   {
     "name": "The Demon Prince",
@@ -1051,7 +1121,8 @@
       -325.02,
       65.52
     ],
-    "angle": -1.3319
+    "angle": -1.3319,
+    "place": 5000
   },
   {
     "name": "Mausoleum Lookout",
@@ -1066,7 +1137,8 @@
       -7.41,
       -442.62
     ],
-    "angle": -1.7898
+    "angle": -1.7898,
+    "place": 5100
   },
   {
     "name": "Ringed Inner Wall",
@@ -1081,7 +1153,8 @@
       -41.56,
       -395.24
     ],
-    "angle": -0.0665
+    "angle": -0.0665,
+    "place": 5100
   },
   {
     "name": "Ringed City Streets",
@@ -1096,7 +1169,8 @@
       -114.62,
       -431.47
     ],
-    "angle": 2.4855
+    "angle": 2.4855,
+    "place": 5100
   },
   {
     "name": "Shared Grave",
@@ -1111,7 +1185,8 @@
       -94.18,
       -265.487
     ],
-    "angle": 0.5761
+    "angle": 0.5761,
+    "place": 5100
   },
   {
     "name": "Church of Filianore",
@@ -1126,7 +1201,8 @@
       -51.24,
       -253.88
     ],
-    "angle": -0.1745
+    "angle": -0.1745,
+    "place": 5100
   },
   {
     "name": "Darkeater Midir",
@@ -1141,7 +1217,8 @@
       -272.15,
       -349.42
     ],
-    "angle": -2.9665
+    "angle": -2.9665,
+    "place": 5100
   },
   {
     "name": "Filianore's Rest",
@@ -1156,7 +1233,8 @@
       526.9,
       197.09
     ],
-    "angle": -0.1267
+    "angle": -0.1267,
+    "place": 5110
   },
   {
     "name": "Slave Knight Gael",
@@ -1171,6 +1249,7 @@
       476.23,
       -37.93
     ],
-    "angle": -0.2904
+    "angle": -0.2904,
+    "place": 5110
   }
 ]

@@ -14,6 +14,8 @@ Entry 10 + 0x10A2: 10 entries of 0x22A bytes, one per slot.
 | 0x22 | 4 | level |
 | 0x26 | 4 | play time, seconds (slot play time ms / 1000) |
 | 0x2A | 4 | soul memory |
+| 0x2E | 4 | map key of the map the character is in, as slot header 0x8 |
+| 0x32 | 4 | place name id (PlaceName text) the load screen shows |
 | 0x3A | | copy of the slot's FACE block |
 | 0x136 | 28 | copy of player block 0x248 (arm style and active weapon slots) |
 | 0x152 | 88 | 22 equip slots: (handle & 0xF0000000) \| (item id & 0x7FFFFF), 0 when empty |
@@ -193,13 +195,16 @@ Bit k is the k-th enemy part in that map's MSB, LSB first (byte k // 8, mask 1 <
 
 | Field | Where |
 | --- | --- |
-| JBO record | directly after the CHR block of section 0x40: u32 size, then that many bytes starting with " JBO"; map key (AA << 24 \| BB << 16) at magic + 8 |
+| map | u32 at slot offset 0x8, map key (AA << 24 \| BB << 16) of the map the character is in |
+| JBO record | directly after the CHR block of section 0x40: u32 size, then that many bytes starting with " JBO"; map key of the position's coordinate frame at magic + 8. It differs from the slot map where two maps share a frame (Foot of the High Wall: map m31_00, JBO m30_00) |
 | position | after the JBO record comes a u32 size and that many bytes; f32 x, y, z follow, at section 0x48 offset + 4. Facing angle (radians) at position + 0x14 |
 | last point | u32 9 bytes before the end of section 0x10 (player data) |
 | last point copy | u32 at section 0x58 + 0xA; a Homeward Bone returns here |
 | respawn point | the u32 before the event flag blocks |
 
-A bonfire warp writes the position, the last point (both copies) and the respawn point with the bonfire's spawn point entity. The map key is not changed by a write within the current map.
+A bonfire warp writes the position, the last point (both copies) and the respawn point with the bonfire's spawn point entity. A map change also rewrites the JBO and CHR records with per-map content; a teleport to another map writes the slot map, the directory map and place, and leaves those records as they are.
+
+The place id comes from the collision part under the bonfire object: MSB object part type data +8 is the collision's part index, and collision type data +0x24 is an s16 MapNameID (negative: same id, no area banner; -1: none). Without one the id is area x 100 + block x 10. Firelink Shrine has no collision link and stores 4005.
 
 ---
 

@@ -126,9 +126,11 @@ The CHR block in section 0x40 is followed by the JBO record ([u32 size]
 [b" JBO"][u32][u32 map key, same form as the CHR key]...) and a second
 [u32 size][size bytes] record; section 0x48 starts there with [u32]
 [f32 x, y, z][f32 1.0][f32 0][f32 angle (radians)]. The map key is the map
-the game loads the character into. A map change rewrites the JBO and CHR
-records with per-map content, so only the position within the current map
-is written.
+of the position's coordinate frame. The slot header u32 at 0x8 holds the
+map the character is in, with the same key form; it differs from the JBO
+key where two maps share a frame (Foot of the High Wall: MSB m31_00, JBO
+m30_00). A teleport to another map writes the header map and the position
+and leaves the JBO and CHR records of the previous map as they are.
 The player data section ends with [u32 last point][u8][u32]: the bonfire
 object entity after resting, the MSB spawn point region after a warp.
 Section 0x58 + 0xA holds a copy of it, the Homeward Bone destination. The
@@ -354,6 +356,7 @@ _CHR_END = 0xFFFFFFFF
 
 _JBO_MAGIC = b" JBO"
 _JBO_MAP_KEY = 8  # from the magic
+_LOAD_MAP = 0x8
 _DIR_POSITION = 0x48
 _POSITION_IN_SECTION = 4
 _ANGLE_FROM_POSITION = 0x14
@@ -361,6 +364,12 @@ _LAST_POINT_FROM_PLAYER_END = 9
 # Copy of the last point; a Homeward Bone returns to this one
 _DIR_LAST_POINT_COPY = 0x58
 _LAST_POINT_COPY_IN_SECTION = 0xA
+
+
+def bonfire_map_key(bonfire: dict) -> int:
+    """Map key (area << 24 | block << 16) of the map a bonfire is in."""
+    name = bonfire.get("load_map", bonfire["map"])
+    return int(name[1:3]) << 24 | int(name[4:6]) << 16
 
 
 class LayoutError(Exception):
@@ -886,7 +895,8 @@ class DS3Slot:
 
     def map_id(self) -> tuple[int, int]:
         """(area, block) of the map the character is in."""
-        key = _read_u32(self._data, self._position_offset()[0] + _JBO_MAP_KEY)
+        self._position_offset()
+        key = _read_u32(self._data, _LOAD_MAP)
         return key >> 24, (key >> 16) & 0xFF
 
     def position(self) -> tuple[float, float, float, float]:
@@ -926,13 +936,11 @@ class DS3Slot:
         return _read_u32(self._data, self._respawn_offset())
 
     def teleport_to_bonfire(self, bonfire: dict) -> None:
-        """Place the character at a bonfire's spawn point with the warp
-        fields a bonfire warp leaves. bonfire is a data/bonfires.json entry;
-        its map must be the current map."""
-        area, block = int(bonfire["map"][1:3]), int(bonfire["map"][4:6])
-        if self.map_id() != (area, block):
-            raise ValueError(f"{bonfire['name']} is not in the current map")
+        """Place the character at a bonfire's spawn point, in any map, with
+        the warp fields a bonfire warp leaves. bonfire is a data/bonfires.json
+        entry."""
         self.set_position(*bonfire["position"], bonfire["angle"])
+        _write_u32(self._data, _LOAD_MAP, bonfire_map_key(bonfire))
         _write_u32(self._data, self._last_point_offset(), bonfire["point"])
         _write_u32(self._data, self._last_point_copy_offset(), bonfire["point"])
         if bonfire.get("respawn", True):
@@ -944,6 +952,7 @@ class DS3Slot:
         return [
             (off, 12),
             (off + _ANGLE_FROM_POSITION, 4),
+            (_LOAD_MAP, 4),
             (self._last_point_offset(), 4),
             (self._last_point_copy_offset(), 4),
             (self._respawn_offset(), 4),
