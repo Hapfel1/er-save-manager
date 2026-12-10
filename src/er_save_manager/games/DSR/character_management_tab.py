@@ -18,6 +18,7 @@ from .save import CHARACTER_SLOTS, DSRSave
 class DSRCharacterManagementTab(CharacterManagementTabBase):
     GAME_KEY = "dark_souls_remastered"
     GAME_NAME = "Dark Souls Remastered"
+    SETS_IN_USE_FLAG = True
     CHARACTER_SLOTS = CHARACTER_SLOTS
     FILE_EXT = ".dsrc"
     FILE_LABEL = "DSR Character"

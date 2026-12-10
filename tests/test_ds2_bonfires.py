@@ -113,19 +113,20 @@ class _Container:
         return self.entries[index]
 
 
-def test_teleport_to_bonfire_in_current_map():
+def test_teleport_to_bonfire():
     """Arrival is 1.1 units behind the bonfire object, facing it; both
-    position copies and the last rested record change, the map does not."""
+    position copies and the last rested record change, and both map id
+    copies when the bonfire is in another map."""
     big = _rested_data()
     struct.pack_into("<3I", big, ARRAY + 0xC00, 0x0A0A0000, 10670, 0)
     container = _Container(big)
     save = DS2Save(container)
     profile = container.entries[PROFILE_ENTRY_START]
     struct.pack_into("<I4f", profile, POSITION_OFFSET, 0x0A0A0000, -112, -17, -164, 0)
+    struct.pack_into("<I", profile, 0x3BC, 0x0A0A0000)
     before = bytes(profile)
 
     assert save.can_teleport(0, CARDINAL_TOWER)
-    assert not save.can_teleport(0, MAJULA)
     save.teleport_to_bonfire(0, CARDINAL_TOWER)
     map_id, *pos = save.characters[0].location
     assert map_id == 0x0A0A0000
@@ -142,5 +143,11 @@ def test_teleport_to_bonfire_in_current_map():
     )
     assert save.bonfires(0).last_rested == CARDINAL_TOWER
     assert save.at_bonfire(0, CARDINAL_TOWER)
-    with pytest.raises(ValueError):
-        save.teleport_to_bonfire(0, MAJULA)
+
+    assert save.can_teleport(0, MAJULA)
+    save.teleport_to_bonfire(0, MAJULA)
+    majula_map = save.bonfire_arrival(MAJULA)[0]
+    assert majula_map != 0x0A0A0000
+    assert save.characters[0].location[0] == majula_map
+    assert struct.unpack_from("<I", profile, 0x3BC)[0] == majula_map
+    assert save.at_bonfire(0, MAJULA)

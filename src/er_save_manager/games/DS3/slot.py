@@ -104,7 +104,8 @@ upgrading an Estus Flask leaves the record's handle at the old flask.
 Flags live in 1280-byte blocks of 10 groups x 128 bytes; each group holds
 1000 flags as u32 little-endian words with the lowest flag in the most
 significant bit. Block 0 holds global flags 0-9999; map flags
-(1AAB0000-1AAB9999) use the per-map block in _EVENT_FLAG_BLOCKS.
+(1AAB0000-1AAB9999) use the per-map block in _EVENT_FLAG_BLOCKS; item
+pickup flags (5000xxxx, 5AABxxxx) the matching block + 66.
 
 === CHARACTER DEATH STATE ===
 
@@ -318,6 +319,27 @@ _EVENT_FLAG_BLOCKS = {
     1511: 25,  # Filianore's Rest
 }
 _GLOBAL_FLAG_LIMIT = 10000
+# One-time item pickup flags (ItemLotParam getItemFlagId): 5000xxxx and
+# 5AABxxxx sit in the block of global flags or of map 1AAB, plus this offset.
+_PICKUP_BLOCK_OFFSET = 66
+_PICKUP_GLOBAL_KEY = 5000
+_PICKUP_TO_MAP_KEY = 4000
+
+
+def _flag_block(flag_id: int) -> int | None:
+    """Block index of flag_id, None outside every known block."""
+    if 0 <= flag_id < _GLOBAL_FLAG_LIMIT:
+        return 0
+    key = flag_id // 10000
+    if key in _EVENT_FLAG_BLOCKS:
+        return _EVENT_FLAG_BLOCKS[key]
+    if key == _PICKUP_GLOBAL_KEY:
+        return _PICKUP_BLOCK_OFFSET
+    block = _EVENT_FLAG_BLOCKS.get(key - _PICKUP_TO_MAP_KEY)
+    if block is None or flag_id < 0:
+        return None
+    return block + _PICKUP_BLOCK_OFFSET
+
 
 # --- Character death state --------------------------------------------------- #
 
@@ -753,12 +775,9 @@ class DS3Slot:
     # --- Event flags ------------------------------------------------------- #
 
     def _flag_pos(self, flag_id: int) -> tuple[int, int]:
-        if 0 <= flag_id < _GLOBAL_FLAG_LIMIT:
-            block = 0
-        else:
-            block = _EVENT_FLAG_BLOCKS.get(flag_id // 10000)
-            if block is None:
-                raise ValueError(f"Event flag {flag_id} is in an unmapped block")
+        block = _flag_block(flag_id)
+        if block is None:
+            raise ValueError(f"Event flag {flag_id} is in an unmapped block")
         group = (flag_id // 1000) % 10
         bit = flag_id % 1000
         flags_start = self._check_directory()[0]
@@ -770,11 +789,9 @@ class DS3Slot:
 
     @staticmethod
     def flag_stored(flag_id: int) -> bool:
-        """True when the save holds flag_id (global block or a mapped map
+        """True when the save holds flag_id (global, map or item pickup
         block)."""
-        if 0 <= flag_id < _GLOBAL_FLAG_LIMIT:
-            return True
-        return flag_id > 0 and flag_id // 10000 in _EVENT_FLAG_BLOCKS
+        return _flag_block(flag_id) is not None
 
     def get_flag(self, flag_id: int) -> bool:
         byte, mask = self._flag_pos(flag_id)

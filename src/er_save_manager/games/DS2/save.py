@@ -153,9 +153,10 @@ STARTING_CLASSES = {
 # position (unknown meaning); set_position leaves them.
 POSITION_OFFSET = 0x183C
 # Second copy of the position: f32 x, y, z, f32 1.0, then the facing as
-# f32 sin(angle), 0, cos(angle); a u32 copy of the map id follows at 0x3BC.
+# f32 sin(angle), 0, cos(angle); a u32 copy of the map id follows.
 _BODY_POSITION_OFFSET = 0x39C
 _BODY_FACING_OFFSET = 0x3AC
+_BODY_MAP_OFFSET = 0x3BC
 # Arriving at a bonfire places the character this far from the bonfire object,
 # on the side opposite the object's facing, turned toward it.
 _BONFIRE_ARRIVAL_DISTANCE = 1.1
@@ -1351,9 +1352,10 @@ class BossStates:
     def kill(self, row_ids: Iterable[int]) -> int:
         """Record a win over the selected bosses still in their arenas, as the
         game does on a kill: defeat count plus one and the defeated flag in
-        both copies, and the map's defeated flag, which keeps the boss out of
-        its arena. Rewards and other effects of the fight are not given.
-        Return how many bosses changed."""
+        both copies, the map's defeated flag, which keeps the boss out of its
+        arena, and a kill count on the fight's boss and enemies, without which
+        the boss model still spawns. Rewards and other effects of the fight
+        are not given. Return how many bosses changed."""
         changed = 0
         for fight in self._selected(row_ids):
             span = self._map_flag_span(fight.killed_flag)
@@ -1366,6 +1368,8 @@ class BossStates:
             for offset, mask in self._global_flag_spans(fight.once_killed_flag):
                 self._data[offset] |= mask
             self._data[span[0]] |= span[1]
+            for kill, _enemy, _state in self._arena_rows(fight):
+                self._data[kill] = self._data[kill] or 1
             changed += 1
         return changed
 
@@ -1919,8 +1923,14 @@ class Character:
         """(map id, x, y, z, angle) the game loads the character at."""
         return struct.unpack_from("<I4f", self._data, POSITION_OFFSET)
 
-    def set_position(self, x: float, y: float, z: float, angle: float) -> None:
-        """Place the character in its current map, in both position copies."""
+    def set_position(
+        self, x: float, y: float, z: float, angle: float, map_id: int | None = None
+    ) -> None:
+        """Place the character in both position copies, in map_id or, when it
+        is None, in its current map."""
+        if map_id is not None:
+            struct.pack_into("<I", self._data, POSITION_OFFSET, map_id)
+            struct.pack_into("<I", self._data, _BODY_MAP_OFFSET, map_id)
         struct.pack_into("<4f", self._data, POSITION_OFFSET + 4, x, y, z, angle)
         struct.pack_into("<3f", self._data, _BODY_POSITION_OFFSET, x, y, z)
         struct.pack_into(
@@ -2954,15 +2964,13 @@ class DS2Save:
         )
 
     def can_teleport(self, slot_index: int, bonfire_id: int) -> bool:
-        """Whether the bonfire is in the character's current map and can be
-        made the last rested one."""
-        arrival = self.bonfire_arrival(bonfire_id)
+        """Whether the bonfire's arrival point is known and it can be made the
+        last rested one."""
         bonfires = self.bonfires(slot_index)
         return (
-            arrival is not None
+            self.bonfire_arrival(bonfire_id) is not None
             and bonfires is not None
             and bonfires.can_set_last_rested(bonfire_id)
-            and self.characters[slot_index].location[0] == arrival[0]
         )
 
     def at_bonfire(self, slot_index: int, bonfire_id: int) -> bool:
@@ -2983,18 +2991,15 @@ class DS2Save:
         )
 
     def teleport_to_bonfire(self, slot_index: int, bonfire_id: int) -> None:
-        """Place the character at a bonfire in its current map as arriving
-        there does, and make it the last rested bonfire (set_last_rested).
-        The map is left unchanged: entering another map rewrites the large
-        entry's records of the loaded map. Raises ValueError for a bonfire
-        outside the current map or with an unknown map or object."""
+        """Place the character at a bonfire, in any map, as arriving there
+        does, and make it the last rested bonfire (set_last_rested). The
+        large entry's records of the previously loaded map are left as they
+        are. Raises ValueError for a bonfire with an unknown map or object."""
         if not self.can_teleport(slot_index, bonfire_id):
-            raise ValueError(
-                f"Bonfire {bonfire_id} is not in the character's current map"
-            )
-        _map_id, x, y, z, angle = self.bonfire_arrival(bonfire_id)
+            raise ValueError(f"Bonfire {bonfire_id} has no known arrival point")
+        map_id, x, y, z, angle = self.bonfire_arrival(bonfire_id)
         self.bonfires(slot_index).set_last_rested(bonfire_id)
-        self.characters[slot_index].set_position(x, y, z, angle)
+        self.characters[slot_index].set_position(x, y, z, angle, map_id)
 
     def npcs(self, slot_index: int) -> NpcStates | None:
         """The slot's NPC states, or None when the slot holds no bonfire data to

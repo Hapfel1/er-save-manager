@@ -73,10 +73,16 @@ PREVIEW_SIZE = 120
 
 
 def ask_options(
-    parent, game: str, entry_name: str, body_type: int = 0, boss_choice: bool = False
+    parent,
+    game: str,
+    entry_name: str,
+    body_type: int = 0,
+    boss_choice: bool = False,
+    burn_choice: bool = False,
 ) -> OfficialOptions | None:
     """Options the player picked, None when cancelled. boss_choice offers
-    the bosses-alive file of the entry."""
+    the bosses-alive file of the entry, burn_choice its file from before the
+    Erdtree burns (ER, bosses defeated)."""
     spec = SPECS[game]
     classes = spec.classes()
     by_name = {c["name"]: k for k, c in classes.items()}
@@ -191,6 +197,33 @@ def ask_options(
             anchor="w",
         ).grid(row=5, column=1, sticky="w")
 
+    lordvessel_var = tk.BooleanVar(value=True)
+    if game == "ds1":
+        row_label(6, "Lordvessel:")
+        ctk.CTkCheckBox(
+            form,
+            text="Placed at Firelink (bonfire warping)",
+            variable=lordvessel_var,
+            font=ds.FONT,
+        ).grid(row=6, column=1, sticky="w", pady=4)
+
+    burned_var = tk.BooleanVar(value=True)
+    if burn_choice:
+        row_label(6, "Erdtree:")
+        burned_box = ctk.CTkCheckBox(
+            form,
+            text="Burned (Maliketh and the bosses after him defeated)",
+            variable=burned_var,
+            font=ds.FONT,
+        )
+        burned_box.grid(row=6, column=1, sticky="w", pady=4)
+
+        def on_boss_state(*_args) -> None:
+            alive = boss_var.get() == BOSS_STATES[1]
+            burned_box.configure(state="disabled" if alive else "normal")
+
+        boss_var.trace_add("write", on_boss_state)
+
     box = ds.box(main, pady=(12, 0))
     stat_vars: dict[str, tk.StringVar] = {}
     min_labels: dict[str, ctk.CTkLabel] = {}
@@ -228,12 +261,20 @@ def ask_options(
             if not text.isdigit():
                 return f"{stat_label(stat)} must be a whole number."
             stats[stat] = int(text)
+        # A combo set from its dropdown empties its variable before writing
+        # the new value, and the trace sees the empty text in between
+        if class_var.get() not in by_name:
+            return "Pick a starting class."
+        if body_var.get() not in spec.body_types:
+            return "Pick a body type."
         return OfficialOptions(
             name_var.get().strip(),
             by_name[class_var.get()],
             spec.body_types.index(body_var.get()),
             stats,
             bosses_alive=boss_var.get() == BOSS_STATES[1],
+            lordvessel=game == "ds1" and lordvessel_var.get(),
+            erdtree_burned=not burn_choice or burned_var.get(),
             appearance=chosen["appearance"],
         )
 

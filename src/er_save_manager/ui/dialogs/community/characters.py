@@ -51,8 +51,13 @@ def _ng_text(character: dict[str, Any], hide_ng: bool) -> str:
 
 SEAMLESS = "Seamless Co-op"
 MODS_MAX, MOD_NAME_MAX = 8, 40
-OFFICIAL = "Official"
-OFFICIAL_NOTE = "Name, class and attributes are picked on import"
+OFFICIAL_TAB = "100% Characters"
+OFFICIAL_INTRO = (
+    "A character with every item of the game, ready to play. You pick the "
+    "name, class, appearance and attributes when you create it, and whether "
+    "the bosses are already beaten."
+)
+OFFICIAL_THUMB = 96
 
 
 def entry_mods(character: dict[str, Any]) -> list[str]:
@@ -85,7 +90,7 @@ class CharacterAdapter(BrowserAdapter):
     noun_plural = "characters"
     unnamed = "Unnamed"
 
-    filter_values = [OFFICIAL, "Vanilla", SEAMLESS, "Other mods"]
+    filter_values = ["Vanilla", SEAMLESS, "Other mods"]
     filter_width = 150
     sort_values = ["Recent", "Likes", "Downloads", "Name", "Level"]
     cell_height = 214
@@ -152,8 +157,6 @@ class CharacterAdapter(BrowserAdapter):
     def notes(self, character: dict[str, Any]) -> list[tuple[str, str]]:
         """(text, color) lines shown under the preview and in the import prompt."""
         notes = []
-        if character.get("official"):
-            notes.append((OFFICIAL_NOTE, ds.INFO))
         mods = entry_mods(character)
         if mods:
             notes.append((f"Made with mods: {', '.join(mods)}", ds.WARNING))
@@ -201,9 +204,10 @@ class CharacterAdapter(BrowserAdapter):
             )
             if search not in searchable:
                 return False
+        # Official entries have their own tab
+        if entry.get("official"):
+            return False
         mods = entry_mods(entry)
-        if filter_value == OFFICIAL:
-            return bool(entry.get("official"))
         if filter_value == "Vanilla":
             return not mods
         if filter_value == SEAMLESS:
@@ -217,20 +221,7 @@ class CharacterAdapter(BrowserAdapter):
             return entry.get("level", 0)
         return super().sort_key(mode, entry)
 
-    def sort_entries(self, entries: list[dict[str, Any]], mode: str) -> None:
-        super().sort_entries(entries, mode)
-        # Official entries lead the grid in every sort order (stable sort)
-        entries.sort(key=lambda e: not e.get("official"))
-
     def card_text(self, character: dict[str, Any]) -> str:
-        if character.get("official"):
-            return "\n".join(
-                [
-                    character.get("name", "Unnamed"),
-                    f"{OFFICIAL} • {character.get('edition', '')}".rstrip(" •"),
-                    self.browser.metrics_label_text(character),
-                ]
-            )
         lines = [
             character.get("name", "Unnamed"),
             f"Level {character.get('level', '?')} • "
@@ -307,6 +298,7 @@ class CharacterAdapter(BrowserAdapter):
         for combo in (
             getattr(self, "target_slot_combo", None),
             getattr(self, "contrib_slot_combo", None),
+            getattr(self, "official_slot_combo", None),
         ):
             if combo is not None:
                 combo.configure(values=slot_names)
@@ -361,9 +353,7 @@ class CharacterAdapter(BrowserAdapter):
 
         ctk.CTkLabel(
             self.details_frame,
-            text=f"{OFFICIAL} • {character.get('edition', '')}".rstrip(" •")
-            if character.get("official")
-            else f"Level {character.get('level', '?')} "
+            text=f"Level {character.get('level', '?')} "
             f"{character.get('class', 'Unknown')}{_ng_text(character, False)}",
             font=ds.TITLE,
             anchor="w",
@@ -481,14 +471,6 @@ class CharacterAdapter(BrowserAdapter):
         if resources:
             self.value_grid(self.section("Max Resources:"), resources, 3)
 
-        contents = character.get("contents")
-        if character.get("official") and isinstance(contents, dict):
-            self.value_grid(
-                self.section("Contents:"),
-                [(f"{k}:", v) for k, v in contents.items() if isinstance(v, int | str)],
-                1,
-            )
-
         progression = []
         if character.get("ng_level"):
             progression.append(("Playthrough:", character["ng_level"]))
@@ -562,29 +544,154 @@ class CharacterAdapter(BrowserAdapter):
         threading.Thread(target=work, daemon=True).start()
 
     def import_warnings(self, character: dict[str, Any]) -> list[str]:
-        return [text for text, _color in self.notes(character) if text != OFFICIAL_NOTE]
+        return [text for text, _color in self.notes(character)]
 
     def ask_official(self, character: dict[str, Any]):
         """OfficialOptions from the options dialog, None when cancelled."""
         from er_save_manager.ui.dialogs.community.official import ask_options
 
         body = character.get("body_type_id", 0)
+        edition = character.get("edition")
         return ask_options(
             self.dialog,
             self.game,
-            character.get("name", "Official character"),
+            f"100% Character ({edition})" if edition else "100% Character",
             body if body in (0, 1) else 0,
             official.has_alive_variant(character),
+            official.has_variant(character, "preburn"),
         )
 
     def apply_official(self, slot: int, options) -> None:
         """Write the dialog's options over the imported placeholders."""
         raise NotImplementedError
 
-    def import_to_slot(self) -> None:
+    # ---------------------- 100% Characters tab ----------------------
+    def build_extra_tabs(self, tabview) -> None:
+        if not self.official_supported():
+            return
+        tab = tabview.add(OFFICIAL_TAB)
+        main = ctk.CTkFrame(tab, fg_color="transparent")
+        main.pack(fill=ctk.BOTH, expand=True, padx=8, pady=4)
+        ctk.CTkLabel(main, text=OFFICIAL_TAB, font=ds.TITLE_LARGE, anchor="w").pack(
+            fill=ctk.X
+        )
+        ctk.CTkLabel(
+            main,
+            text=OFFICIAL_INTRO,
+            font=ds.FONT,
+            text_color=ds.INFO,
+            anchor="w",
+            justify=tk.LEFT,
+            wraplength=900,
+        ).pack(fill=ctk.X, pady=(4, 10))
+
+        slot_row = ctk.CTkFrame(main, fg_color="transparent")
+        slot_row.pack(fill=ctk.X, pady=(0, 10))
+        ctk.CTkLabel(slot_row, text="Target slot:", font=ds.FONT).pack(
+            side=ctk.LEFT, padx=(0, 8)
+        )
+        slot_names = self.slot_display_names()
+        self.official_slot_combo = ctk.CTkComboBox(
+            slot_row,
+            values=slot_names,
+            width=190,
+            font=ds.FONT,
+            dropdown_font=ds.FONT,
+            state="readonly",
+        )
+        self.official_slot_combo.set(slot_names[0])
+        self.official_slot_combo.pack(side=ctk.LEFT)
+
+        self.official_list = ctk.CTkScrollableFrame(main, fg_color="transparent")
+        self.official_list.pack(fill=ctk.BOTH, expand=True)
+        bind_mousewheel(self.official_list)
+        ctk.CTkLabel(
+            self.official_list, text="Loading...", font=ds.FONT, text_color=ds.MUTED
+        ).pack(pady=30)
+
+    def entries_loaded(self, entries: list[dict[str, Any]]) -> None:
+        if getattr(self, "official_list", None) is None:
+            return
+        for child in self.official_list.winfo_children():
+            child.destroy()
+        found = [e for e in entries if e.get("official")]
+        if not found:
+            ctk.CTkLabel(
+                self.official_list,
+                text="No 100% characters for this game yet.",
+                font=ds.FONT,
+                text_color=ds.MUTED,
+            ).pack(pady=30)
+            return
+        for entry in found:
+            self._official_card(entry)
+
+    def _official_card(self, entry: dict[str, Any]) -> None:
+        card = ds.box(self.official_list, pady=(0, 10))
+        thumb = ctk.CTkLabel(card, text="", width=OFFICIAL_THUMB, height=OFFICIAL_THUMB)
+        thumb.pack(side=ctk.LEFT, padx=12, pady=12, anchor="n")
+        text = ctk.CTkFrame(card, fg_color="transparent")
+        text.pack(side=ctk.LEFT, fill=ctk.BOTH, expand=True, pady=12)
+        ctk.CTkLabel(
+            text, text=entry.get("edition") or entry.get("name", ""), font=ds.TITLE
+        ).pack(anchor="w")
+        if entry.get("description"):
+            ctk.CTkLabel(
+                text,
+                text=entry["description"],
+                font=ds.FONT,
+                anchor="w",
+                justify=tk.LEFT,
+                wraplength=760,
+            ).pack(fill=ctk.X, pady=(2, 0))
+        contents = entry.get("contents")
+        if isinstance(contents, dict):
+            parts = [
+                f"{k}: {v:,}" if isinstance(v, int) else f"{k}: {v}"
+                for k, v in contents.items()
+                if isinstance(v, int | str)
+            ]
+            ctk.CTkLabel(
+                text, text="   ".join(parts), font=ds.SMALL, text_color=ds.MUTED
+            ).pack(anchor="w", pady=(4, 0))
+        ds.button(
+            card,
+            "Create Character",
+            lambda e=entry: self._create_official(e),
+            width=150,
+        ).pack(side=ctk.RIGHT, padx=12, pady=12, anchor="s")
+
+        def load():
+            try:
+                image = self.load_thumbnail(entry)
+                if image is not None:
+                    image = image.copy()
+                    image.thumbnail((OFFICIAL_THUMB, OFFICIAL_THUMB))
+            except Exception:
+                image = None
+            if image is not None:
+                self.dialog.after(0, lambda: show(image))
+
+        def show(image) -> None:
+            if not thumb.winfo_exists():
+                return
+            ctk_image = ctk.CTkImage(image, size=image.size)
+            thumb.configure(image=ctk_image)
+            thumb.image = ctk_image
+
+        if HAS_PIL:
+            threading.Thread(target=load, daemon=True).start()
+
+    def _create_official(self, entry: dict[str, Any]) -> None:
+        slot = int(self.official_slot_combo.get().split(" - ")[0]) - 1
+        self.import_to_slot(entry, slot)
+
+    def import_to_slot(self, character=None, slot: int | None = None) -> None:
+        """Import character (the selected entry when None) into slot (the
+        target slot picker's when None)."""
         if not guard_before_write("import the character"):
             return
-        character = self.browser.current
+        character = character or self.browser.current
         if not character:
             notify(self.dialog, "Select a character to import", "warning")
             return
@@ -596,7 +703,7 @@ class CharacterAdapter(BrowserAdapter):
 
         char_name = character.get("name", "Unnamed")
         char_id = character["id"]
-        target_slot = self.target_slot_var.get() - 1
+        target_slot = self.target_slot_var.get() - 1 if slot is None else slot
 
         options = None
         if character.get("official"):
@@ -1013,7 +1120,7 @@ def _has_overhaul(character: dict[str, Any]) -> bool:
 
 class ERCharacterAdapter(CharacterAdapter):
     game = "er"
-    filter_values = [OFFICIAL, "Overhaul Mod", "No Overhaul", SEAMLESS, "Other mods"]
+    filter_values = ["Overhaul Mod", "No Overhaul", SEAMLESS, "Other mods"]
     stat_names = [
         "vigor",
         "mind",

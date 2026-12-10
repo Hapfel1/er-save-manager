@@ -177,7 +177,7 @@ def test_arena_enemy_kill_counts():
     assert view.states()[0].status is BossStatus.DEFEATED
 
 
-def test_respawn_resets_the_arena_kill_counts():
+def test_respawn_and_kill_write_the_arena_kill_counts():
     data = _magus_data()
     data[KILLS] = 3
     data[KILLS + 1] = data[KILLS + 2] = 1
@@ -189,6 +189,10 @@ def test_respawn_resets_the_arena_kill_counts():
     expected = _magus_data()
     expected[KILLS] = 3
     assert data == expected
+
+    # A kill marks the boss and its enemies killed, existing counts kept
+    assert view.kill([MAGUS.row_id]) == 1
+    assert data[KILLS : KILLS + 3] == bytes((3, 1, 1))
 
 
 def test_arena_drop_record_without_kill_count():

@@ -495,9 +495,6 @@ class _DarkSouls3(_Game):
             }
         )
 
-    def free_slot_note(self, save, i):
-        return _NEVER_CREATED_NOTE
-
 
 class _DarkSoulsRemastered(_Game):
     def load(self, path):
@@ -548,9 +545,6 @@ class _DarkSoulsRemastered(_Game):
             if hit and hit[0]["seamless"]:
                 names.add(hit[0]["name"])
         return sorted(names)
-
-    def free_slot_note(self, save, i):
-        return _NEVER_CREATED_NOTE
 
 
 class _DarkSouls2(_Game):

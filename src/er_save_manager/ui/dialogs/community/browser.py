@@ -64,6 +64,7 @@ class CommunityBrowser:
         self.tabview = ctk.CTkTabview(self.dialog)
         self.tabview.pack(fill=ctk.BOTH, expand=True, padx=12, pady=(4, 12))
         self.browse_tab = self.tabview.add(a.browse_tab_name)
+        a.build_extra_tabs(self.tabview)
         self.contribute_tab = self.tabview.add(a.contribute_tab_name)
 
         self._build_browse_tab()
@@ -190,6 +191,8 @@ class CommunityBrowser:
                     progress.close()
                     self.metrics_cache = metrics
                     self.apply_filters()
+                    if self.dialog.winfo_exists():
+                        a.entries_loaded(entries)
 
                 self.dialog.after(0, finalize)
             except Exception as exc:

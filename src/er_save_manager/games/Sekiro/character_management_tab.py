@@ -29,6 +29,7 @@ class SekiroCharacterManagementTab(CharacterManagementTabBase):
     FILE_EXT = ".sekc"
     FILE_LABEL = "Sekiro Character"
     SAVE_FILETYPE = ("Sekiro save files", "*.sl2 *.co2")
+    SETS_IN_USE_FLAG = True
 
     def _char_name(self, save, slot):
         char = save.characters[slot]
@@ -37,14 +38,6 @@ class SekiroCharacterManagementTab(CharacterManagementTabBase):
     def _slot_label(self, save, slot):
         char = save.characters[slot]
         return slot_label(char) if char else "Empty"
-
-    def _empty_slot_note(self, text: str) -> None:
-        # Copy, transfer and import set the slot's in-use flag, so the load
-        # screen shows a character written into a never-used slot
-        return
-
-    def _confirm_empty_target(self, to_slot: int) -> bool:
-        return True
 
     def _copy(self, save, from_slot, to_slot):
         character_ops.copy_slot(save, from_slot, to_slot)

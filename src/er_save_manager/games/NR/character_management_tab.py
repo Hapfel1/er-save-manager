@@ -40,6 +40,7 @@ def _target_problem(target_path: str) -> str | None:
 class NRCharacterManagementTab(CharacterManagementTabBase):
     GAME_KEY = "nightreign"
     GAME_NAME = "Nightreign"
+    SETS_IN_USE_FLAG = True
     CHARACTER_SLOTS = CHARACTER_SLOTS
     FILE_EXT = ".nrc"
     FILE_LABEL = "Nightreign Character"

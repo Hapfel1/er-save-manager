@@ -4,7 +4,8 @@ An official character ships with a placeholder name, class and stats. The
 download dialog collects a name, class, body type, attributes, boss state
 and a community appearance preset; level follows from the attributes as in
 the stats editor. Each entry holds one file with every boss defeated and
-may list a second one with the bosses alive under variants["alive"].
+may list more under variants: "alive" with the bosses alive, and for ER
+"preburn" with the bosses defeated up to Maliketh, before the Erdtree burns.
 """
 
 from __future__ import annotations
@@ -41,6 +42,10 @@ class OfficialOptions:
     body_type: int
     stats: dict[str, int] = field(default_factory=dict)
     bosses_alive: bool = False
+    # DSR: the Lordvessel placed at Firelink, which opens bonfire warping
+    lordvessel: bool = False
+    # ER with bosses defeated: False picks the file from before the burn
+    erdtree_burned: bool = True
     # "appearance" of a community preset's data, None keeps the file's own
     appearance: dict | None = None
 
@@ -88,16 +93,23 @@ def _ds_appearance_class(game: str):
 
 
 def file_url(entry: dict, url_field: str, options: OfficialOptions) -> str | None:
-    """Download URL of the file matching the options' boss state."""
+    """Download URL of the file matching the options' boss and Erdtree state."""
+    variants = entry.get("variants")
+    variants = variants if isinstance(variants, dict) else {}
     if options.bosses_alive:
-        variants = entry.get("variants")
-        return variants.get("alive") if isinstance(variants, dict) else None
+        return variants.get("alive")
+    if not options.erdtree_burned:
+        return variants.get("preburn")
     return entry.get(url_field)
 
 
-def has_alive_variant(entry: dict) -> bool:
+def has_variant(entry: dict, name: str) -> bool:
     variants = entry.get("variants")
-    return isinstance(variants, dict) and isinstance(variants.get("alive"), str)
+    return isinstance(variants, dict) and isinstance(variants.get(name), str)
+
+
+def has_alive_variant(entry: dict) -> bool:
+    return has_variant(entry, "alive")
 
 
 # ------------------------------------------------------------------ ER ----
@@ -378,6 +390,14 @@ def dsr_problem(options: OfficialOptions) -> str | None:
     return _stat_problem(options, dsr_classes(), DSR_STATS, DSR_STAT_NAMES)
 
 
+# Lordvessel obtained, Lordvessel placed (Firelink altar event)
+DSR_LORDVESSEL_FLAGS = (710, 11800100)
+# Kingseeker Frampt's state flags, one set at a time; 1644 = after the
+# Lordvessel is placed
+DSR_FRAMPT_STATES = range(1640, 1650)
+DSR_FRAMPT_PLACED = 1644
+
+
 def apply_dsr_file(path, options: OfficialOptions) -> None:
     """Rewrite a .dsrc file with the options written into its slot data."""
     import hashlib
@@ -402,6 +422,11 @@ def apply_dsr_file(path, options: OfficialOptions) -> None:
     for stat in DSR_STATS:
         char.set_stat(stat, options.stats[stat])
     char.level = dsr_level(options)
+    if options.lordvessel:
+        for flag in DSR_LORDVESSEL_FLAGS:
+            char.set_flag(flag, True)
+        for flag in DSR_FRAMPT_STATES:
+            char.set_flag(flag, flag == DSR_FRAMPT_PLACED)
     data = bytes(char._data)
     body = _ERC_MAGIC + struct.pack("<II", _ERC_VERSION, len(data)) + data
     atomic_write(str(path), body + hashlib.md5(body).digest())

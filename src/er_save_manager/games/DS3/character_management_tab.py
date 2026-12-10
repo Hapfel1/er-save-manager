@@ -20,6 +20,7 @@ from .save import DS3Save
 class DS3CharacterManagementTab(CharacterManagementTabBase):
     GAME_KEY = "dark_souls_3"
     GAME_NAME = "Dark Souls III"
+    SETS_IN_USE_FLAG = True
     CHARACTER_SLOTS = DS3Save.CHARACTER_SLOTS
     FILE_EXT = ".ds3c"
     FILE_LABEL = "DS3 Character"
