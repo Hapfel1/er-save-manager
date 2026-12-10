@@ -1,6 +1,6 @@
 # Elden Ring Save Manager
 
-A save file editor, backup manager and corruption fixer for Elden Ring, with community browsers, ItemGib and more. Also supports editing Dark Souls Remastered, Dark Souls 2: Scholar of the first Sin, Dark Souls 3 and Nightreign Save Files.
+A save file editor, backup manager and corruption fixer for Elden Ring, with community browsers, ItemGib and more. Also supports editing Dark Souls Remastered, Dark Souls 2: Scholar of the first Sin, Dark Souls 3, Nightreign and Sekiro Save Files.
 
 ## Documentation and User Guides
 
@@ -12,18 +12,19 @@ A save file editor, backup manager and corruption fixer for Elden Ring, with com
 
 - **Save File Fixer**: Automatically detect and fix save corruption issues and infinite loading screens
 - **Character Management**: Export, import, and move characters between saves, copy a save to another extension (vanilla, Seamless Co-op, Convergence) or platform (PlayStation, Switch 2)
-- **Community Character Browser**: Browse, download, and contribute characters with likes and download tracking
+- **Community Character Browser**: Browse, download, and contribute characters with likes and download tracking, for Elden Ring and Dark Souls Remastered, II and III, with a mod filter
+- **100% Characters**: Create a character with every item of the game, with your name, class, appearance and attributes, bosses defeated or alive
 - **Character Editor**: Edit stats, runes, name, level, and build attributes
 - **Inventory Editor**: Edit your inventory, spawn in items, import builds
 - **Equipment Editor**: Edit your current equipped items, save and share loadouts
-- **Appearance Editor**: View, export and import Presets, edit eye overrides (Frenzied Flame, Bloody Finger, Dragon Communion eyes)
+- **Appearance Editor**: View, export and import Presets, apply a preset to the character's face, save the current face as a preset, edit eye overrides (Frenzied Flame, Bloody Finger, Dragon Communion eyes)
 - **Community Preset Browser**: Browse, download, and contribute character appearance presets with likes and download tracking
 - **World State / Teleportation**: 875 known safe locations to warp to as well as custom coordinate teleportation. Interactive world map for teleporting to any spot, unlocking graces, areas and whole maps, and editing map markers and beacons, with the Convergence map on Convergence saves
-- **World Map Progress**: Item pickups, NPCs, bosses, merchants, quest routes, summoning pools, imp seals and paintings on the map, with respawn, revive, kill, restock and completion per region
+- **World Map Progress**: Item pickups, NPCs, invaders, bosses, merchants, quest routes, crafting material nodes, summoning pools, imp seals and paintings on the map, with respawn, revive, kill, restock and completion per region
 - **Message Manager**: List, protect and delete the character's own and cached messages
 - **Item History**: Legendary trophy progress and every item type the character has picked up
 - **SteamID Patcher**: Transfer saves between Steam accounts
-- **Event Flags Editor**: Read and toggle event flags
+- **Event Flags Editor**: Read and toggle event flags, browse any id range
 - **Item Pickup Checklist**: See collected and missed item pickups and respawn world pickups
 - **Merchant Restock**: Restock limited merchant items
 - **Boss Respawner**: Respawn/Kill any boss for repeated fights
@@ -34,14 +35,15 @@ A save file editor, backup manager and corruption fixer for Elden Ring, with com
 - **Regions**: Unlock map regions
 - **Summoning Pools**: Manage Summoning Pool States for the Vanilla Game
 - **Game Settings**
-- **Backup Manager**: Automatic and manual backups with restore functionality
+- **Backup Manager**: Automatic and manual backups with restore functionality, restore one character from a backup
 - **Troubleshooting**: Troubleshooter for checking game launch/connection related issues
 - **Online Ban Warning**: Per-game warning before editing vanilla saves, listing which edits can get you banned online
 - **Backup Manager and SteamID Patcher for**: Elden Ring, Elden Ring Nightreign, Armored Core 6, Sekiro, Dark Souls III, Dark Souls II SotfS (Dark Souls Remastered: Backup Manager only, its saves hold no SteamID)
-- **DSR**: Stats Editing, Covenants, Equipment and Attunement, Appearance, Character Management, Save Fixer, Event Flags, Doors, Shortcuts, Item Pickup Respawn, Boss Revival, NPC Revival, Bonfire Lighting, NG+, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, PS4 saves, Supports SeamlessCoop
-- **DS3**: Stats Editing, Equipment and Attunement, Appearance, Character Management, Save Fixer, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, Boss Revival, NPC Revival, Quest Progress, Bonfires, Gestures, NG+, Event Flags, PS4 saves, Supports Convergence, Cinders and SeamlessCoop
-- **Nightreign**: Relic spawning and editing with game icons and the game's roll rules, Chalice Loadouts and Presets, Battle Records, Editing Murk and Sovereign Sigils, Character Management, Save Fixer, Supports decrypted PlayStation saves
-- **DS2**: Stats Editing, Equipment and Attunement, Appearance, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, Build Import from Souls Planner, Character Management, Save Fixer, Bonfire Editing, Doors, Item Pickup Respawn, Event Flags, Boss Editing, NPC Revival, Quest Progress, PS4 saves, Supports SeamlessCoop
+- **DSR**: Stats Editing, Covenants, Equipment and Attunement, Appearance, Character Management, Save Fixer, Event Flags, Doors, Shortcuts, Item Pickup Respawn, Boss Revival, NPC Revival, Bonfire Lighting and Kindling, Bonfire Teleport, NG+, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, PS4 saves, Supports SeamlessCoop
+- **DS3**: Stats Editing, Equipment and Attunement, Appearance, Character Management, Save Fixer, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, Boss Revival, NPC Revival, Quest Progress, Bonfires and Bonfire Teleport, Gestures, NG+, Event Flags, PS4 saves, Supports Convergence, Cinders and SeamlessCoop
+- **Nightreign**: Relic spawning and editing with game icons and the game's roll rules, Chalice Loadouts and Presets, Battle Records, Event Flags, Editing Murk and Sovereign Sigils, Character Management, Save Fixer, Supports decrypted PlayStation saves
+- **DS2**: Stats Editing, Equipment and Attunement, Appearance, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, Build Import from Souls Planner, Character Management, Save Fixer, Bonfire Editing and Teleport, Doors, Item Pickup Respawn, Event Flags, Boss Editing, NPC Revival, Quest Progress, PS4 saves, Supports SeamlessCoop
+- **Sekiro**: Character Management, Item Spawning and Inventory Editing with Visual Item Picker, Supports SeamlessCoop
 
 ### Work in Progress
 
@@ -63,7 +65,7 @@ Download the latest release from [Releases](https://github.com/Hapfel1/er-save-m
 - **Display scaling**: UI scale setting (Auto, 100% to 300%); on Windows the app ignores the Windows display scale by default so it fits on screen
 - **Undo**: after edits that write the save, in every game
 - **Game running**: waits for the game to close instead of refusing, with Force Close
-- **Save picker**: shows the save type, last change and character names
+- **Save picker**: shows the save type, last change and character names; starred saves are listed first
 - **SteamID**: offers to patch a save from another Steam account to your SteamID
 - **PlayStation/Switch Saves**: Supports editing decrypted console Save Files: PlayStation `memory.dat` and PS4 `userdata` folders, and Elden Ring Switch 2 `ER_____0000_userdata` folders.
 

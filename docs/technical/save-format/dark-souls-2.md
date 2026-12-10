@@ -29,9 +29,13 @@ An entry whose MD5 does not match its IV and ciphertext may hold damaged data. W
 | 0xE8 | 0xA4 | appearance block (below) |
 | 0x188 | 0x7C | equipment block |
 | 0x204 | 14 x u32 | attuned spells |
+| 0x39C | 16 | position, second copy: f32 x, y, z, f32 1.0 |
+| 0x3AC | 12 | facing: f32 sin(angle), 0, cos(angle) |
+| 0x3BC | u32 | map id, second copy |
 | 0x3C0 | 32 | name, UTF-16LE, at most 14 characters (the load screen caches hold 28 bytes) |
 | 0x400 | u32 | starting class |
 | 0x404 | u32 | NG cycle, 1-based (1 = first playthrough) |
+| 0x183C | 20 | load position: u32 map id (AA << 24 \| BB << 16), f32 x, y, z, f32 angle (radians). Two u32 after it change with the position (unknown) |
 | 0x1E2C - 0x10E1C | 16 each | inventory |
 | 0x10E2D | u8 | selected attuned spell, 0xFF = none |
 | 0x10E30 - 0x11DF0 | | key item list (keys and gestures) |
@@ -60,6 +64,8 @@ Appearance block (profile 0xE8, offsets in the block):
 | 0x96 | eyebrow |
 | 0x98 | beard (0xFF none) |
 | 0x99 | build (ChrEditParamBodyScale row) |
+
+The game loads the character into the 0x183C map at that point, in any map; the large entry's records of the previously loaded map can stay as they are. Arriving at a bonfire places the character 1.1 units from the bonfire object, on the side opposite its facing, turned toward it (bonfire map from MapObjectBonfireParam, object position from MapObjectInstanceParam and the map MSB).
 
 The game maps menu sliders to FaceGen coefficients through FaceEditParam, not one slider per byte. Entry 0 and entry 22 keep a copy of the block at name - 0x18A in every per-slot record.
 
@@ -164,7 +170,7 @@ The records of one boss are inconsistent when any of these holds:
 - map flag set (boss gone from the arena) with a defeat count of 0
 - map flag clear (boss in the arena) while the per-map record of the fight's boss or one of its enemies holds a kill count, or an item id (+0x310) without a kill count. Such an enemy does not spawn and its health stays on the fight's health bar; a boss whose generator starts on a flag set during the fight never appears
 
-A full kill writes defeat count >= 1 and the once flag in both copies; a boss in its arena needs the kill counts, item ids and states of its fight's generator rows cleared. A fight's generators include the boss, the enemies of its genEventGroupIds and the minions started by the fight's own event scripts.
+A full kill writes defeat count >= 1 and the once flag in both copies, and kill count 1 on the fight's rows of the per-map record (with the map flag set and a kill count of 0, the boss stands in the arena with no health bar and no fog gate); a boss in its arena needs the kill counts, item ids and states of its fight's generator rows cleared. A fight's generators include the boss, the enemies of its genEventGroupIds and the minions started by the fight's own event scripts.
 
 Some fights include generators with a GeneratorParam maxRespawnNum (enemies that spawn a limited number of times, for example the Congregation). An Ascetic resets their kill counts in the per-map record; a respawn that only clears the map flag leaves them counted as killed, so they never spawn and their health stays on the fight's health bar.
 

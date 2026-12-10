@@ -12,7 +12,7 @@ DS3 support uses these tabs:
 - Appearance
 - World State
 - NPCs & Bosses (NPCs and Bosses pages)
-- Event Flags
+- Event Flags (Flags and Range pages)
 - SteamID Patcher
 - Backup Manager (top-level button)
 - Settings
@@ -43,6 +43,8 @@ The buttons of World State, NPCs & Bosses and Event Flags stage their change the
 
 Lists every character as a card with slot, level, class, souls, Soul Memory, NG+ and play time, and a status on the right: **OK**, or the number of issues detected (hover for the list). Select a character and click **View All Issues** to list its issues and those of the save file; **Fix All Issues** repairs the fixable ones for that character and the save file after a backup, and leaves the other characters as stored. **Edit Character** opens the selected character in the editor tabs.
 
+The check includes stored max HP and FP that do not match the character's Vigor and Attunement.
+
 ---
 
 ## Character Management
@@ -50,6 +52,8 @@ Lists every character as a card with slot, level, class, souls, Soul Memory, NG+
 Copy, transfer, swap, export, import and delete character slots, within a save or between two saves. The load-screen character list is kept in step.
 
 Transfer and `.ds3c` export/import also move characters between a PS4 folder and a PC save. A character moved to PC gets the target save's SteamID; a character moved to PS4 has it cleared, as on the console.
+
+**Browse Character Library** opens the community characters for Dark Souls III, including the 100% characters: see [Character Browser](character-browser.md).
 
 ---
 
@@ -101,12 +105,14 @@ If a character's inventory was damaged by an earlier version of this editor, inv
 
 **Revert** reloads the saved appearance. Applying also updates the copy of the appearance kept with the load-screen character list.
 
+**Browse Community Presets** opens the community appearances for Dark Souls III; **Apply to Character** stages the chosen one for **Apply All**, and the **Contribute Preset** tab submits a character's appearance.
+
 ---
 
 ## World State
 
 - **New Game+**: set the playthrough cycle. The playthrough flags scripts check are kept in step.
-- **Bonfires**: light or unlight bonfires by area. Lit bonfires are warp destinations once the Firelink Shrine bonfire is lit. A bonfire the game tracks with several world-state flags (High Wall of Lothric) gets exactly one of them set, so it is listed once in the warp menu.
+- **Bonfires**: light or unlight bonfires by area. Lit bonfires are warp destinations once the Firelink Shrine bonfire is lit. A bonfire the game tracks with several world-state flags (High Wall of Lothric) gets exactly one of them set, so it is listed once in the warp menu. **Teleport to Selected** moves the character to a bonfire in its current map and makes it the last rested bonfire; for a bonfire in another map, warp there in game.
 - **Gestures**: unlock or lock gestures individually or all at once.
 
 ---
@@ -130,6 +136,8 @@ Kill or respawn any boss, including DLC bosses, selected ones or all at once (do
 ## Event Flags
 
 The flags the app has names for (playthrough, boss, bonfire, NPC and quest flags), with name, flag id, category, area and state. **Category** filters the list and **Search** matches names and areas. **Set Selected** and **Clear Selected** change the selected flags (double-click toggles one). Any other flag can be read with the **Flag id** row: **Check** shows its state, **Set** and **Clear** change it.
+
+**Range** lists every flag id from **From** to **To** (at most 10,000 at a time) with its state, named or not, with **Set Selected** and **Clear Selected**. Ids the save does not store are listed as Not stored and cannot be changed.
 
 A flag changes here on its own. Boss kills, NPC states and bonfires change other flags and map state too; edit them as a whole in NPCs & Bosses and World State.
 

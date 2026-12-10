@@ -152,7 +152,7 @@ class AppearanceTab:
         add_tooltip(
             apply_btn,
             "Give the selected character the face of the selected preset, as "
-            "loading it at a mirror does. The body type stays as it is. "
+            "loading it at a mirror does, with the preset's body type. "
             "Apply All writes it.",
         )
 

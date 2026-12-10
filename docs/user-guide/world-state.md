@@ -132,6 +132,9 @@ the map shows the Convergence map art, graces and locations instead.
 - The selected entry gets a name tag; every other marker fades while it is selected. A pin with
   several items shows the first one and "and N more"; after a search, the searched item comes first
 - **Character** at the top left switches the character (the same as the Character bar)
+- **Go to Character** and **Go to Bloodstain** switch to the map the character or the bloodstain
+  is on and center on it
+- The left list and the right panel can be resized by dragging their edge; the widths are kept
 - The bloodstain shows where the character last died, with its runes; **Move Bloodstain to
   Player** in the right panel moves it to the character's position
 - The legend under the location list explains the icons
@@ -163,10 +166,19 @@ Each layer reads the selected character's event flags. Every write asks first an
   **Kill** and **Respawn** (a respawn also moves the character to Roundtable Hold).
   **Remembrance Only** hides the other bosses
 - **Merchants** - the full stock at each merchant; **Restock**, **Sold Out** and **Restock All**
+- **Invaders** - scripted NPC invasions and red summon sign NPCs, with **Respawn** on defeated
+  ones (see Invaders in [Event Flags](event-flags.md)). **NPCs** shows the other NPCs
+- **Materials** - crafting material gather nodes, with their own **Types** filter. Zoomed in,
+  nodes are item icons, and nodes of one item close together merge into one icon with a count.
+  Non-respawning nodes (Arteria Leaf, gloveworts, lilies, smithing stone nodes) show whether they
+  were picked and get **Mark Collected** and **Respawn**; collecting needs the character to have
+  visited that map once. Respawning nodes are shown for their location only. Materials are not in
+  the list by default; a search by item name lists them in their own Materials group
 - **Pools**, **Imp Seals**, **Paintings** - summoning pools (vanilla saves only), imp seals (the
   ones needing two keys marked) and painting vistas
 - **Done %** in the list shows the completion of each region; selecting a region lists what is
-  left. **Export Progress** writes the progress of any set of regions to a text file, optionally
+  left. Selecting a left entry shows its info and actions like a click on the map. Non-respawning
+  materials count only with **Count materials** on (off by default). **Export Progress** writes the progress of any set of regions to a text file, optionally
   with the finished entries
 
 On a Convergence save the layers use the Convergence data, including the mod's own bosses.

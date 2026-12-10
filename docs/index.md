@@ -42,7 +42,8 @@
 
 - **Save File Fixer** - Automatically detect and fix save corruption issues
 - **Character Management** - Export, import, and move characters between saves, copy a save to another extension
-- **Community Character Browser** - Browse, download, and contribute characters
+- **Community Character Browser** - Browse, download, and contribute characters, for Elden Ring and Dark Souls Remastered, II and III
+- **100% Characters** - Create a character with every item of the game, bosses defeated or alive
 - **Character Editor** - Edit stats, runes, name, level, and build attributes
 - **Appearance Editor** - View, export and import 15 preset slots, edit eye overrides
 - **Community Preset Browser** - Browse and download appearance presets
@@ -62,11 +63,12 @@
 
 ### :material-controller: Other FromSoftware Games
 
-- [Nightreign](user-guide/nightreign.md) - Relics and Loadouts tabs with game icons, relic checks against the game's roll rules, battle records, Murk and Sovereign Sigils, character management
-- [Dark Souls III](user-guide/dark-souls-3.md) - Stats, equipment and attunement, appearance, character management, boss and NPC revival, quest progress, item spawning, world state, event flags, PS4 saves
-- [Dark Souls Remastered](user-guide/dark-souls-remastered.md) - Stats, covenants, equipment and attunement, appearance, character management, event flags, doors, shortcuts, item pickup respawn, boss and NPC revival, quest progress, item spawning, PS4 saves
-- [Dark Souls II SotFS](user-guide/dark-souls-2.md) - Stats, equipment and attunement, appearance, item spawning, character management, bonfire editing, doors, item pickup respawn, event flags, boss and NPC editing, quest progress, PS4 saves
-- Backup Manager for all of the above plus Armored Core 6 and Sekiro; [SteamID Patcher](user-guide/steamid-patcher.md) for all of them except Dark Souls Remastered
+- [Nightreign](user-guide/nightreign.md) - Relics and Loadouts tabs with game icons, relic checks against the game's roll rules, battle records, event flags, Murk and Sovereign Sigils, character management
+- [Dark Souls III](user-guide/dark-souls-3.md) - Stats, equipment and attunement, appearance, character management, boss and NPC revival, quest progress, item spawning, world state, bonfire teleport, event flags, PS4 saves
+- [Dark Souls Remastered](user-guide/dark-souls-remastered.md) - Stats, covenants, equipment and attunement, appearance, character management, event flags, doors, shortcuts, item pickup respawn, bonfire kindling and teleport, boss and NPC revival, quest progress, item spawning, PS4 saves
+- [Dark Souls II SotFS](user-guide/dark-souls-2.md) - Stats, equipment and attunement, appearance, item spawning, character management, bonfire editing and teleport, doors, item pickup respawn, event flags, boss and NPC editing, quest progress, PS4 saves
+- [Sekiro](user-guide/sekiro.md) - Character management, item spawning and inventory editing
+- Backup Manager for all of the above plus Armored Core 6; [SteamID Patcher](user-guide/steamid-patcher.md) for all of them except Dark Souls Remastered
 
 ### :material-wrench: Work in Progress
 

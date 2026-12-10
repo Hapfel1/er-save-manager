@@ -12,7 +12,7 @@ DSR support uses these tabs:
 - Appearance
 - World State (bonfires and NG+)
 - NPCs & Bosses (NPCs, Bosses and NPC States pages)
-- Event Flags (Flags, Doors, Shortcuts and Item Pickups pages)
+- Event Flags (Flags, Doors, Shortcuts, Item Pickups and Range pages)
 - Backup Manager (top-level button)
 - Settings
 
@@ -51,6 +51,8 @@ Lists every character as a card with slot, level, class, souls, NG+ and play tim
 ## Character Management
 
 Copy, transfer, swap, export, import and delete character slots, within a save or between two saves. The load-screen character list is kept in step.
+
+**Browse Character Library** opens the community characters for Dark Souls Remastered, including the 100% characters: see [Character Browser](character-browser.md).
 
 ---
 
@@ -108,6 +110,8 @@ The item spawner is on the left and the character's inventory on the right. The 
 
 **Revert** reloads the saved appearance. Applying also updates the copy of the face, colors and hairstyle kept with the load-screen character list.
 
+**Browse Community Presets** opens the community appearances for Dark Souls Remastered; **Apply to Character** stages the chosen one for **Apply All**, and the **Contribute Preset** tab submits a character's appearance.
+
 ---
 
 ## World State
@@ -115,6 +119,10 @@ The item spawner is on the left and the character's inventory on the right. The 
 ### Bonfires
 
 Light or unlight bonfires, one, several or all at once (double-click toggles one). A bonfire can only be lit once the character has visited its map; lighting keeps any kindling already done. Lit bonfires are warp destinations once warping is unlocked. Bonfires are named by their area.
+
+**Set Kindle Level** sets how many Estus a rest at the bonfire refills: lit (5), then kindled to 10, 15 or 20. Bonfires with a Fire Keeper start at 10 Estus.
+
+**Teleport to Selected** moves the character to a lit bonfire, in any map, and makes it the last rested bonfire, so death returns the character there. The load screen shows the bonfire's place.
 
 ### New Game+ Counter
 
@@ -138,6 +146,8 @@ Shows the current NG+ cycle and sets it to any value 0-7 (0 = NG, 1 = NG+, 2 = N
 - **Doors** - doors with their key and state. **Open Selected** sets every flag the game sets when the door is unlocked; the key is not used up. **Close Selected** clears them, which brings the prompt back so the door can be unlocked in the game again. **Partly open** means some of the flags are set but not the one that holds the door open.
 - **Shortcuts** - levers, ladders and handles whose state the game keeps once used, with **Mark Used** and **Reset Selected**. Elevator call levers reset on their own and are not listed.
 - **Item Pickups** - item pickups and chest contents placed in the maps, taken or available. **Respawn Selected** and **Respawn All in Area** clear the pickup flag and close the chest, so the item lies there again the next time the area loads. Enemy drops are not listed.
+
+- **Range** - every flag id from **From** to **To** (at most 10,000 at a time) with its state, named or not, with **Set Selected** and **Clear Selected**. Ids the save does not store are listed as Not stored and cannot be changed.
 
 Doors, Shortcuts and Item Pickups have an **Area** filter and a search field.
 

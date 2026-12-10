@@ -12,7 +12,7 @@ DS2 support uses these tabs:
 - Appearance
 - World State (Bonfires page)
 - NPCs & Bosses (NPCs, Invaders and Bosses pages)
-- Event Flags (Flags, Doors and Item Pickups pages)
+- Event Flags (Flags, Doors, Item Pickups and Range pages)
 - SteamID Patcher
 - Backup Manager (top-level button)
 - Settings
@@ -51,6 +51,8 @@ Besides the load-screen copies and over-upgraded items, the check covers boss re
 
 Copy, transfer, swap, export, import and delete character slots, within a save or between two saves.
 
+**Browse Character Library** opens the community characters for Dark Souls II, including the 100% characters: see [Character Browser](character-browser.md).
+
 ---
 
 ## Character Editor
@@ -60,6 +62,8 @@ Copy, transfer, swap, export, import and delete character slots, within a save o
 Edit name, class, Souls, NG+ cycle (up to NG+7), HP, torch time and the attributes. Level is recalculated from the attributes, and Soul Memory follows level and Souls edits. **Fix Cycle Soul Memory** repairs NG characters whose cycle Soul Memory is missing, which locks the Shrine of Winter. A slot that was never created in game can be edited, but the edits do not show on the load screen.
 
 Names can be up to 14 characters, or 31 on a Seamless Co-op `.co2` save.
+
+An attribute edit that changes max HP keeps the same share of the HP bar filled.
 
 ### Equipment
 
@@ -98,13 +102,15 @@ DS2 has no way to change a character's look after creation; this tab does it for
 
 **Revert** reloads the saved appearance. Applying also updates the copies kept with the load-screen character list.
 
+**Browse Community Presets** opens the community appearances for Dark Souls II; **Apply to Character** stages the chosen one for **Apply All**, and the **Contribute Preset** tab submits a character's appearance.
+
 ---
 
 ## World State
 
 ### Bonfires
 
-Light or unlight bonfires, set their intensity (1 to 8), or **Unlock All Bonfires**. Intensity is what Bonfire Ascetics raise, plus 1 per NG+ cycle the game adds itself; it is kept when lighting or unlighting, and **Set Intensity** also lights unlit bonfires. The bonfire the character last rested at always stays lit. **Set as Last Rested** makes the selected bonfire the one death and the Homeward Bone return the character to (it is lit if needed; the character still loads where they saved). **Visual View** shows every bonfire as its picture, with unlit ones greyed out.
+Light or unlight bonfires, set their intensity (1 to 8), or **Unlock All Bonfires**. Intensity is what Bonfire Ascetics raise, plus 1 per NG+ cycle the game adds itself; it is kept when lighting or unlighting, and **Set Intensity** also lights unlit bonfires. The bonfire the character last rested at always stays lit. **Set as Last Rested** makes the selected bonfire the one death and the Homeward Bone return the character to (it is lit if needed; the character still loads where they saved). **Teleport to Selected** moves the character to a bonfire, in any map, and makes it the last rested bonfire. **Visual View** shows every bonfire as its picture, with unlit ones greyed out.
 
 ---
 
@@ -141,6 +147,7 @@ Each page has an **Area** filter.
   (the game records an area's pickups on its first visit), taken or in place. **Respawn Selected**
   and **Respawn All in Area** put taken pickups back and close their chests, so they can be picked
   up again. Enemy drops are not listed.
+- **Range** - every flag id from **From** to **To** (at most 10,000 at a time) with its state, named or not, with **Set Selected** and **Clear Selected**. Ids the save does not store are listed as Not stored and cannot be changed.
 
 ---
 
