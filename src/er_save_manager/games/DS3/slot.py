@@ -15,7 +15,7 @@ structures that follow it. Nothing is addressed by absolute position.
   0x18  Player game data: gaitem table through the gesture list
   0x28, 0x30  Two small sections chained after 0x18, inside 0x10; the
               0x30 section is [u32 0][u32 NG+ counter]
-  0x38  Event flags ([u32 prefix][flag blocks]), right after 0x10
+  0x38  Event flags ([u32 respawn point][flag blocks]), right after 0x10
   0x40, 0x48, 0x50, 0x58  Remaining sections, back to back
 The pair at 0x20 is (0x5C, u32 value) and is not a section. The directory
 is the only record of section offsets, so any change in data size must
@@ -118,6 +118,23 @@ that map's MSB in part order (bit k = byte k // 8, mask 1 << k % 8) and is
 set while that character is dead. An NPC whose bit is set is spawned dead
 on load, and its death event then sets the dead flag again, so reviving
 needs the bit cleared as well as the flags.
+
+=== POSITION AND RESPAWN ===
+
+The CHR block in section 0x40 is followed by the JBO record ([u32 size]
+[b" JBO"][u32][u32 map key, same form as the CHR key]...) and a second
+[u32 size][size bytes] record; section 0x48 starts there with [u32]
+[f32 x, y, z][f32 1.0][f32 0][f32 angle (radians)]. The map key is the map
+the game loads the character into. A map change rewrites the JBO and CHR
+records with per-map content, so only the position within the current map
+is written.
+The player data section ends with [u32 last point][u8][u32]: the bonfire
+object entity after resting, the MSB spawn point region after a warp.
+Section 0x58 + 0xA holds a copy of it, the Homeward Bone destination. The
+u32 before the event flag blocks is the respawn point (spawn point region,
+0xFFFFFFFF before the first rest). A bonfire's spawn point is its object
+entity + 1000; a warp sets both fields to it, except that arriving at
+Firelink Shrine keeps the respawn point.
 """
 
 from __future__ import annotations
@@ -280,7 +297,7 @@ NG_PLUS_FLAGS = range(_LAP_FLAG_BASE, _LAP_FLAG_BASE + _LAP_FLAG_CLEAR + 1)
 
 _FLAG_BLOCK_BYTES = 1280
 _FLAG_GROUP_BYTES = 128
-_FLAG_PREFIX = 4
+_FLAG_PREFIX = 4  # u32 respawn point before the blocks
 # Map block key (flag // 10000) to block index, one block per map.
 _EVENT_FLAG_BLOCKS = {
     1300: 3,  # High Wall of Lothric
@@ -310,6 +327,18 @@ _CHR_MAGIC = b" RHC"
 _CHR_BLOCK_HEADER = 8
 _CHR_MAP_HEADER = 12
 _CHR_END = 0xFFFFFFFF
+
+# --- Position and respawn ----------------------------------------------------- #
+
+_JBO_MAGIC = b" JBO"
+_JBO_MAP_KEY = 8  # from the magic
+_DIR_POSITION = 0x48
+_POSITION_IN_SECTION = 4
+_ANGLE_FROM_POSITION = 0x14
+_LAST_POINT_FROM_PLAYER_END = 9
+# Copy of the last point; a Homeward Bone returns to this one
+_DIR_LAST_POINT_COPY = 0x58
+_LAST_POINT_COPY_IN_SECTION = 0xA
 
 
 class LayoutError(Exception):
@@ -812,6 +841,96 @@ class DS3Slot:
         else:
             self._data[byte] &= ~mask & 0xFF
         return True
+
+    # --- Position and respawn ------------------------------------------------ #
+
+    def _position_offset(self) -> tuple[int, int]:
+        """(JBO magic offset, position offset), checked against the
+        directory."""
+        self._check_directory()
+        sec_off, sec_size = self._dir(_DIR_CHR_STATE)
+        start = sec_off + _CHR_SECTION_HEADER
+        if self._data[start : start + 4] != _CHR_MAGIC:
+            raise LayoutError("character state block is not where expected")
+        try:
+            record = start + _read_u32(self._data, sec_off + 4)
+            magic = record + 4
+            second = magic + _read_u32(self._data, record)
+            position = second + 4 + _read_u32(self._data, second)
+        except struct.error as exc:
+            raise LayoutError("position data is not where expected") from exc
+        if (
+            self._data[magic : magic + 4] != _JBO_MAGIC
+            or second + 4 > sec_off + sec_size
+            or position != self._dir(_DIR_POSITION)[0] + _POSITION_IN_SECTION
+        ):
+            raise LayoutError("position data is not where expected")
+        return magic, position
+
+    def map_id(self) -> tuple[int, int]:
+        """(area, block) of the map the character is in."""
+        key = _read_u32(self._data, self._position_offset()[0] + _JBO_MAP_KEY)
+        return key >> 24, (key >> 16) & 0xFF
+
+    def position(self) -> tuple[float, float, float, float]:
+        """x, y, z and facing angle (radians)."""
+        off = self._position_offset()[1]
+        x, y, z = struct.unpack_from("<3f", self._data, off)
+        angle = struct.unpack_from("<f", self._data, off + _ANGLE_FROM_POSITION)[0]
+        return x, y, z, angle
+
+    def set_position(self, x: float, y: float, z: float, angle: float) -> None:
+        """Place the character in its current map; the map is unchanged."""
+        off = self._position_offset()[1]
+        struct.pack_into("<3f", self._data, off, x, y, z)
+        struct.pack_into("<f", self._data, off + _ANGLE_FROM_POSITION, angle)
+
+    def _last_point_offset(self) -> int:
+        self._check_directory()
+        off, size = self._dir(_DIR_PLAYER_DATA)
+        return off + size - _LAST_POINT_FROM_PLAYER_END
+
+    def _last_point_copy_offset(self) -> int:
+        self._check_directory()
+        off, size = self._dir(_DIR_LAST_POINT_COPY)
+        if size < _LAST_POINT_COPY_IN_SECTION + 4:
+            raise LayoutError("Last point copy section is too small")
+        return off + _LAST_POINT_COPY_IN_SECTION
+
+    def _respawn_offset(self) -> int:
+        return self._check_directory()[0] - _FLAG_PREFIX
+
+    @property
+    def last_point(self) -> int:
+        return _read_u32(self._data, self._last_point_offset())
+
+    @property
+    def respawn_point(self) -> int:
+        return _read_u32(self._data, self._respawn_offset())
+
+    def teleport_to_bonfire(self, bonfire: dict) -> None:
+        """Place the character at a bonfire's spawn point with the warp
+        fields a bonfire warp leaves. bonfire is a data/bonfires.json entry;
+        its map must be the current map."""
+        area, block = int(bonfire["map"][1:3]), int(bonfire["map"][4:6])
+        if self.map_id() != (area, block):
+            raise ValueError(f"{bonfire['name']} is not in the current map")
+        self.set_position(*bonfire["position"], bonfire["angle"])
+        _write_u32(self._data, self._last_point_offset(), bonfire["point"])
+        _write_u32(self._data, self._last_point_copy_offset(), bonfire["point"])
+        if bonfire.get("respawn", True):
+            _write_u32(self._data, self._respawn_offset(), bonfire["point"])
+
+    def position_spans(self) -> list[tuple[int, int]]:
+        """(offset, size) of each field teleport_to_bonfire writes."""
+        off = self._position_offset()[1]
+        return [
+            (off, 12),
+            (off + _ANGLE_FROM_POSITION, 4),
+            (self._last_point_offset(), 4),
+            (self._last_point_copy_offset(), 4),
+            (self._respawn_offset(), 4),
+        ]
 
     # --- Gestures -------------------------------------------------------------- #
 

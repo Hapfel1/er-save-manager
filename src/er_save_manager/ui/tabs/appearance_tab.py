@@ -442,7 +442,7 @@ class AppearanceTab:
                 f"{'Type A' if body == 1 else 'Type B'}"
             )
             if self._staged_face is not None:
-                text += f" - Preset {self._staged_face[0] + 1} waits for Apply All"
+                text += f" - {self._staged_face[0]} waits for Apply All"
         try:
             self._face_detail.configure(text=text)
             for button in self._face_buttons:
@@ -467,20 +467,30 @@ class AppearanceTab:
             notify(self.parent, f"Preset {self.selected_slot + 1} is empty.", "info")
             return
         preset = presets.presets[self.selected_slot]
+        self.stage_face(preset, f"Preset {self.selected_slot + 1}", self.parent)
+
+    def stage_face(self, preset, label: str, parent) -> bool:
+        """Stage preset (a FacePreset) onto the selected character's face,
+        label names it in the pending changes; False when nothing is staged."""
+        save_file = self.get_save_file()
+        if save_file is None or self.current_slot is None:
+            notify(parent, "Select a character first.", "warning")
+            return False
         try:
             character_face.preset_face(preset)
         except ValueError as exc:
-            CTkMessageBox.showerror("Preset Not Applied", str(exc), parent=self.parent)
-            return
-        self._staged_face = (self.selected_slot, preset)
+            CTkMessageBox.showerror("Preset Not Applied", str(exc), parent=parent)
+            return False
+        self._staged_face = (label, preset)
         self._refresh_current_face()
         notify(
-            self.parent,
-            f"Preset {self.selected_slot + 1} staged for "
+            parent,
+            f"{label} staged for "
             f"{self._character_name(save_file, self.current_slot)}. "
             "Apply All writes it.",
             "info",
         )
+        return True
 
     def face_changes(self) -> int:
         return 1 if self._staged_face is not None else 0
@@ -488,7 +498,7 @@ class AppearanceTab:
     def face_details(self):
         if self._staged_face is None:
             return []
-        return [("Face", "Current face", f"Preset {self._staged_face[0] + 1}")]
+        return [("Face", "Current face", self._staged_face[0])]
 
     def discard_face(self) -> None:
         self._staged_face = None
@@ -503,7 +513,7 @@ class AppearanceTab:
         if self._staged_face is None:
             raise StageError("No preset is staged.")
         slot_idx = self.current_slot
-        preset_idx, preset = self._staged_face
+        label, preset = self._staged_face
         body = save_file.character_slots[slot_idx].player_game_data.gender
 
         def commit() -> list[str]:
@@ -512,7 +522,7 @@ class AppearanceTab:
             if preset.get_body_type() != body:
                 kept = "Type A" if body == 1 else "Type B"
                 return [
-                    f"Preset {preset_idx + 1} was made on the other body type. "
+                    f"{label} was made on the other body type. "
                     f"The character keeps body type {kept}, as at a mirror."
                 ]
             return []

@@ -439,3 +439,55 @@ def test_world_flags_doors_and_pickups():
     for g in (*groups, *PICKUPS):
         for flag in g.flags:
             char.get_flag(flag)  # every id fits the flag layout
+
+
+def test_teleport_to_bonfire_writes_map_position_and_respawn():
+    """Teleport into another map writes the map id, position, both respawn
+    copies and the directory map and place name; the JBO block stays."""
+    import json
+    from pathlib import Path
+
+    from er_save_manager.games.DSR.character_ops import (
+        DIR_MAP_OFFSET,
+        _dir_entry_offset,
+        sync_dir_location,
+    )
+    from er_save_manager.games.DSR.save import (
+        JBO_MAGIC,
+        OFF_LAST_SECTION,
+        OFF_MAP_ID,
+        SECTION_BASE,
+        DSRSave,
+    )
+
+    bonfires = json.loads(
+        (
+            Path(__file__).parents[1]
+            / "src/er_save_manager/games/DSR/data/bonfires.json"
+        ).read_text(encoding="utf-8")
+    )
+    firelink = next(b for b in bonfires if b["entity"] == 1021960)
+    char, base = _flag_character()
+    struct.pack_into("<I", char._data, OFF_MAP_ID, 0x0F010000)
+    magic = 0x36000
+    jbo = struct.pack("<I", 0x3E) + JBO_MAGIC + bytes(4) + struct.pack("<I", 0x0F010000)
+    char._data[magic - 4 : magic + 12] = jbo
+    struct.pack_into("<II", char._data, OFF_LAST_SECTION, 0x3F000, 0x100)
+    copy = SECTION_BASE + 0x3F100 + 6
+    char._data[copy + 4 : copy + 8] = b"\xff" * 4
+    assert char.map_id() == (15, 1)
+    char.teleport_to_bonfire(firelink)
+    assert char.map_id() == (10, 2)
+    x, y, z, angle = char.position()
+    assert struct.unpack_from("<3f", char._data, magic + 0x3E) == (x, y, z)
+    assert [round(v, 2) for v in (x, y, z, angle)] == [-47.41, -59.82, 53.3, 2.53]
+    assert char._data[magic - 4 : magic + 12] == jbo
+    assert char.respawn_point == 1022960
+    assert struct.unpack_from("<I", char._data, base - 0xD + 4)[0] == 1022960
+    assert struct.unpack_from("<I", char._data, copy)[0] == 1022960
+
+    save = DSRSave(characters=[char], system_data=bytearray(0x1000))
+    sync_dir_location(save, 0, firelink["place"])
+    assert struct.unpack_from(
+        "<II", save.system_data, _dir_entry_offset(0) + DIR_MAP_OFFSET
+    ) == (0x0A020000, 1020)

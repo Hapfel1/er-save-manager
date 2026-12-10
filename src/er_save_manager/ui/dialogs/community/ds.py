@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from er_save_manager import community_fetch
+from er_save_manager.transfer import official
 from er_save_manager.ui.dialogs.community.appearance import AppearanceAdapter
 from er_save_manager.ui.dialogs.community.characters import CharacterAdapter
 from er_save_manager.ui.messagebox import CTkMessageBox
@@ -346,6 +347,11 @@ class DSCharacterAdapter(CharacterAdapter):
             return
         char_id = character["id"]
         target_slot = self.target_slot_var.get() - 1
+        options = None
+        if character.get("official"):
+            options = self.ask_official(character)
+            if options is None:
+                return
         progress = ProgressDialog(
             self.dialog,
             "Importing Character",
@@ -356,7 +362,11 @@ class DSCharacterAdapter(CharacterAdapter):
             error = None
             path = None
             try:
-                url = character.get(self.file_url_field)
+                url = (
+                    official.file_url(character, self.file_url_field, options)
+                    if options is not None
+                    else character.get(self.file_url_field)
+                )
                 if not url:
                     raise ValueError("The entry has no character file")
                 temp_dir = Path(tempfile.gettempdir()) / "er_character_downloads"
@@ -366,6 +376,8 @@ class DSCharacterAdapter(CharacterAdapter):
                 )
                 if not self.manager.stream_character_download(char_id, url, path):
                     raise RuntimeError("Failed to download the character file")
+                if options is not None:
+                    official.apply_file(self.game, path, options)
             except Exception as exc:
                 error = str(exc)
             self.dialog.after(0, lambda: finish(path, error))

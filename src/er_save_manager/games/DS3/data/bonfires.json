@@ -4,35 +4,76 @@
     "area": "Cemetery of Ash / Firelink Shrine / Untended Graves",
     "flags": [
       14000000
-    ]
+    ],
+    "point": 4002950,
+    "map": "m40_00",
+    "position": [
+      273.196,
+      -56.22,
+      606.284
+    ],
+    "angle": 1.3757,
+    "respawn": false
   },
   {
     "name": "Cemetery of Ash",
     "area": "Cemetery of Ash / Firelink Shrine / Untended Graves",
     "flags": [
       14000001
-    ]
+    ],
+    "point": 4002951,
+    "map": "m40_00",
+    "position": [
+      103.528,
+      -49.58,
+      506.985
+    ],
+    "angle": -1.9225
   },
   {
     "name": "Iudex Gundyr",
     "area": "Cemetery of Ash / Firelink Shrine / Untended Graves",
     "flags": [
       14000002
-    ]
+    ],
+    "point": 4002952,
+    "map": "m40_00",
+    "position": [
+      140.931,
+      -68.89,
+      593.604
+    ],
+    "angle": -2.0548
   },
   {
     "name": "Untended Graves",
     "area": "Cemetery of Ash / Firelink Shrine / Untended Graves",
     "flags": [
       14000003
-    ]
+    ],
+    "point": 4002953,
+    "map": "m40_00",
+    "position": [
+      -11.35,
+      -62.65,
+      519.252
+    ],
+    "angle": -2.1148
   },
   {
     "name": "Champion Gundyr",
     "area": "Cemetery of Ash / Firelink Shrine / Untended Graves",
     "flags": [
       14000004
-    ]
+    ],
+    "point": 4002954,
+    "map": "m40_00",
+    "position": [
+      140.931,
+      -68.89,
+      593.604
+    ],
+    "angle": -2.0548
   },
   {
     "name": "High Wall of Lothric",
@@ -42,510 +83,1094 @@
       13000009,
       13000003,
       13000008
-    ]
+    ],
+    "point": 3002950,
+    "map": "m30_00",
+    "position": [
+      -16.68,
+      41.23,
+      -13.09
+    ],
+    "angle": 1.6502
   },
   {
     "name": "Tower on the Wall",
     "area": "High Wall of Lothric",
     "flags": [
       13000005
-    ]
+    ],
+    "point": 3002955,
+    "map": "m30_00",
+    "position": [
+      -113.45,
+      33.77,
+      66.69
+    ],
+    "angle": -2.0209
   },
   {
     "name": "Vordt of the Boreal Valley",
     "area": "High Wall of Lothric",
     "flags": [
       13000002
-    ]
+    ],
+    "point": 3002952,
+    "map": "m30_00",
+    "position": [
+      26.73,
+      -25.03,
+      6.03
+    ],
+    "angle": -0.0414
   },
   {
     "name": "Dancer of the Boreal Valley",
     "area": "High Wall of Lothric",
     "flags": [
       13000004
-    ]
+    ],
+    "point": 3002954,
+    "map": "m30_00",
+    "position": [
+      27.65,
+      -9.84,
+      158.02
+    ],
+    "angle": -3.0646
   },
   {
     "name": "Oceiros, the Consumed King",
     "area": "High Wall of Lothric",
     "flags": [
       13000001
-    ]
+    ],
+    "point": 3002951,
+    "map": "m30_00",
+    "position": [
+      -89.76,
+      -48.58,
+      425.36
+    ],
+    "angle": 2.939
   },
   {
     "name": "Lothric Castle",
     "area": "Lothric Castle",
     "flags": [
       13010000
-    ]
+    ],
+    "point": 3012950,
+    "map": "m30_01",
+    "position": [
+      64.92,
+      6.05,
+      168.64
+    ],
+    "angle": 0.3761
   },
   {
     "name": "Dragon Barracks",
     "area": "Lothric Castle",
     "flags": [
       13010002
-    ]
+    ],
+    "point": 3012952,
+    "map": "m30_01",
+    "position": [
+      22.84,
+      26.73,
+      135.36
+    ],
+    "angle": 1.6884
   },
   {
     "name": "Dragonslayer Armour",
     "area": "Lothric Castle",
     "flags": [
       13010001
-    ]
+    ],
+    "point": 3012951,
+    "map": "m30_01",
+    "position": [
+      -99.14,
+      59.84,
+      222.81
+    ],
+    "angle": 1.2924
   },
   {
     "name": "Grand Archives",
     "area": "Grand Archives",
     "flags": [
       13410001
-    ]
+    ],
+    "point": 3412951,
+    "map": "m34_01",
+    "position": [
+      -157.0,
+      62.89,
+      221.61
+    ],
+    "angle": 1.3265
   },
   {
     "name": "Twin Princes",
     "area": "Grand Archives",
     "flags": [
       13410000
-    ]
+    ],
+    "point": 3412950,
+    "map": "m34_01",
+    "position": [
+      34.96,
+      146.18,
+      338.56
+    ],
+    "angle": -2.1174
   },
   {
     "name": "Foot of the High Wall",
     "area": "Undead Settlement",
     "flags": [
       13100004
-    ]
+    ],
+    "point": 3102954,
+    "map": "m30_00",
+    "position": [
+      74.519,
+      -137.07,
+      -484.485
+    ],
+    "angle": 0.5341
   },
   {
     "name": "Undead Settlement",
     "area": "Undead Settlement",
     "flags": [
       13100000
-    ]
+    ],
+    "point": 3102950,
+    "map": "m31_00",
+    "position": [
+      61.493,
+      -156.52,
+      -593.918
+    ],
+    "angle": -1.2963
   },
   {
     "name": "Cliff Underside",
     "area": "Undead Settlement",
     "flags": [
       13100002
-    ]
+    ],
+    "point": 3102952,
+    "map": "m31_00",
+    "position": [
+      142.392,
+      -183.03,
+      -761.336
+    ],
+    "angle": -1.1533
   },
   {
     "name": "Dilapidated Bridge",
     "area": "Undead Settlement",
     "flags": [
       13100003
-    ]
+    ],
+    "point": 3102953,
+    "map": "m31_00",
+    "position": [
+      200.176,
+      -194.89,
+      -714.084
+    ],
+    "angle": 0.0234
   },
   {
     "name": "Pit of Hollows",
     "area": "Undead Settlement",
     "flags": [
       13100001
-    ]
+    ],
+    "point": 3102951,
+    "map": "m31_00",
+    "position": [
+      165.492,
+      -239.01,
+      -962.318
+    ],
+    "angle": 0.955
   },
   {
     "name": "Archdragon Peak",
     "area": "Archdragon Peak",
     "flags": [
       13200000
-    ]
+    ],
+    "point": 3202950,
+    "map": "m32_00",
+    "position": [
+      -92.08,
+      20.78,
+      119.65
+    ],
+    "angle": -2.7342
   },
   {
     "name": "Dragon-Kin Mausoleum",
     "area": "Archdragon Peak",
     "flags": [
       13200003
-    ]
+    ],
+    "point": 3202953,
+    "map": "m32_00",
+    "position": [
+      -21.8,
+      60.97,
+      157.7
+    ],
+    "angle": 2.618
   },
   {
     "name": "Great Belfry",
     "area": "Archdragon Peak",
     "flags": [
       13200002
-    ]
+    ],
+    "point": 3202952,
+    "map": "m32_00",
+    "position": [
+      63.14,
+      77.15,
+      371.65
+    ],
+    "angle": -0.9833
   },
   {
     "name": "Nameless King",
     "area": "Archdragon Peak",
     "flags": [
       13200001
-    ]
+    ],
+    "point": 3202951,
+    "map": "m32_00",
+    "position": [
+      65.43,
+      68.19,
+      321.85
+    ],
+    "angle": 0.576
   },
   {
     "name": "Road of Sacrifices",
     "area": "Road of Sacrifices / Farron Keep",
     "flags": [
       13300006
-    ]
+    ],
+    "point": 3302956,
+    "map": "m33_00",
+    "position": [
+      -0.997,
+      -213.71,
+      -673.448
+    ],
+    "angle": 2.7646
   },
   {
     "name": "Halfway Fortress",
     "area": "Road of Sacrifices / Farron Keep",
     "flags": [
       13300000
-    ]
+    ],
+    "point": 3302950,
+    "map": "m33_00",
+    "position": [
+      -21.178,
+      -237.03,
+      -559.514
+    ],
+    "angle": -2.1597
   },
   {
     "name": "Crucifixion Woods",
     "area": "Road of Sacrifices / Farron Keep",
     "flags": [
       13300007
-    ]
+    ],
+    "point": 3302957,
+    "map": "m33_00",
+    "position": [
+      -69.043,
+      -256.84,
+      -489.942
+    ],
+    "angle": 1.953
   },
   {
     "name": "Crystal Sage",
     "area": "Road of Sacrifices / Farron Keep",
     "flags": [
       13300002
-    ]
+    ],
+    "point": 3302952,
+    "map": "m33_00",
+    "position": [
+      -198.185,
+      -245.93,
+      -424.794
+    ],
+    "angle": -0.1023
   },
   {
     "name": "Farron Keep",
     "area": "Road of Sacrifices / Farron Keep",
     "flags": [
       13300003
-    ]
+    ],
+    "point": 3302953,
+    "map": "m33_00",
+    "position": [
+      -30.369,
+      -277.83,
+      -401.303
+    ],
+    "angle": -2.2558
   },
   {
     "name": "Keep Ruins",
     "area": "Road of Sacrifices / Farron Keep",
     "flags": [
       13300004
-    ]
+    ],
+    "point": 3302954,
+    "map": "m33_00",
+    "position": [
+      154.765,
+      -272.28,
+      -305.223
+    ],
+    "angle": -0.736
   },
   {
     "name": "Farron Keep Perimeter",
     "area": "Road of Sacrifices / Farron Keep",
     "flags": [
       13300008
-    ]
+    ],
+    "point": 3302958,
+    "map": "m33_00",
+    "position": [
+      126.971,
+      -260.59,
+      -470.221
+    ],
+    "angle": -1.3189
   },
   {
     "name": "Old Wolf of Farron",
     "area": "Road of Sacrifices / Farron Keep",
     "flags": [
       13300005
-    ]
+    ],
+    "point": 3302955,
+    "map": "m33_00",
+    "position": [
+      136.707,
+      -254.69,
+      -339.059
+    ],
+    "angle": 1.9345
   },
   {
     "name": "Abyss Watchers",
     "area": "Road of Sacrifices / Farron Keep",
     "flags": [
       13300001
-    ]
+    ],
+    "point": 3302951,
+    "map": "m33_00",
+    "position": [
+      332.409,
+      -247.29,
+      -496.096
+    ],
+    "angle": -1.4294
   },
   {
     "name": "Cathedral of the Deep",
     "area": "Cathedral of the Deep",
     "flags": [
       13500003
-    ]
+    ],
+    "point": 3502953,
+    "map": "m35_00",
+    "position": [
+      -158.593,
+      -242.11,
+      -555.103
+    ],
+    "angle": 0.2958
   },
   {
     "name": "Cleansing Chapel",
     "area": "Cathedral of the Deep",
     "flags": [
       13500000
-    ]
+    ],
+    "point": 3502950,
+    "map": "m35_00",
+    "position": [
+      -258.949,
+      -205.62,
+      -598.3
+    ],
+    "angle": -0.5411
   },
   {
     "name": "Deacons of the Deep",
     "area": "Cathedral of the Deep",
     "flags": [
       13500001
-    ]
+    ],
+    "point": 3502951,
+    "map": "m35_00",
+    "position": [
+      -466.585,
+      -197.02,
+      -627.408
+    ],
+    "angle": 1.117
   },
   {
     "name": "Rosaria's Bed Chamber",
     "area": "Cathedral of the Deep",
     "flags": [
       13500002
-    ]
+    ],
+    "point": 3502952,
+    "map": "m35_00",
+    "position": [
+      -414.744,
+      -172.05,
+      -483.585
+    ],
+    "angle": 2.5726
   },
   {
     "name": "Irithyll of the Boreal Valley",
     "area": "Irithyll / Anor Londo",
     "flags": [
       13700007
-    ]
+    ],
+    "point": 3702957,
+    "map": "m37_00",
+    "position": [
+      371.787,
+      -252.19,
+      -762.768
+    ],
+    "angle": -0.2384
   },
   {
     "name": "Central Irithyll",
     "area": "Irithyll / Anor Londo",
     "flags": [
       13700004
-    ]
+    ],
+    "point": 3702954,
+    "map": "m37_00",
+    "position": [
+      389.485,
+      -263.35,
+      -910.065
+    ],
+    "angle": 0.3351
   },
   {
     "name": "Church of Yorshka",
     "area": "Irithyll / Anor Londo",
     "flags": [
       13700000
-    ]
+    ],
+    "point": 3702950,
+    "map": "m37_00",
+    "position": [
+      467.695,
+      -232.76,
+      -1031.985
+    ],
+    "angle": 3.1276
   },
   {
     "name": "Distant Manor",
     "area": "Irithyll / Anor Londo",
     "flags": [
       13700005
-    ]
+    ],
+    "point": 3702955,
+    "map": "m37_00",
+    "position": [
+      270.548,
+      -281.55,
+      -936.218
+    ],
+    "angle": -0.4402
   },
   {
     "name": "Pontiff Sulyvahn",
     "area": "Irithyll / Anor Londo",
     "flags": [
       13700001
-    ]
+    ],
+    "point": 3702951,
+    "map": "m37_00",
+    "position": [
+      399.317,
+      -223.76,
+      -1184.455
+    ],
+    "angle": -0.014
   },
   {
     "name": "Water Reserve",
     "area": "Irithyll / Anor Londo",
     "flags": [
       13700006
-    ]
+    ],
+    "point": 3702956,
+    "map": "m37_00",
+    "position": [
+      524.756,
+      -247.76,
+      -1179.203
+    ],
+    "angle": -1.5848
   },
   {
     "name": "Anor Londo",
     "area": "Irithyll / Anor Londo",
     "flags": [
       13700003
-    ]
+    ],
+    "point": 3702953,
+    "map": "m37_00",
+    "position": [
+      528.443,
+      -146.95,
+      -1085.142
+    ],
+    "angle": -1.5848
   },
   {
     "name": "Prison Tower",
     "area": "Irithyll / Anor Londo",
     "flags": [
       13700008
-    ]
+    ],
+    "point": 3702958,
+    "map": "m37_00",
+    "position": [
+      493.657,
+      -174.35,
+      -1029.122
+    ],
+    "angle": -1.5848
   },
   {
     "name": "Aldrich, Devourer of Gods",
     "area": "Irithyll / Anor Londo",
     "flags": [
       13700002
-    ]
+    ],
+    "point": 3702952,
+    "map": "m37_00",
+    "position": [
+      733.873,
+      -120.56,
+      -1078.673
+    ],
+    "angle": 1.5568
   },
   {
     "name": "Catacombs of Carthus",
     "area": "Catacombs / Smouldering Lake",
     "flags": [
       13800006
-    ]
+    ],
+    "point": 3802956,
+    "map": "m38_00",
+    "position": [
+      365.8,
+      -280.018,
+      -503.222
+    ],
+    "angle": 1.601
   },
   {
     "name": "High Lord Wolnir",
     "area": "Catacombs / Smouldering Lake",
     "flags": [
       13800000
-    ]
+    ],
+    "point": 3802950,
+    "map": "m38_00",
+    "position": [
+      359.992,
+      -274.298,
+      -697.293
+    ],
+    "angle": 0.4177
   },
   {
     "name": "Abandoned Tomb",
     "area": "Catacombs / Smouldering Lake",
     "flags": [
       13800001
-    ]
+    ],
+    "point": 3802951,
+    "map": "m38_00",
+    "position": [
+      340.272,
+      -319.088,
+      -723.903
+    ],
+    "angle": 1.9371
   },
   {
     "name": "Old King's Antechamber",
     "area": "Catacombs / Smouldering Lake",
     "flags": [
       13800002
-    ]
+    ],
+    "point": 3802952,
+    "map": "m38_00",
+    "position": [
+      163.06,
+      -339.538,
+      -791.702
+    ],
+    "angle": -1.9295
   },
   {
     "name": "Demon Ruins",
     "area": "Catacombs / Smouldering Lake",
     "flags": [
       13800003
-    ]
+    ],
+    "point": 3802953,
+    "map": "m38_00",
+    "position": [
+      228.29,
+      -331.148,
+      -879.908
+    ],
+    "angle": -1.9392
   },
   {
     "name": "Old Demon King",
     "area": "Catacombs / Smouldering Lake",
     "flags": [
       13800004
-    ]
+    ],
+    "point": 3802954,
+    "map": "m38_00",
+    "position": [
+      310.688,
+      -328.978,
+      -962.887
+    ],
+    "angle": -0.2449
   },
   {
     "name": "Irithyll Dungeon",
     "area": "Irithyll Dungeon / Profaned Capital",
     "flags": [
       13900000
-    ]
+    ],
+    "point": 3902950,
+    "map": "m39_00",
+    "position": [
+      150.714,
+      -324.26,
+      -880.502
+    ],
+    "angle": 1.7226
   },
   {
     "name": "Profaned Capital",
     "area": "Irithyll Dungeon / Profaned Capital",
     "flags": [
       13900002
-    ]
+    ],
+    "point": 3902952,
+    "map": "m39_00",
+    "position": [
+      132.127,
+      -366.27,
+      -737.014
+    ],
+    "angle": 1.7675
   },
   {
     "name": "Yhorm the Giant",
     "area": "Irithyll Dungeon / Profaned Capital",
     "flags": [
       13900001
-    ]
+    ],
+    "point": 3902951,
+    "map": "m39_00",
+    "position": [
+      130.831,
+      -424.86,
+      -556.35
+    ],
+    "angle": -2.9897
   },
   {
     "name": "Flameless Shrine",
     "area": "Kiln of the First Flame",
     "flags": [
       14100000
-    ]
+    ],
+    "point": 4102950,
+    "map": "m41_00",
+    "position": [
+      -112.07,
+      1578.33,
+      -304.31
+    ],
+    "angle": -2.8828
   },
   {
     "name": "Kiln of the First Flame",
     "area": "Kiln of the First Flame",
     "flags": [
       14100001
-    ]
+    ],
+    "point": 4102951,
+    "map": "m41_00",
+    "position": [
+      -193.52,
+      1561.49,
+      -29.4
+    ],
+    "angle": -2.0141
   },
   {
     "name": "The First Flame",
     "area": "Kiln of the First Flame",
     "flags": [
       14100002
-    ]
+    ],
+    "point": 4102952,
+    "map": "m41_00",
+    "position": [
+      -107.81,
+      1578.31,
+      -302.74
+    ],
+    "angle": -2.8828
   },
   {
     "name": "Snowfield",
     "area": "Painted World of Ariandel",
     "flags": [
       14500001
-    ]
+    ],
+    "point": 4502951,
+    "map": "m45_00",
+    "position": [
+      223.0,
+      20.43,
+      -186.07
+    ],
+    "angle": 1.1613
   },
   {
     "name": "Rope Bridge Cave",
     "area": "Painted World of Ariandel",
     "flags": [
       14500002
-    ]
+    ],
+    "point": 4502952,
+    "map": "m45_00",
+    "position": [
+      1.03,
+      -2.0,
+      -153.28
+    ],
+    "angle": 0.6217
   },
   {
     "name": "Corvian Settlement",
     "area": "Painted World of Ariandel",
     "flags": [
       14500003
-    ]
+    ],
+    "point": 4502953,
+    "map": "m45_00",
+    "position": [
+      48.83,
+      -59.68,
+      -341.62
+    ],
+    "angle": 1.2511
   },
   {
     "name": "Snowy Mountain Pass",
     "area": "Painted World of Ariandel",
     "flags": [
       14500004
-    ]
+    ],
+    "point": 4502954,
+    "map": "m45_00",
+    "position": [
+      -56.2,
+      -38.83,
+      -402.18
+    ],
+    "angle": 0.6843
   },
   {
     "name": "Ariandel Chapel",
     "area": "Painted World of Ariandel",
     "flags": [
       14500005
-    ]
+    ],
+    "point": 4502955,
+    "map": "m45_00",
+    "position": [
+      -155.92,
+      36.68,
+      -230.14
+    ],
+    "angle": 1.5425
   },
   {
     "name": "Sister Friede",
     "area": "Painted World of Ariandel",
     "flags": [
       14500000
-    ]
+    ],
+    "point": 4502950,
+    "map": "m45_00",
+    "position": [
+      -239.94,
+      27.38,
+      -230.08
+    ],
+    "angle": -1.5725
   },
   {
     "name": "Depths of the Painting",
     "area": "Painted World of Ariandel",
     "flags": [
       14500007
-    ]
+    ],
+    "point": 4502957,
+    "map": "m45_00",
+    "position": [
+      -48.07,
+      -94.09,
+      -275.48
+    ],
+    "angle": -2.4293
   },
   {
     "name": "Champion's Gravetender",
     "area": "Painted World of Ariandel",
     "flags": [
       14500006
-    ]
+    ],
+    "point": 4502956,
+    "map": "m45_00",
+    "position": [
+      -32.06,
+      -99.18,
+      -330.14
+    ],
+    "angle": 1.7099
   },
   {
     "name": "The Dreg Heap",
     "area": "The Dreg Heap",
     "flags": [
       15000001
-    ]
+    ],
+    "point": 5002951,
+    "map": "m50_00",
+    "position": [
+      65.18,
+      214.63,
+      257.3
+    ],
+    "angle": 1.3149
   },
   {
     "name": "Earthen Peak Ruins",
     "area": "The Dreg Heap",
     "flags": [
       15000002
-    ]
+    ],
+    "point": 5002952,
+    "map": "m50_00",
+    "position": [
+      -20.92,
+      -42.84,
+      87.41
+    ],
+    "angle": -1.4151
   },
   {
     "name": "Within the Earthen Peak Ruins",
     "area": "The Dreg Heap",
     "flags": [
       15000003
-    ]
+    ],
+    "point": 5002953,
+    "map": "m50_00",
+    "position": [
+      107.02,
+      -83.96,
+      75.82
+    ],
+    "angle": -1.0633
   },
   {
     "name": "The Demon Prince",
     "area": "The Dreg Heap",
     "flags": [
       15000000
-    ]
+    ],
+    "point": 5002950,
+    "map": "m50_00",
+    "position": [
+      176.75,
+      -325.02,
+      65.52
+    ],
+    "angle": -1.3319
   },
   {
     "name": "Mausoleum Lookout",
     "area": "The Ringed City",
     "flags": [
       15100002
-    ]
+    ],
+    "point": 5102952,
+    "map": "m51_00",
+    "position": [
+      -537.02,
+      -7.41,
+      -442.62
+    ],
+    "angle": -1.7898
   },
   {
     "name": "Ringed Inner Wall",
     "area": "The Ringed City",
     "flags": [
       15100003
-    ]
+    ],
+    "point": 5102953,
+    "map": "m51_00",
+    "position": [
+      -476.0,
+      -41.56,
+      -395.24
+    ],
+    "angle": -0.0665
   },
   {
     "name": "Ringed City Streets",
     "area": "The Ringed City",
     "flags": [
       15100004
-    ]
+    ],
+    "point": 5102954,
+    "map": "m51_00",
+    "position": [
+      -482.56,
+      -114.62,
+      -431.47
+    ],
+    "angle": 2.4855
   },
   {
     "name": "Shared Grave",
     "area": "The Ringed City",
     "flags": [
       15100005
-    ]
+    ],
+    "point": 5102955,
+    "map": "m51_00",
+    "position": [
+      -398.62,
+      -94.18,
+      -265.487
+    ],
+    "angle": 0.5761
   },
   {
     "name": "Church of Filianore",
     "area": "The Ringed City",
     "flags": [
       15100000
-    ]
+    ],
+    "point": 5102950,
+    "map": "m51_00",
+    "position": [
+      -392.93,
+      -51.24,
+      -253.88
+    ],
+    "angle": -0.1745
   },
   {
     "name": "Darkeater Midir",
     "area": "The Ringed City",
     "flags": [
       15100001
-    ]
+    ],
+    "point": 5102951,
+    "map": "m51_00",
+    "position": [
+      -485.88,
+      -272.15,
+      -349.42
+    ],
+    "angle": -2.9665
   },
   {
     "name": "Filianore's Rest",
     "area": "Filianore's Rest",
     "flags": [
       15110001
-    ]
+    ],
+    "point": 5112951,
+    "map": "m51_01",
+    "position": [
+      223.6,
+      526.9,
+      197.09
+    ],
+    "angle": -0.1267
   },
   {
     "name": "Slave Knight Gael",
     "area": "Filianore's Rest",
     "flags": [
       15110000
-    ]
+    ],
+    "point": 5112950,
+    "map": "m51_01",
+    "position": [
+      263.52,
+      476.23,
+      -37.93
+    ],
+    "angle": -0.2904
   }
 ]

@@ -2,221 +2,573 @@
  {
   "area": "Depths",
   "name": "Depths",
-  "entity": 1001960
+  "entity": 1001960,
+  "map": "m10_00",
+  "position": [
+   -120.5,
+   -74.14,
+   14.2
+  ],
+  "angle": 0.0,
+  "place": 1000
  },
  {
   "area": "Undead Burg / Undead Parish",
   "name": "Undead Burg / Undead Parish 1",
-  "entity": 1011961
+  "entity": 1011961,
+  "map": "m10_01",
+  "position": [
+   23.1,
+   9.5,
+   -24.4
+  ],
+  "angle": 2.0944,
+  "place": 1011
  },
  {
   "area": "Undead Burg / Undead Parish",
   "name": "Undead Burg / Undead Parish 2",
-  "entity": 1011962
+  "entity": 1011962,
+  "map": "m10_01",
+  "position": [
+   0.025,
+   -10.02,
+   -59.303
+  ],
+  "angle": 0.5236,
+  "place": 1010
  },
  {
   "area": "Undead Burg / Undead Parish",
   "name": "Undead Burg / Undead Parish 3",
-  "entity": 1011964
+  "entity": 1011964,
+  "map": "m10_01",
+  "position": [
+   88.0,
+   15.0,
+   106.0
+  ],
+  "angle": 3.1416,
+  "place": 1011
  },
  {
   "area": "Firelink Shrine",
   "name": "Firelink Shrine",
-  "entity": 1021960
+  "entity": 1021960,
+  "map": "m10_02",
+  "position": [
+   -47.41,
+   -59.82,
+   53.3
+  ],
+  "angle": 2.5307,
+  "place": 1020
  },
  {
   "area": "Painted World of Ariamis",
   "name": "Painted World of Ariamis",
-  "entity": 1101960
+  "entity": 1101960,
+  "map": "m11_00",
+  "position": [
+   -24.0,
+   51.76,
+   946.5
+  ],
+  "angle": 0.3491,
+  "place": 1100
  },
  {
   "area": "Darkroot Garden / Darkroot Basin",
-  "name": "Darkroot Garden / Darkroot Basin",
-  "entity": 1201961
+  "name": "Darkroot Garden",
+  "entity": 1201961,
+  "map": "m12_00",
+  "position": [
+   255.5,
+   -3.35,
+   -12.15
+  ],
+  "angle": 1.5708,
+  "place": 1200
  },
  {
   "area": "Sanctuary Garden / Oolacile Sanctuary",
   "name": "Sanctuary Garden / Oolacile Sanctuary 1",
-  "entity": 1211950
+  "entity": 1211950,
+  "map": "m12_01",
+  "position": [
+   855.0,
+   -576.8,
+   850.0
+  ],
+  "angle": 0.5236,
+  "place": 1214
  },
  {
   "area": "Sanctuary Garden / Oolacile Sanctuary",
   "name": "Sanctuary Garden / Oolacile Sanctuary 2",
-  "entity": 1211961
+  "entity": 1211961,
+  "map": "m12_01",
+  "position": [
+   971.7,
+   -313.7,
+   580.3
+  ],
+  "angle": -3.1416,
+  "place": 1211
  },
  {
   "area": "Sanctuary Garden / Oolacile Sanctuary",
   "name": "Sanctuary Garden / Oolacile Sanctuary 3",
-  "entity": 1211962
+  "entity": 1211962,
+  "map": "m12_01",
+  "position": [
+   1041.6,
+   -332.0,
+   872.9
+  ],
+  "angle": 2.8798,
+  "place": 1213
  },
  {
   "area": "Sanctuary Garden / Oolacile Sanctuary",
   "name": "Sanctuary Garden / Oolacile Sanctuary 4",
-  "entity": 1211963
+  "entity": 1211963,
+  "map": "m12_01",
+  "position": [
+   894.5,
+   -329.33,
+   451.5
+  ],
+  "angle": -1.5708,
+  "place": 1210
  },
  {
   "area": "Sanctuary Garden / Oolacile Sanctuary",
   "name": "Sanctuary Garden / Oolacile Sanctuary 5",
-  "entity": 1211964
+  "entity": 1211964,
+  "map": "m12_01",
+  "position": [
+   863.32,
+   -447.5,
+   913.13
+  ],
+  "angle": 0.2618,
+  "place": 1213
  },
  {
   "area": "The Catacombs",
   "name": "The Catacombs 1",
-  "entity": 1301960
+  "entity": 1301960,
+  "map": "m13_00",
+  "position": [
+   45.5,
+   -119.08,
+   205.85
+  ],
+  "angle": 1.5708,
+  "place": 1300
  },
  {
   "area": "The Catacombs",
   "name": "The Catacombs 2",
-  "entity": 1301961
+  "entity": 1301961,
+  "map": "m13_00",
+  "position": [
+   46.5,
+   -111.9,
+   301.5
+  ],
+  "angle": -1.5708,
+  "place": 1300
  },
  {
   "area": "The Catacombs",
   "name": "The Catacombs 3",
-  "entity": 1301962
+  "entity": 1301962,
+  "map": "m13_00",
+  "position": [
+   21.6,
+   -157.49,
+   252.77
+  ],
+  "angle": 0.0,
+  "place": 1300
  },
  {
   "area": "Tomb of the Giants",
   "name": "Tomb of the Giants 1",
-  "entity": 1311950
+  "entity": 1311950,
+  "map": "m13_01",
+  "position": [
+   -157.0,
+   -264.9,
+   -34.0
+  ],
+  "angle": 1.5708,
+  "place": 1310
  },
  {
   "area": "Tomb of the Giants",
   "name": "Tomb of the Giants 2",
-  "entity": 1311960
+  "entity": 1311960,
+  "map": "m13_01",
+  "position": [
+   76.3,
+   -214.31,
+   45.75
+  ],
+  "angle": -1.5708,
+  "place": 1310
  },
  {
   "area": "Tomb of the Giants",
   "name": "Tomb of the Giants 3",
-  "entity": 1311961
+  "entity": 1311961,
+  "map": "m13_01",
+  "position": [
+   98.0,
+   -199.86,
+   104.0
+  ],
+  "angle": 1.5708,
+  "place": 1310
  },
  {
   "area": "The Great Hollow / Ash Lake",
   "name": "The Great Hollow / Ash Lake 1",
-  "entity": 1321960
+  "entity": 1321960,
+  "map": "m13_02",
+  "position": [
+   -699.0,
+   -413.85,
+   -319.25
+  ],
+  "angle": 0.2618,
+  "place": 1321
  },
  {
   "area": "The Great Hollow / Ash Lake",
   "name": "The Great Hollow / Ash Lake 2",
-  "entity": 1321961
+  "entity": 1321961,
+  "map": "m13_02",
+  "position": [
+   -386.95,
+   -408.4,
+   156.85
+  ],
+  "angle": 0.5236,
+  "place": 1321
  },
  {
   "area": "The Great Hollow / Ash Lake",
   "name": "The Great Hollow / Ash Lake 3",
-  "entity": 1321962
+  "entity": 1321962,
+  "map": "m13_02",
+  "position": [
+   -316.5,
+   -236.03,
+   123.0
+  ],
+  "angle": 0.7854,
+  "place": 1320
  },
  {
   "area": "Blighttown / Quelaag's Domain",
   "name": "Blighttown / Quelaag's Domain 1",
-  "entity": 1401960
+  "entity": 1401960,
+  "map": "m14_00",
+  "position": [
+   143.34,
+   -252.52,
+   90.13
+  ],
+  "angle": 2.618,
+  "place": 1401
  },
  {
   "area": "Blighttown / Quelaag's Domain",
   "name": "Blighttown / Quelaag's Domain 2",
-  "entity": 1401961
+  "entity": 1401961,
+  "map": "m14_00",
+  "position": [
+   -199.5,
+   -214.71,
+   98.5
+  ],
+  "angle": -2.3562,
+  "place": 1400
  },
  {
   "area": "Blighttown / Quelaag's Domain",
   "name": "Blighttown / Quelaag's Domain 3",
-  "entity": 1401962
+  "entity": 1401962,
+  "map": "m14_00",
+  "position": [
+   -275.5,
+   -136.73,
+   73.0
+  ],
+  "angle": 1.0472,
+  "place": 1400
  },
  {
   "area": "Demon Ruins / Lost Izalith",
   "name": "Demon Ruins / Lost Izalith 1",
-  "entity": 1411950
+  "entity": 1411950,
+  "map": "m14_01",
+  "position": [
+   580.838,
+   -443.939,
+   444.344
+  ],
+  "angle": -2.5382,
+  "place": 1411
  },
  {
   "area": "Demon Ruins / Lost Izalith",
   "name": "Demon Ruins / Lost Izalith 2",
-  "entity": 1411960
+  "entity": 1411960,
+  "map": "m14_01",
+  "position": [
+   455.8,
+   -380.03,
+   171.6
+  ],
+  "angle": 0.1047,
+  "place": 1411
  },
  {
   "area": "Demon Ruins / Lost Izalith",
   "name": "Demon Ruins / Lost Izalith 3",
-  "entity": 1411961
+  "entity": 1411961,
+  "map": "m14_01",
+  "position": [
+   193.0,
+   -267.2,
+   130.0
+  ],
+  "angle": -1.5708,
+  "place": 1410
  },
  {
   "area": "Demon Ruins / Lost Izalith",
   "name": "Demon Ruins / Lost Izalith 4",
-  "entity": 1411962
+  "entity": 1411962,
+  "map": "m14_01",
+  "position": [
+   253.9,
+   -334.03,
+   23.0
+  ],
+  "angle": 0.7854,
+  "place": 1410
  },
  {
   "area": "Demon Ruins / Lost Izalith",
   "name": "Demon Ruins / Lost Izalith 5",
-  "entity": 1411963
+  "entity": 1411963,
+  "map": "m14_01",
+  "position": [
+   117.0,
+   -356.59,
+   140.3
+  ],
+  "angle": -0.6981,
+  "place": 1410
  },
  {
   "area": "Demon Ruins / Lost Izalith",
   "name": "Demon Ruins / Lost Izalith 6",
-  "entity": 1411964
+  "entity": 1411964,
+  "map": "m14_01",
+  "position": [
+   227.5,
+   -383.52,
+   89.5
+  ],
+  "angle": -2.3562,
+  "place": 1410
  },
  {
   "area": "Sen's Fortress",
   "name": "Sen's Fortress",
-  "entity": 1501961
+  "entity": 1501961,
+  "map": "m15_00",
+  "position": [
+   73.5,
+   60.0,
+   301.0
+  ],
+  "angle": 0.0,
+  "place": 1500
  },
  {
   "area": "Anor Londo",
   "name": "Anor Londo 1",
-  "entity": 1511950
+  "entity": 1511950,
+  "map": "m15_01",
+  "position": [
+   591.0,
+   161.0,
+   255.0
+  ],
+  "angle": -1.5708,
+  "place": 1510
  },
  {
   "area": "Anor Londo",
   "name": "Anor Londo 2",
-  "entity": 1511960
+  "entity": 1511960,
+  "map": "m15_01",
+  "position": [
+   172.8,
+   173.4,
+   255.0
+  ],
+  "angle": 1.5708,
+  "place": 1510
  },
  {
   "area": "Anor Londo",
   "name": "Anor Londo 3",
-  "entity": 1511961
+  "entity": 1511961,
+  "map": "m15_01",
+  "position": [
+   506.0,
+   135.0,
+   176.6
+  ],
+  "angle": 0.7854,
+  "place": 1510
  },
  {
   "area": "Anor Londo",
   "name": "Anor Londo 4",
-  "entity": 1511962
+  "entity": 1511962,
+  "map": "m15_01",
+  "position": [
+   388.5,
+   69.8,
+   255.0
+  ],
+  "angle": -1.5708,
+  "place": 1510
  },
  {
   "area": "New Londo Ruins / The Abyss",
-  "name": "New Londo Ruins / The Abyss 1",
-  "entity": 1601950
+  "name": "The Abyss",
+  "entity": 1601950,
+  "map": "m16_00",
+  "position": [
+   80.0,
+   -311.0,
+   3.1
+  ],
+  "angle": -1.5708,
+  "place": 1601
  },
  {
-  "area": "New Londo Ruins / The Abyss",
-  "name": "New Londo Ruins / The Abyss 2",
-  "entity": 1601961
+  "area": "Darkroot Garden / Darkroot Basin",
+  "name": "Darkroot Basin",
+  "entity": 1601961,
+  "map": "m16_00",
+  "position": [
+   163.5,
+   -76.76,
+   -54.0
+  ],
+  "angle": -0.6981,
+  "place": 1201
  },
  {
   "area": "The Duke's Archives / Crystal Cave",
   "name": "The Duke's Archives / Crystal Cave 1",
-  "entity": 1701950
+  "entity": 1701950,
+  "map": "m17_00",
+  "position": [
+   100.0,
+   134.05,
+   861.0
+  ],
+  "angle": 2.3562,
+  "place": 1701
  },
  {
   "area": "The Duke's Archives / Crystal Cave",
   "name": "The Duke's Archives / Crystal Cave 2",
-  "entity": 1701960
+  "entity": 1701960,
+  "map": "m17_00",
+  "position": [
+   349.11,
+   277.59,
+   593.34
+  ],
+  "angle": 0.7854,
+  "place": 1700
  },
  {
   "area": "The Duke's Archives / Crystal Cave",
   "name": "The Duke's Archives / Crystal Cave 3",
-  "entity": 1701961
+  "entity": 1701961,
+  "map": "m17_00",
+  "position": [
+   377.0,
+   269.78,
+   555.25
+  ],
+  "angle": -0.3491,
+  "place": 1700
  },
  {
   "area": "The Duke's Archives / Crystal Cave",
   "name": "The Duke's Archives / Crystal Cave 4",
-  "entity": 1701962
+  "entity": 1701962,
+  "map": "m17_00",
+  "position": [
+   232.85,
+   199.98,
+   477.15
+  ],
+  "angle": -2.3562,
+  "place": 1700
  },
  {
   "area": "Kiln of the First Flame / Firelink Altar",
   "name": "Kiln of the First Flame / Firelink Altar",
-  "entity": 1801960
+  "entity": 1801960,
+  "map": "m18_00",
+  "position": [
+   50.3,
+   -63.27,
+   106.1
+  ],
+  "angle": -1.8326,
+  "place": 1800
  },
  {
   "area": "Northern Undead Asylum",
   "name": "Northern Undead Asylum 1",
-  "entity": 1811960
+  "entity": 1811960,
+  "map": "m18_01",
+  "position": [
+   3.1,
+   195.96,
+   5.75
+  ],
+  "angle": 0.0,
+  "place": 1810
  },
  {
   "area": "Northern Undead Asylum",
   "name": "Northern Undead Asylum 2",
-  "entity": 1811961
+  "entity": 1811961,
+  "map": "m18_01",
+  "position": [
+   33.9,
+   193.15,
+   -25.2
+  ],
+  "angle": -2.0071,
+  "place": 1810
  }
 ]

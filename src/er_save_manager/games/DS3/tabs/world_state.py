@@ -10,11 +10,13 @@ row, unless exactly one is already set) and unlighting clears all of them.
 Gestures: the character's gesture list stores an unlocked bit per row of
 the executable's gesture table; gestures.json names the rows. Unnamed rows
 are dummies and are not listed.
+Teleport moves the character to a bonfire's spawn point in its current map
+(see DS3Slot.teleport_to_bonfire).
 
 Every action stages its change (rows marked " *"); Apply All writes them.
 Staging claims the stored bits the change writes (pending.claim): event
-flag ids, or ("ng_plus" / "gesture", byte offset, mask) for the NG+ counter
-and gesture entries.
+flag ids, or ("ng_plus" / "gesture" / "position", byte offset, mask) for
+the NG+ counter, gesture entries and the fields a teleport writes.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from pathlib import Path
 
 import customtkinter as ctk
 
-from er_save_manager.games.DS3.slot import GESTURE_COUNT, NG_PLUS_FLAGS
+from er_save_manager.games.DS3.slot import GESTURE_COUNT, NG_PLUS_FLAGS, LayoutError
 from er_save_manager.games.DS3.tabs.style import make_tree
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.messagebox import CTkMessageBox
@@ -44,6 +46,7 @@ _HINT = ("gray40", "gray60")
 _NG_PAGE = "New Game+"
 _BONFIRE_PAGE = "Bonfires"
 _GESTURE_PAGE = "Gestures"
+_TELEPORT_PAGE = "Teleport"
 
 
 def _load(name: str) -> list[dict]:
@@ -96,6 +99,8 @@ class DS3WorldStateTab:
         # Row index -> staged state, only for rows that differ from the save
         self._staged_bonfires: dict[int, bool] = {}
         self._staged_gestures: dict[int, bool] = {}
+        # Bonfire row of the staged teleport
+        self._teleport: int | None = None
         # Save the staged rows belong to; another save drops them
         self._staged_save = None
         self._bonfires = _load("bonfires.json")
@@ -147,6 +152,17 @@ class DS3WorldStateTab:
                     details=self._bonfire_details,
                     claims=self._bonfire_claims,
                     drop_claims=self._drop_bonfires,
+                )
+            )
+            self._register_pending(
+                PendingPage(
+                    _TELEPORT_PAGE,
+                    lambda: int(self._teleport is not None),
+                    self._prepare_teleport,
+                    self._discard_teleport,
+                    details=self._teleport_details,
+                    claims=self._teleport_claims,
+                    drop_claims=lambda _keys: self._discard_teleport(),
                 )
             )
             self._register_pending(
@@ -238,10 +254,17 @@ class DS3WorldStateTab:
             0,
             "Bonfires",
             "Lit bonfires are warp destinations once the Firelink Shrine "
-            "bonfire is lit.\nDouble-click toggles a bonfire.",
+            "bonfire is lit.\nDouble-click toggles a bonfire. Teleport to "
+            "Selected moves the character to a bonfire in its current map and "
+            "makes it the respawn point.",
         )
         frame, self._bonfire_tree = make_tree(
-            panel, [("name", "Bonfire", 260, "w"), ("state", "State", 80, "center")]
+            panel,
+            [
+                ("name", "Bonfire", 260, "w"),
+                ("map", "Map", 70, "center"),
+                ("state", "State", 80, "center"),
+            ],
         )
         areas: dict[str, str] = {}
         for i, bonfire in enumerate(self._bonfires):
@@ -252,11 +275,14 @@ class DS3WorldStateTab:
                     "end",
                     iid=f"area{len(areas)}",
                     text="",
-                    values=(area, ""),
+                    values=(area, "", ""),
                     open=True,
                 )
             self._bonfire_tree.insert(
-                areas[area], "end", iid=str(i), values=(bonfire["name"], "--")
+                areas[area],
+                "end",
+                iid=str(i),
+                values=(bonfire["name"], bonfire["map"], "--"),
             )
         self._bonfire_tree.bind(
             "<Double-1>",
@@ -279,8 +305,13 @@ class DS3WorldStateTab:
                         list(range(len(self._bonfires))), True
                     ),
                 ),
+                ("Teleport to Selected", self._stage_teleport),
             ),
         )
+        self._location_label = ds.wrap_to_width(
+            ctk.CTkLabel(panel, text="", font=("Inter", 10), anchor="w", justify="left")
+        )
+        self._location_label.pack(side="bottom", fill="x", padx=10, pady=(0, 4))
         frame.pack(fill="both", expand=True, padx=10, pady=(0, 6))
 
     def _build_gestures(self, parent) -> None:
@@ -348,6 +379,7 @@ class DS3WorldStateTab:
         if slot_idx != self._current_slot or save is not self._staged_save:
             self._staged_bonfires.clear()
             self._staged_gestures.clear()
+            self._teleport = None
         self._current_slot = slot_idx
         self._staged_save = save
         self._ng_tracker.clear()
@@ -396,6 +428,12 @@ class DS3WorldStateTab:
             self._bonfire_tree.set(
                 str(i), "state", "--" if flags_error else self._bonfire_state(char, i)
             )
+
+        if self._teleport is not None and (
+            char is None or self._at_bonfire(char, self._teleport)
+        ):
+            self._teleport = None
+        self._location_label.configure(text=self._location_text(char))
 
         self._set_status(
             self._gesture_status, f"Unavailable: {layout_error}" if layout_error else ""
@@ -513,6 +551,124 @@ class DS3WorldStateTab:
                 self._staged_gestures[i] = unlocked
             self._gesture_tree.set(str(i), "state", self._gesture_state(char, i))
         claim(_GESTURE_PAGE, set().union(*(self._gesture_keys(char, i) for i in rows)))
+
+    # --- Teleport ---------------------------------------------------------- #
+
+    @staticmethod
+    def _map_text(char) -> str | None:
+        try:
+            area, block = char.map_id()
+        except LayoutError:
+            return None
+        return f"m{area:02}_{block:02}"
+
+    def _point_name(self, point: int) -> str | None:
+        return next((b["name"] for b in self._bonfires if b["point"] == point), None)
+
+    def _at_bonfire(self, char, row: int) -> bool:
+        bonfire = self._bonfires[row]
+        try:
+            pos = char.position()
+            points = char.last_point, char.respawn_point
+        except LayoutError:
+            return False
+        target = (*bonfire["position"], bonfire["angle"])
+        return (
+            points[0] == bonfire["point"]
+            and (not bonfire.get("respawn", True) or points[1] == bonfire["point"])
+            and all(abs(a - b) < 1e-3 for a, b in zip(pos, target, strict=True))
+        )
+
+    def _location_text(self, char) -> str:
+        if char is None:
+            return ""
+        map_text = self._map_text(char)
+        if map_text is None:
+            return "Teleport unavailable: position data is not where expected."
+        try:
+            respawn = char.respawn_point
+        except LayoutError:
+            respawn = None
+        last = self._point_name(respawn) if respawn is not None else None
+        text = f"Current map: {map_text}. Respawn point: {last or 'none'}."
+        if self._teleport is not None:
+            text += f" Teleport to {self._bonfires[self._teleport]['name']} *"
+        return text
+
+    def _stage_teleport(self) -> None:
+        rows = self._selected(self._bonfire_tree)
+        if len(rows) != 1:
+            notify(self.parent, "Select one bonfire to teleport to.", "warning")
+            return
+        char = self._loaded_char()
+        if char is None:
+            return
+        current = self._map_text(char)
+        if current is None:
+            CTkMessageBox.showerror(
+                "Teleport Unavailable",
+                "The position data of this character is not where expected.",
+                parent=self.parent,
+            )
+            return
+        bonfire = self._bonfires[rows[0]]
+        if current != bonfire["map"]:
+            CTkMessageBox.showinfo(
+                "Bonfire in Another Map",
+                f"{bonfire['name']} is in {bonfire['map']}, the character is in "
+                f"{current}. Teleport only moves the character within its "
+                "current map: entering another map rewrites map data the "
+                "editor does not write. Warp there in game instead.",
+                parent=self.parent,
+            )
+            return
+        self._teleport = None if self._at_bonfire(char, rows[0]) else rows[0]
+        claim(_TELEPORT_PAGE, self._teleport_keys())
+        self._location_label.configure(text=self._location_text(char))
+        if self._teleport is None:
+            notify(self.parent, "Nothing to change, already at this bonfire.")
+
+    def _teleport_keys(self) -> set:
+        char = self._char()
+        try:
+            spans = [] if char is None else char.position_spans()
+        except LayoutError:
+            return set()
+        return set().union(*(_span_keys("position", span) for span in spans))
+
+    def _teleport_claims(self) -> set:
+        return self._teleport_keys() if self._teleport is not None else set()
+
+    def _teleport_details(self):
+        char = self._char()
+        if char is None or self._teleport is None:
+            return []
+        try:
+            x, y, z, _angle = char.position()
+        except LayoutError:
+            return []
+        return [
+            (
+                "Position",
+                f"{x:.1f}, {y:.1f}, {z:.1f}",
+                self._bonfires[self._teleport]["name"],
+            )
+        ]
+
+    def _discard_teleport(self) -> None:
+        self._teleport = None
+        self._location_label.configure(text=self._location_text(self._char()))
+
+    def _prepare_teleport(self):
+        char = self._char()
+        if char is None or self._teleport is None:
+            raise StageError("No character loaded.")
+        bonfire = self._bonfires[self._teleport]
+
+        def commit() -> None:
+            char.teleport_to_bonfire(bonfire)
+
+        return commit
 
     # --- Claims ------------------------------------------------------------ #
 

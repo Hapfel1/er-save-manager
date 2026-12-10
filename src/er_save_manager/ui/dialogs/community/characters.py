@@ -14,6 +14,7 @@ import customtkinter as ctk
 from er_save_manager import community_fetch
 from er_save_manager.character_manager import CharacterManager
 from er_save_manager.character_metrics import CharacterMetrics
+from er_save_manager.transfer import official
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.dialogs.community.adapter import BrowserAdapter
 from er_save_manager.ui.dialogs.community_dialogs import (
@@ -50,6 +51,8 @@ def _ng_text(character: dict[str, Any], hide_ng: bool) -> str:
 
 SEAMLESS = "Seamless Co-op"
 MODS_MAX, MOD_NAME_MAX = 8, 40
+OFFICIAL = "Official"
+OFFICIAL_NOTE = "Name, class and attributes are picked on import"
 
 
 def entry_mods(character: dict[str, Any]) -> list[str]:
@@ -82,7 +85,7 @@ class CharacterAdapter(BrowserAdapter):
     noun_plural = "characters"
     unnamed = "Unnamed"
 
-    filter_values = ["Vanilla", SEAMLESS, "Other mods"]
+    filter_values = [OFFICIAL, "Vanilla", SEAMLESS, "Other mods"]
     filter_width = 150
     sort_values = ["Recent", "Likes", "Downloads", "Name", "Level"]
     cell_height = 214
@@ -148,8 +151,18 @@ class CharacterAdapter(BrowserAdapter):
 
     def notes(self, character: dict[str, Any]) -> list[tuple[str, str]]:
         """(text, color) lines shown under the preview and in the import prompt."""
+        notes = []
+        if character.get("official"):
+            notes.append((OFFICIAL_NOTE, ds.INFO))
         mods = entry_mods(character)
-        return [(f"Made with mods: {', '.join(mods)}", ds.WARNING)] if mods else []
+        if mods:
+            notes.append((f"Made with mods: {', '.join(mods)}", ds.WARNING))
+        return notes
+
+    def official_supported(self) -> bool:
+        from er_save_manager.ui.dialogs.community.official import SPECS
+
+        return self.game in SPECS
 
     def build_contribute_extra(self, parent) -> None:
         """Game-specific fields above the submit button."""
@@ -162,8 +175,22 @@ class CharacterAdapter(BrowserAdapter):
 
     # ---------------------- Index ----------------------
     def fetch_entries(self) -> list[dict[str, Any]]:
+        """Community entries, plus the index's official list where this game
+        has an options dialog for it."""
         index = self.manager.fetch_index(force_refresh=True)
-        return [c for c in index.get("characters", []) if isinstance(c.get("id"), str)]
+        entries = [
+            c for c in index.get("characters", []) if isinstance(c.get("id"), str)
+        ]
+        if self.official_supported():
+            seen = {c["id"] for c in entries}
+            entries += [
+                {**c, "official": True}
+                for c in index.get("official", [])
+                if isinstance(c, dict)
+                and isinstance(c.get("id"), str)
+                and c["id"] not in seen
+            ]
+        return entries
 
     def matches(self, entry: dict[str, Any], search: str, filter_value: str) -> bool:
         if search:
@@ -175,6 +202,8 @@ class CharacterAdapter(BrowserAdapter):
             if search not in searchable:
                 return False
         mods = entry_mods(entry)
+        if filter_value == OFFICIAL:
+            return bool(entry.get("official"))
         if filter_value == "Vanilla":
             return not mods
         if filter_value == SEAMLESS:
@@ -188,7 +217,20 @@ class CharacterAdapter(BrowserAdapter):
             return entry.get("level", 0)
         return super().sort_key(mode, entry)
 
+    def sort_entries(self, entries: list[dict[str, Any]], mode: str) -> None:
+        super().sort_entries(entries, mode)
+        # Official entries lead the grid in every sort order (stable sort)
+        entries.sort(key=lambda e: not e.get("official"))
+
     def card_text(self, character: dict[str, Any]) -> str:
+        if character.get("official"):
+            return "\n".join(
+                [
+                    character.get("name", "Unnamed"),
+                    f"{OFFICIAL} • {character.get('edition', '')}".rstrip(" •"),
+                    self.browser.metrics_label_text(character),
+                ]
+            )
         lines = [
             character.get("name", "Unnamed"),
             f"Level {character.get('level', '?')} • "
@@ -319,7 +361,9 @@ class CharacterAdapter(BrowserAdapter):
 
         ctk.CTkLabel(
             self.details_frame,
-            text=f"Level {character.get('level', '?')} "
+            text=f"{OFFICIAL} • {character.get('edition', '')}".rstrip(" •")
+            if character.get("official")
+            else f"Level {character.get('level', '?')} "
             f"{character.get('class', 'Unknown')}{_ng_text(character, False)}",
             font=ds.TITLE,
             anchor="w",
@@ -437,6 +481,14 @@ class CharacterAdapter(BrowserAdapter):
         if resources:
             self.value_grid(self.section("Max Resources:"), resources, 3)
 
+        contents = character.get("contents")
+        if character.get("official") and isinstance(contents, dict):
+            self.value_grid(
+                self.section("Contents:"),
+                [(f"{k}:", v) for k, v in contents.items() if isinstance(v, int | str)],
+                1,
+            )
+
         progression = []
         if character.get("ng_level"):
             progression.append(("Playthrough:", character["ng_level"]))
@@ -510,7 +562,24 @@ class CharacterAdapter(BrowserAdapter):
         threading.Thread(target=work, daemon=True).start()
 
     def import_warnings(self, character: dict[str, Any]) -> list[str]:
-        return [text for text, _color in self.notes(character)]
+        return [text for text, _color in self.notes(character) if text != OFFICIAL_NOTE]
+
+    def ask_official(self, character: dict[str, Any]):
+        """OfficialOptions from the options dialog, None when cancelled."""
+        from er_save_manager.ui.dialogs.community.official import ask_options
+
+        body = character.get("body_type_id", 0)
+        return ask_options(
+            self.dialog,
+            self.game,
+            character.get("name", "Official character"),
+            body if body in (0, 1) else 0,
+            official.has_alive_variant(character),
+        )
+
+    def apply_official(self, slot: int, options) -> None:
+        """Write the dialog's options over the imported placeholders."""
+        raise NotImplementedError
 
     def import_to_slot(self) -> None:
         if not guard_before_write("import the character"):
@@ -528,6 +597,13 @@ class CharacterAdapter(BrowserAdapter):
         char_name = character.get("name", "Unnamed")
         char_id = character["id"]
         target_slot = self.target_slot_var.get() - 1
+
+        options = None
+        if character.get("official"):
+            options = self.ask_official(character)
+            if options is None:
+                return
+            char_name = options.name
 
         warnings = self.import_warnings(character)
         message = f"Import '{char_name}' to Slot {target_slot + 1}?"
@@ -556,7 +632,11 @@ class CharacterAdapter(BrowserAdapter):
         def import_in_background():
             try:
                 status("Downloading character file...", "This may take a moment")
-                file_url = character.get(self.file_url_field)
+                file_url = (
+                    official.file_url(character, self.file_url_field, options)
+                    if options is not None
+                    else character.get(self.file_url_field)
+                )
                 if not file_url:
                     raise ValueError(
                         f"Character does not have a {self.file_suffix} download URL"
@@ -585,6 +665,9 @@ class CharacterAdapter(BrowserAdapter):
 
                 status("Importing character...", "Processing character data")
                 imported_name = self.import_character(target_slot, temp_file)
+                if options is not None:
+                    self.apply_official(target_slot, options)
+                    imported_name = options.name
 
                 status("Saving changes...", "Writing to save file")
                 self.save_file.save()
@@ -930,7 +1013,7 @@ def _has_overhaul(character: dict[str, Any]) -> bool:
 
 class ERCharacterAdapter(CharacterAdapter):
     game = "er"
-    filter_values = ["Overhaul Mod", "No Overhaul", SEAMLESS, "Other mods"]
+    filter_values = [OFFICIAL, "Overhaul Mod", "No Overhaul", SEAMLESS, "Other mods"]
     stat_names = [
         "vigor",
         "mind",
@@ -1060,6 +1143,9 @@ class ERCharacterAdapter(CharacterAdapter):
         from er_save_manager.transfer.character_ops import CharacterOperations
 
         return CharacterOperations.import_character(self.save_file, slot, str(path))
+
+    def apply_official(self, slot: int, options) -> None:
+        official.apply_er(self.save_file, slot, options)
 
     # ---------------------- Overhaul fields ----------------------
     def build_contribute_extra(self, parent) -> None:

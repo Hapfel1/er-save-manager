@@ -104,7 +104,7 @@ DS2 boss tab: Ascetic Bonfire column names the bosses still needed for an Asceti
 
 ER character copy/swap/export/import test done
 
-old careless-user review findings: all fixed except DS3 K17 (active byte array) and NR N17 (delete prefix), both need a game-written pair
+old careless-user review findings done
 
 DS3 boss Kill/Respawn: bosses.json bonfire_flag never written; in game: von-claude/bossrespawn/DS30000_vordt_respawn.co2 (HOWTO.txt)
 
@@ -122,7 +122,7 @@ DSR: bonfire kindle level done (item pickups already in the Event Flags tab)
 
 DS2: HP after a vigor edit done (current HP scaled with the attributes)
 
-NR: spawn when item numbering wraps done (checked in game); event flags done; Murk and Sovereign Sigil caps and edited records (in-game check), .nrc import
+NR: spawn when item numbering wraps done (checked in game); event flags done; Murk and Sovereign Sigil caps (999,999,999) and edited records done; .nrc import dropped
 
 save format docs revision (notes/docs.md)
 

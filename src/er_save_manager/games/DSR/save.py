@@ -42,9 +42,11 @@ Slots 0-9 hold character data. Slot 10 is system/profile data.
 An empty character slot has bytes 0x20-0x90 all zero.
 
 +0x0000  16   State hash / unknown header
-+0x0010  4    Unknown (save format version?)
-+0x0014  4    Unknown
-+0x0018  8    Unknown
++0x0010  4    Length of the character data, which starts at 0x0014
++0x0014  4    Slot format version
++0x0018  4    Current map id (u32 LE, area << 24 | block << 16)
++0x001C  4    Play time (see below)
++0x0020  0x50 Section table: u32 offsets and sizes relative to 0x0014
 +0x0020  ...  First non-zero region for occupancy check (through 0x0090)
 
 --- Play time ---
@@ -220,7 +222,11 @@ AES_KEY = bytes(
 
 # Decrypted slot data offsets
 OFF_STATE_HASH = 0x0000
+OFF_MAP_ID = 0x0018  # u32 LE, area << 24 | block << 16
 OFF_PLAY_MS = 0x001C  # u32 LE, milliseconds
+# Section table entries are relative to the character data start.
+SECTION_BASE = 0x0014
+OFF_LAST_SECTION = 0x0068  # u32 offset, then u32 size
 OFF_HP_CURRENT = 0x0074  # u32 LE
 OFF_HP_MAX = 0x0078  # u32 LE, with equipment bonuses
 OFF_HP_BASE = 0x007C  # u32 LE, from Vitality
@@ -389,6 +395,22 @@ BONFIRE_STAGE_OFFSET = 14
 BONFIRE_LIT_LEVEL = 10
 BONFIRE_LEVEL_STEP = 10
 BONFIRE_MAX_LEVEL = 40
+
+# The JBO block (one per character) holds the object state of the maps loaded
+# at save time; its u32 size is at magic - 4. The player position follows the
+# block at magic + size: f32 x, y, z, then the facing angle (radians) at
+# POSITION_ANGLE_OFFSET. The game loads the OFF_MAP_ID map whatever maps the
+# CHR and JBO blocks list, so a map change leaves the blocks as they are.
+JBO_MAGIC = b" JBO"
+POSITION_ANGLE_OFFSET = 0x14
+# Respawn point (u32 entity of a map SpawnPoint event) in the FLAG_RECORD
+# match. Resting at a bonfire sets it to the bonfire entity +
+# RESPAWN_FROM_BONFIRE. A second copy sits RESPAWN_AFTER_LAST_SECTION bytes
+# after the end of the last table section, followed by FF FF FF FF.
+RESPAWN_IN_FLAG_RECORD = 4
+RESPAWN_FROM_BONFIRE = 1000
+RESPAWN_AFTER_LAST_SECTION = 6
+_RESPAWN_COPY_END = b"\xff\xff\xff\xff"
 FLAG_SECTION_SIZE = 128
 
 # Starting stats per class: (base_level, vit, atn, end, str, dex, int, fth, res)
@@ -1524,6 +1546,90 @@ class DSRCharacter:
         if self._data[off + BONFIRE_STAGE_OFFSET]:
             self._data[off + BONFIRE_STAGE_OFFSET] = level // BONFIRE_LEVEL_STEP
         return True
+
+    # --- Position ---------------------------------------------------------- #
+
+    def _jbo_magic(self) -> int:
+        """Offset of the JBO record magic, or -1 when it is missing or not
+        unique."""
+        data = bytes(self._data)
+        first = data.find(JBO_MAGIC)
+        if first < 4 or data.find(JBO_MAGIC, first + 1) >= 0:
+            return -1
+        return first
+
+    def map_id(self) -> tuple[int, int] | None:
+        """(area, block) of the map the character is in."""
+        key = struct.unpack_from("<I", self._data, OFF_MAP_ID)[0]
+        if not key or key & 0xFFFF:
+            return None
+        return key >> 24, (key >> 16) & 0xFF
+
+    def _position_offset(self) -> int:
+        magic = self._jbo_magic()
+        if magic < 0:
+            raise ValueError("Position data not found in this character")
+        return magic + struct.unpack_from("<I", self._data, magic - 4)[0]
+
+    def position(self) -> tuple[float, float, float, float]:
+        """x, y, z and facing angle (radians)."""
+        off = self._position_offset()
+        x, y, z = struct.unpack_from("<3f", self._data, off)
+        angle = struct.unpack_from("<f", self._data, off + POSITION_ANGLE_OFFSET)[0]
+        return x, y, z, angle
+
+    def set_position(self, x: float, y: float, z: float, angle: float) -> None:
+        """Place the character in its current map; the map id is unchanged."""
+        off = self._position_offset()
+        struct.pack_into("<3f", self._data, off, x, y, z)
+        struct.pack_into("<f", self._data, off + POSITION_ANGLE_OFFSET, angle)
+
+    def _respawn_offset(self) -> int:
+        base = self.flag_base()
+        if base < 0:
+            raise ValueError("Event flag data not found in this character")
+        return base - FLAG_RECORD_TO_BASE + RESPAWN_IN_FLAG_RECORD
+
+    def _respawn_copy_offset(self) -> int:
+        start, size = struct.unpack_from("<2I", self._data, OFF_LAST_SECTION)
+        off = SECTION_BASE + start + size + RESPAWN_AFTER_LAST_SECTION
+        if self._data[off + 4 : off + 8] != _RESPAWN_COPY_END:
+            raise ValueError("Respawn point data not found in this character")
+        return off
+
+    @property
+    def respawn_point(self) -> int:
+        return struct.unpack_from("<I", self._data, self._respawn_offset())[0]
+
+    @respawn_point.setter
+    def respawn_point(self, value: int) -> None:
+        """Set both respawn point copies."""
+        copy = self._respawn_copy_offset()
+        struct.pack_into("<I", self._data, self._respawn_offset(), value)
+        struct.pack_into("<I", self._data, copy, value)
+
+    def teleport_to_bonfire(self, bonfire: dict) -> None:
+        """Place the character at a bonfire's respawn point, in any map, and
+        make it the last rested bonfire. bonfire is a data/bonfires.json
+        entry. The load-screen map and place name live in the save's
+        character directory: see character_ops.sync_dir_location."""
+        area, block = int(bonfire["map"][1:3]), int(bonfire["map"][4:6])
+        self._respawn_offset()
+        self._respawn_copy_offset()
+        self.set_position(*bonfire["position"], bonfire["angle"])
+        struct.pack_into("<I", self._data, OFF_MAP_ID, area << 24 | block << 16)
+        self.respawn_point = bonfire["entity"] + RESPAWN_FROM_BONFIRE
+
+    def position_bits(self) -> set[tuple[int, int]]:
+        """Bits teleport_to_bonfire writes."""
+        off = self._position_offset()
+        return (
+            set().union(*(_u32_bits(off + 4 * i) for i in range(3)))
+            | _u32_bits(off + POSITION_ANGLE_OFFSET)
+            | _u32_bits(OFF_MAP_ID)
+            | _u32_bits(self._respawn_offset())
+            | _u32_bits(self._respawn_copy_offset())
+        )
 
     # --- CHR block -------------------------------------------------------- #
 
