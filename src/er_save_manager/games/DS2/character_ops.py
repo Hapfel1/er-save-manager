@@ -25,14 +25,6 @@ from er_save_manager.games.DS2.save import (
 _EXPORT_MAGIC = b"DS2C\x00"
 _EXPORT_VERSION = 1
 
-UNINITIALIZED_SLOT_WARNING = (
-    "Slot {slot} has never been through the game's own character creation "
-    "screen. Writing character data into it directly will not make it "
-    "appear at the load screen, even though the write itself succeeds. "
-    "Create a throwaway character in this slot "
-    "in-game first, save and quit, then run this again."
-)
-
 
 def _clear_unnamed_name_caches(save: DS2Save, *slots: int) -> None:
     """Zero the load screen name of each slot whose profile now holds no
@@ -43,20 +35,15 @@ def _clear_unnamed_name_caches(save: DS2Save, *slots: int) -> None:
             save.clear_name_cache(slot)
 
 
-def _sync_load_screen(
-    save: DS2Save, slot: int, play_times: tuple[int, int] | None = None
-) -> None:
+def _sync_load_screen(save: DS2Save, slot: int) -> None:
     """Copy class, equipment and appearance of the character now in slot to
-    its load screen records, and play_times when given (play time exists
-    only in those records). Names come from sync_name_caches(), levels from
+    its load screen records. Names come from sync_name_caches(), levels from
     save_to_file()."""
     if not _is_valid_name(save.characters[slot].name):
         return
     save.sync_class_cache(slot)
     save.sync_equipment_cache(slot)
     save.sync_appearance_cache(slot)
-    if play_times is not None:
-        save.set_play_time_caches(slot, play_times)
 
 
 class DS2CharacterOperations:
@@ -77,33 +64,15 @@ class DS2CharacterOperations:
                 raise ValueError(reason)
 
     @staticmethod
-    def slot_warning(save: DS2Save, slot_index: int) -> str | None:
-        """Return a warning message if slot_index has never been through
-        character creation in-game, or None if it is safe to write into."""
-        if save.slot_state(slot_index) is SlotState.NEVER_CREATED:
-            return UNINITIALIZED_SLOT_WARNING.format(slot=slot_index + 1)
-        return None
-
-    @staticmethod
-    def copy_slot(
-        save: DS2Save, from_slot: int, to_slot: int, force: bool = False
-    ) -> None:
-        """Copy a character (profile + big entry) from one slot to another
-        in the same save. Overwrites whatever is in to_slot.
-
-        Raises RuntimeError if to_slot has never been through character
-        creation in-game, unless force=True. See UNINITIALIZED_SLOT_WARNING.
-        """
+    def copy_slot(save: DS2Save, from_slot: int, to_slot: int) -> None:
+        """Copy a character (profile, big entry and load screen records) from
+        one slot to another in the same save. Overwrites whatever is in
+        to_slot."""
         if from_slot == to_slot:
             raise ValueError("Source and destination slots cannot be the same")
         DS2CharacterOperations._check_slot_index(from_slot)
         DS2CharacterOperations._check_slot_index(to_slot)
         DS2CharacterOperations._check_readable(save, from_slot)
-
-        if not force:
-            warning = DS2CharacterOperations.slot_warning(save, to_slot)
-            if warning:
-                raise RuntimeError(warning)
 
         profile_data = bytes(save.container.get_entry(PROFILE_ENTRY_START + from_slot))
         big_data = bytes(save.container.get_entry(BIG_ENTRY_START + from_slot))
@@ -111,9 +80,9 @@ class DS2CharacterOperations:
         save.characters[to_slot].raw()[:] = profile_data
         save.container.get_entry(BIG_ENTRY_START + to_slot)[:] = big_data
 
+        save.set_load_screen_records(to_slot, save.load_screen_records(from_slot))
         save.sync_name_caches()
-        _clear_unnamed_name_caches(save, to_slot)
-        _sync_load_screen(save, to_slot, save.play_time_caches(from_slot))
+        _sync_load_screen(save, to_slot)
 
     @staticmethod
     def transfer_slot(
@@ -121,24 +90,13 @@ class DS2CharacterOperations:
         from_slot: int,
         target_save: DS2Save,
         to_slot: int,
-        force: bool = False,
     ) -> None:
-        """Copy a character (profile + big entry) from a slot in one save
-        file into a slot in a different save file. Overwrites whatever is
-        in to_slot on target_save.
-
-        Raises RuntimeError if to_slot on target_save has never been
-        through character creation in-game, unless force=True. See
-        UNINITIALIZED_SLOT_WARNING.
-        """
+        """Copy a character (profile, big entry and load screen records) from
+        a slot in one save file into a slot in a different save file.
+        Overwrites whatever is in to_slot on target_save."""
         DS2CharacterOperations._check_slot_index(from_slot)
         DS2CharacterOperations._check_slot_index(to_slot)
         DS2CharacterOperations._check_readable(source_save, from_slot)
-
-        if not force:
-            warning = DS2CharacterOperations.slot_warning(target_save, to_slot)
-            if warning:
-                raise RuntimeError(warning)
 
         profile_data = bytes(source_save.characters[from_slot].raw())
         big_data = bytes(source_save.container.get_entry(BIG_ENTRY_START + from_slot))
@@ -146,9 +104,11 @@ class DS2CharacterOperations:
         target_save.characters[to_slot].raw()[:] = profile_data
         target_save.container.get_entry(BIG_ENTRY_START + to_slot)[:] = big_data
 
+        target_save.set_load_screen_records(
+            to_slot, source_save.load_screen_records(from_slot)
+        )
         target_save.sync_name_caches()
-        _clear_unnamed_name_caches(target_save, to_slot)
-        _sync_load_screen(target_save, to_slot, source_save.play_time_caches(from_slot))
+        _sync_load_screen(target_save, to_slot)
 
     @staticmethod
     def delete_slot(save: DS2Save, slot_index: int) -> None:
@@ -165,29 +125,17 @@ class DS2CharacterOperations:
         save.clear_name_cache(slot_index)
 
     @staticmethod
-    def swap_slots(
-        save: DS2Save, slot_a: int, slot_b: int, force: bool = False
-    ) -> None:
-        """Swap two characters (profile + big entry) in place.
-
-        Raises RuntimeError if either slot has never been through
-        character creation in-game, unless force=True. See
-        UNINITIALIZED_SLOT_WARNING.
-        """
+    def swap_slots(save: DS2Save, slot_a: int, slot_b: int) -> None:
+        """Swap two characters (profile, big entry and load screen records)
+        in place."""
         if slot_a == slot_b:
             raise ValueError("Cannot swap a slot with itself")
         DS2CharacterOperations._check_slot_index(slot_a)
         DS2CharacterOperations._check_slot_index(slot_b)
         DS2CharacterOperations._check_readable(save, slot_a, slot_b)
 
-        if not force:
-            for slot in (slot_a, slot_b):
-                warning = DS2CharacterOperations.slot_warning(save, slot)
-                if warning:
-                    raise RuntimeError(warning)
-
-        times_a = save.play_time_caches(slot_a)
-        times_b = save.play_time_caches(slot_b)
+        records_a = save.load_screen_records(slot_a)
+        records_b = save.load_screen_records(slot_b)
         profile_a = save.characters[slot_a].raw()
         profile_b = save.characters[slot_b].raw()
         profile_a[:], profile_b[:] = bytes(profile_b), bytes(profile_a)
@@ -196,10 +144,11 @@ class DS2CharacterOperations:
         big_b = save.container.get_entry(BIG_ENTRY_START + slot_b)
         big_a[:], big_b[:] = bytes(big_b), bytes(big_a)
 
+        save.set_load_screen_records(slot_a, records_b)
+        save.set_load_screen_records(slot_b, records_a)
         save.sync_name_caches()
-        _clear_unnamed_name_caches(save, slot_a, slot_b)
-        _sync_load_screen(save, slot_a, times_b)
-        _sync_load_screen(save, slot_b, times_a)
+        _sync_load_screen(save, slot_a)
+        _sync_load_screen(save, slot_b)
 
     @staticmethod
     def export_character(save: DS2Save, slot_index: int, output_path: str) -> None:
@@ -296,9 +245,7 @@ class DS2CharacterOperations:
             )
 
     @staticmethod
-    def import_character(
-        save: DS2Save, slot_index: int, input_path: str, force: bool = False
-    ) -> str:
+    def import_character(save: DS2Save, slot_index: int, input_path: str) -> str:
         """
         Import a character from a .ds2c file into slot_index.
 
@@ -306,17 +253,11 @@ class DS2CharacterOperations:
         the target slot's current entries, since BND4 entry sizes are
         fixed in the container's entry table and cannot grow or shrink.
         This holds as long as source and target save are the same game
-        version. Returns the imported character's name.
-
-        Raises RuntimeError if slot_index has never been through character
-        creation in-game, unless force=True. See UNINITIALIZED_SLOT_WARNING.
+        version. A slot the game never created gets its load screen records
+        built from the profile. Returns the imported character's name.
         """
         DS2CharacterOperations._check_slot_index(slot_index)
-
-        if not force:
-            warning = DS2CharacterOperations.slot_warning(save, slot_index)
-            if warning:
-                raise RuntimeError(warning)
+        never_created = save.slot_state(slot_index) is SlotState.NEVER_CREATED
 
         profile_data, big_data = DS2CharacterOperations.read_export(input_path)
         DS2CharacterOperations.check_export_fits(
@@ -326,6 +267,8 @@ class DS2CharacterOperations:
         target_big = save.container.get_entry(BIG_ENTRY_START + slot_index)
         target_profile[:] = profile_data
         target_big[:] = big_data
+        if never_created:
+            save.rebuild_load_screen_records(slot_index)
         save.sync_name_caches()
         _clear_unnamed_name_caches(save, slot_index)
         _sync_load_screen(save, slot_index)

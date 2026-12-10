@@ -373,15 +373,6 @@ class DS2CharacterManagementTab:
         except Exception as exc:
             raise _BackupFailed(f"Backup failed: {exc}") from exc
 
-    def _confirm_uninitialized_override(self, message: str) -> bool:
-        """Show the uninitialized-slot warning and ask whether to proceed
-        anyway."""
-        return CTkMessageBox.askyesno(
-            "Slot Never Created In-Game",
-            message + "\n\nWrite anyway?",
-            parent=self.parent,
-        )
-
     def _write(self, save: DS2Save) -> bool:
         """Write the loaded save; a failure reloads it from disk, which drops
         the operation's in-memory change."""
@@ -449,10 +440,6 @@ class DS2CharacterManagementTab:
                 "copy_character",
             )
             DS2CharacterOperations.copy_slot(save, from_slot, to_slot)
-        except RuntimeError as warning:
-            if not self._confirm_uninitialized_override(str(warning)):
-                return
-            DS2CharacterOperations.copy_slot(save, from_slot, to_slot, force=True)
         except Exception as e:
             CTkMessageBox.showerror(
                 "Copy Failed", f"Copy failed:\n{e}", parent=self.parent
@@ -489,10 +476,6 @@ class DS2CharacterManagementTab:
                 "swap_characters",
             )
             DS2CharacterOperations.swap_slots(save, slot_a, slot_b)
-        except RuntimeError as warning:
-            if not self._confirm_uninitialized_override(str(warning)):
-                return
-            DS2CharacterOperations.swap_slots(save, slot_a, slot_b, force=True)
         except Exception as e:
             CTkMessageBox.showerror(
                 "Swap Failed", f"Swap failed:\n{e}", parent=self.parent
@@ -613,12 +596,6 @@ class DS2CharacterManagementTab:
                 save_path, f"before_import_to_slot_{to_slot + 1}", "import_character"
             )
             name = DS2CharacterOperations.import_character(save, to_slot, input_path)
-        except RuntimeError as warning:
-            if not self._confirm_uninitialized_override(str(warning)):
-                return False
-            name = DS2CharacterOperations.import_character(
-                save, to_slot, input_path, force=True
-            )
         except Exception as e:
             CTkMessageBox.showerror(
                 "Import Failed", f"Import failed:\n{e}", parent=self.parent
@@ -768,12 +745,6 @@ class DS2CharacterManagementTab:
                 "receive_character",
             )
             DS2CharacterOperations.transfer_slot(save, from_slot, target_save, to_slot)
-        except RuntimeError as warning:
-            if not self._confirm_uninitialized_override(str(warning)):
-                return
-            DS2CharacterOperations.transfer_slot(
-                save, from_slot, target_save, to_slot, force=True
-            )
         except Exception as e:
             CTkMessageBox.showerror(
                 "Transfer Failed", f"Transfer failed:\n{e}", parent=self.parent

@@ -49,7 +49,7 @@ Besides the load-screen copies and over-upgraded items, the check covers boss re
 
 ## Character Management
 
-Copy, transfer, swap, export, import and delete character slots, within a save or between two saves.
+Copy, transfer, swap, export, import and delete character slots, within a save or between two saves. A character can go into a slot the game never created: its load screen entry is written with it.
 
 **Browse Character Library** opens the community characters for Dark Souls II, including the 100% characters: see [Character Browser](character-browser.md).
 
@@ -59,7 +59,7 @@ Copy, transfer, swap, export, import and delete character slots, within a save o
 
 ### Stats
 
-Edit name, class, Souls, NG+ cycle (up to NG+7), HP, torch time and the attributes. Level is recalculated from the attributes, and Soul Memory follows level and Souls edits. **Fix Cycle Soul Memory** repairs NG characters whose cycle Soul Memory is missing, which locks the Shrine of Winter. A slot that was never created in game can be edited, but the edits do not show on the load screen.
+Edit name, class, Souls, NG+ cycle (up to NG+7), HP, torch time and the attributes. Level is recalculated from the attributes, and Soul Memory follows level and Souls edits. **Fix Cycle Soul Memory** repairs NG characters whose cycle Soul Memory is missing, which locks the Shrine of Winter.
 
 Names can be up to 14 characters, or 31 on a Seamless Co-op `.co2` save.
 
