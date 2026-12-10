@@ -83,11 +83,13 @@ def test_copy_swap_delete(raw):
     assert out.summaries.read(7) == out.summaries.read(0)
     assert out.summaries.read(4) == s.summaries.read(4)
     assert not out.summaries.active(4)
+    assert out.summaries.in_use(7) and not out.summaries.in_use(4)
 
     character_ops.delete_slot(out, 7)
     again = SekiroSave.from_bytes(out.to_bytes())
     assert again.characters[7] is None
     assert again.summaries.read(7) == SUMMARY_EMPTY
+    assert not again.summaries.in_use(7)
 
 
 def test_transfer_takes_target_steam_id(raw):

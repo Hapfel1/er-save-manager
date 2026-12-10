@@ -1,8 +1,8 @@
 """
 Character operations for Sekiro: copy, transfer, swap, delete, export, import.
 
-A slot moves together with its load-screen summary record (slot.py), which
-the load screen reads instead of the slot. A character written into another
+A slot moves together with its load-screen summary record and in-use flag
+(slot.py), which the load screen reads instead of the slot. A character written into another
 save gets that save's Steam64 ID in section 1001.
 
 Export file (.sekc):
@@ -53,6 +53,7 @@ def _place(
         char.steam_id = owner
     save.set_character(slot_index, char)
     save.summaries.write(slot_index, record)
+    save.summaries.set_in_use(slot_index, True)
     return char
 
 
@@ -77,6 +78,9 @@ def swap_slots(save: SekiroSave, slot_a: int, slot_b: int) -> None:
     save.set_character(slot_b, char_a)
     save.summaries.write(slot_a, rec_b)
     save.summaries.write(slot_b, rec_a)
+    use_a, use_b = save.summaries.in_use(slot_a), save.summaries.in_use(slot_b)
+    save.summaries.set_in_use(slot_a, use_b)
+    save.summaries.set_in_use(slot_b, use_a)
 
 
 def delete_slot(save: SekiroSave, slot_index: int) -> None:
@@ -84,6 +88,7 @@ def delete_slot(save: SekiroSave, slot_index: int) -> None:
     _check_bounds(slot_index)
     save.set_character(slot_index, None)
     save.summaries.write(slot_index, SUMMARY_EMPTY)
+    save.summaries.set_in_use(slot_index, False)
 
 
 def transfer_slot(

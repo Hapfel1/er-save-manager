@@ -113,6 +113,9 @@ _SUMMARY_FACE_REL = 0x2C
 SUMMARY_ACTIVE_REL = 0x04
 SUMMARY_PLAY_TIME_REL = 0x08
 SUMMARY_MAP_ID_REL = 0x10
+# One u8 per slot before the summary table; the load screen lists only
+# slots whose byte is 1.
+_IN_USE_BEFORE_SUMMARIES = 0x2C
 
 # Record of a slot that never held a character.
 SUMMARY_EMPTY = bytes.fromhex(
@@ -534,6 +537,14 @@ class SlotSummaries:
             )
         start, end = self._span(index)
         self.entry[start:end] = record
+
+    def in_use(self, index: int) -> bool:
+        self._span(index)
+        return self.entry[self.base - _IN_USE_BEFORE_SUMMARIES + index] != 0
+
+    def set_in_use(self, index: int, value: bool) -> None:
+        self._span(index)
+        self.entry[self.base - _IN_USE_BEFORE_SUMMARIES + index] = int(value)
 
     def active(self, index: int) -> bool:
         start, _ = self._span(index)
