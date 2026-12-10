@@ -11,7 +11,7 @@ from pathlib import Path
 import customtkinter as ctk
 
 from er_save_manager.backup.manager import BackupManager
-from er_save_manager.editors import face_overrides
+from er_save_manager.editors import character_face, face_overrides
 from er_save_manager.ui import palette
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import (
@@ -71,6 +71,11 @@ class AppearanceTab:
         self._mark_var = tk.BooleanVar(value=False)
         self._eye_alterations_var = tk.BooleanVar(value=True)
         self._eye_widgets = []
+        # Preset staged onto the selected character's face: (preset index,
+        # preset), written by Apply All
+        self._staged_face = None
+        self._face_detail = None
+        self._face_buttons = []
         self._eye_combo = None
         self._eye_note = None
         self._eye_tracker = FieldTracker(
@@ -136,6 +141,20 @@ class AppearanceTab:
 
         btn_row = ctk.CTkFrame(action_frame, fg_color="transparent")
         btn_row.pack(fill=tk.X, pady=(0, 4))
+
+        apply_btn = ctk.CTkButton(
+            btn_row,
+            text="Apply to Character",
+            command=self.apply_preset_to_character,
+            width=150,
+        )
+        apply_btn.pack(side=tk.LEFT, padx=(0, 6))
+        add_tooltip(
+            apply_btn,
+            "Give the selected character the face of the selected preset, as "
+            "loading it at a mirror does. The body type stays as it is. "
+            "Apply All writes it.",
+        )
 
         ctk.CTkButton(
             btn_row,
@@ -318,12 +337,14 @@ class AppearanceTab:
         if self._eye_combo is None:
             return
         save_file = self.get_save_file()
+        self._staged_face = None
         if (
             save_file is None
             or not 0 <= slot_idx < 10
             or slot_idx not in save_file.get_active_slots()
         ):
             self.current_slot = None
+            self._refresh_current_face()
             self._eye_tracker.clear()
             self._eyes_var.set("")
             self._mark_var.set(False)
@@ -351,6 +372,7 @@ class AppearanceTab:
         )
         self._set_eye_card_enabled(True)
         self._eye_tracker.mark_clean()
+        self._refresh_current_face()
 
     def eye_changes(self) -> int:
         return self._eye_tracker.changes()
@@ -383,6 +405,241 @@ class AppearanceTab:
             face_overrides.write(save_file, slot_idx, state)
 
         return commit
+
+    # ---------------------- Current face ----------------------
+    def _character_name(self, save_file, slot_idx: int) -> str:
+        name = save_file.character_slots[slot_idx].player_game_data.character_name
+        return name or f"Slot {slot_idx + 1}"
+
+    def _build_current_face_card(self) -> None:
+        from er_save_manager.ui import dialog_style as ds
+
+        row = ds.card_row(self.list_frame, "Current face", " ")
+        self._face_detail = row.winfo_children()[1]
+        self._face_buttons = []
+        for text, command in (
+            ("Contribute", self.contribute_current_face),
+            ("Save to Slot", self.save_face_to_slot),
+        ):
+            button = ctk.CTkButton(
+                row, text=text, command=command, width=110, height=26
+            )
+            button.pack(side=tk.RIGHT, padx=(0, 8), pady=4)
+            self._face_buttons.append(button)
+        self._refresh_current_face()
+
+    def _refresh_current_face(self) -> None:
+        if self._face_detail is None:
+            return
+        save_file = self.get_save_file()
+        slot = self.current_slot
+        if save_file is None or slot is None:
+            text = "Select a character"
+        else:
+            body = save_file.character_slots[slot].player_game_data.gender
+            text = (
+                f"{self._character_name(save_file, slot)}, "
+                f"{'Type A' if body == 1 else 'Type B'}"
+            )
+            if self._staged_face is not None:
+                text += f" - Preset {self._staged_face[0] + 1} waits for Apply All"
+        try:
+            self._face_detail.configure(text=text)
+            for button in self._face_buttons:
+                button.configure(state="disabled" if slot is None else "normal")
+        except tk.TclError:
+            pass
+
+    def apply_preset_to_character(self) -> None:
+        """Stage the selected preset onto the selected character's face."""
+        save_file = self.get_save_file()
+        if not save_file:
+            notify(self.parent, "Load a save file first.", "warning")
+            return
+        if self.current_slot is None:
+            notify(self.parent, "Select a character first.", "warning")
+            return
+        if self.selected_slot is None:
+            notify(self.parent, "Select a preset to apply.", "warning")
+            return
+        presets = save_file.get_character_presets()
+        if not presets or presets.presets[self.selected_slot].is_empty():
+            notify(self.parent, f"Preset {self.selected_slot + 1} is empty.", "info")
+            return
+        preset = presets.presets[self.selected_slot]
+        try:
+            character_face.preset_face(preset)
+        except ValueError as exc:
+            CTkMessageBox.showerror("Preset Not Applied", str(exc), parent=self.parent)
+            return
+        self._staged_face = (self.selected_slot, preset)
+        self._refresh_current_face()
+        notify(
+            self.parent,
+            f"Preset {self.selected_slot + 1} staged for "
+            f"{self._character_name(save_file, self.current_slot)}. "
+            "Apply All writes it.",
+            "info",
+        )
+
+    def face_changes(self) -> int:
+        return 1 if self._staged_face is not None else 0
+
+    def face_details(self):
+        if self._staged_face is None:
+            return []
+        return [("Face", "Current face", f"Preset {self._staged_face[0] + 1}")]
+
+    def discard_face(self) -> None:
+        self._staged_face = None
+        self._refresh_current_face()
+
+    def prepare_face(self):
+        """Validate and return the function that writes the staged preset
+        onto the character's face (Apply All in the main window)."""
+        save_file = self.get_save_file()
+        if not save_file or self.current_slot is None:
+            raise StageError("Load a character slot first.")
+        if self._staged_face is None:
+            raise StageError("No preset is staged.")
+        slot_idx = self.current_slot
+        preset_idx, preset = self._staged_face
+        body = save_file.character_slots[slot_idx].player_game_data.gender
+
+        def commit() -> list[str]:
+            character_face.apply_preset(save_file, slot_idx, preset)
+            self._staged_face = None
+            if preset.get_body_type() != body:
+                kept = "Type A" if body == 1 else "Type B"
+                return [
+                    f"Preset {preset_idx + 1} was made on the other body type. "
+                    f"The character keeps body type {kept}, as at a mirror."
+                ]
+            return []
+
+        return commit
+
+    def save_face_to_slot(self) -> None:
+        """Store the selected character's face as a preset."""
+        save_file = self.get_save_file()
+        if not save_file or self.current_slot is None:
+            notify(self.parent, "Select a character first.", "warning")
+            return
+        presets = save_file.get_character_presets()
+        if not presets:
+            notify(self.parent, "This save has no preset data.", "warning")
+            return
+        slot_idx = self.current_slot
+        name = self._character_name(save_file, slot_idx)
+        target = self._pick_preset_slot(presets, name)
+        if target is None:
+            return
+        if not self._confirm_overwrite(save_file, [target], self.parent):
+            return
+        if not guard_before_write("save the face as a preset"):
+            return
+        # Applying pending edits reloads the save
+        save_file = self.get_save_file()
+        if not save_file:
+            return
+        try:
+            preset = character_face.preset_from_slot(save_file, slot_idx)
+        except ValueError as exc:
+            CTkMessageBox.showerror("Face Not Saved", str(exc), parent=self.parent)
+            return
+        if not self.write_presets(
+            save_file,
+            lambda: save_file.import_preset(preset, target),
+            f"before_saving_face_to_preset_slot_{target + 1}",
+            "save_face_to_preset",
+            self.parent,
+        ):
+            return
+        self.load_presets()
+        self.show_toast(f"Face of {name} saved to Slot {target + 1}", duration=2500)
+
+    def _pick_preset_slot(self, presets, name: str) -> int | None:
+        """Ask for the preset slot to save a face to; None when cancelled."""
+        from er_save_manager.ui import dialog_style as ds
+
+        labels = []
+        for i, preset in enumerate(presets.presets):
+            if preset.is_empty():
+                detail = "Empty"
+            else:
+                detail = "Type A" if preset.get_body_type() == 1 else "Type B"
+            labels.append(f"Slot {i + 1} ({detail})")
+        empty = [i for i, p in enumerate(presets.presets) if p.is_empty()]
+        default = self.selected_slot if self.selected_slot is not None else None
+        if default is None:
+            default = empty[0] if empty else 0
+
+        dialog = ds.create(self.parent, "Save Face to Preset")
+        main = ctk.CTkFrame(dialog, fg_color="transparent")
+        main.pack(fill=tk.BOTH, expand=True, padx=20, pady=16)
+        result = {"value": None}
+        slot_var = tk.StringVar(value=labels[default])
+
+        def confirm():
+            result["value"] = labels.index(slot_var.get())
+            dialog.destroy()
+
+        ds.button_row(
+            main,
+            [
+                {"text": "Save", "command": confirm},
+                {"text": "Cancel", "command": dialog.destroy, "primary": False},
+            ],
+        )
+        ds.header(main, "Select the preset slot")
+        ctk.CTkLabel(
+            main,
+            text=(
+                f"The face of {name} is stored in this slot. Presets are shared "
+                "by all characters in this save."
+            ),
+            font=ds.SMALL,
+            text_color=ds.MUTED,
+            wraplength=400,
+            justify=tk.LEFT,
+        ).pack(anchor="w", pady=(4, 12))
+        combo = ctk.CTkComboBox(
+            main,
+            variable=slot_var,
+            values=labels,
+            state="readonly",
+            width=300,
+            height=32,
+            font=ds.FONT,
+            dropdown_font=ds.FONT,
+        )
+        combo.pack(anchor="w")
+        patch_combo_scroll(combo)
+        dialog.bind("<Return>", lambda _e: confirm())
+        dialog.bind("<Escape>", lambda _e: dialog.destroy())
+        ds.finish(dialog, self.parent, min_width=440)
+        dialog.wait_window()
+        return result["value"]
+
+    def contribute_current_face(self) -> None:
+        """Open the community Contribute tab with the current face selected."""
+        if self.get_save_file() is None or self.current_slot is None:
+            notify(self.parent, "Select a character first.", "warning")
+            return
+        from er_save_manager.ui.dialogs.community import open_appearance_browser
+
+        open_appearance_browser(self.parent, self, contribute_face=True)
+
+    def current_face_dict(self) -> dict | None:
+        """Preset dict of the selected character's face, None without one."""
+        save_file = self.get_save_file()
+        if save_file is None or self.current_slot is None:
+            return None
+        try:
+            preset = character_face.preset_from_slot(save_file, self.current_slot)
+        except ValueError:
+            return None
+        return preset.to_dict()
 
     # Byte indices within unk0x6c and their labels, grouped by face region.
     # Indices with no observable effect are omitted.
@@ -576,9 +833,12 @@ class AppearanceTab:
         self.preset_frames = []
         self.selected_slot = None
 
+        self._face_detail = None
+        self._face_buttons = []
         save_file = self.get_save_file()
         if not save_file:
             return
+        self._build_current_face_card()
 
         try:
             presets = save_file.get_character_presets()

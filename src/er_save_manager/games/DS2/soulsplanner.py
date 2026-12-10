@@ -274,10 +274,10 @@ def build_class_id(build: PlannerBuild) -> int | None:
 
 
 def apply_stats(character: Character, build: PlannerBuild) -> int:
-    """Write the build's attributes and the level they add up to, then raise
-    soul memory to cover the new level. Returns the soul memory added."""
-    for name, value in build.stats.items():
-        character.set_stat(name, value)
+    """Write the build's attributes (current HP scales with them) and the
+    level they add up to, then raise soul memory to cover the new level.
+    Returns the soul memory added."""
+    character.set_attributes(build.stats)
     character.set_stat("level", build.level)
     return character.sync_soul_memory()
 

@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 
-def open_appearance_browser(parent, appearance_tab) -> None:
+def open_appearance_browser(parent, appearance_tab, contribute_face=False) -> None:
+    """contribute_face opens the Contribute tab with the current face selected."""
     from er_save_manager.ui.dialogs.community.appearance import ERAppearanceAdapter
     from er_save_manager.ui.dialogs.community.browser import CommunityBrowser
 
-    CommunityBrowser(parent, ERAppearanceAdapter(appearance_tab)).show()
+    adapter = ERAppearanceAdapter(appearance_tab)
+    browser = CommunityBrowser(parent, adapter)
+    browser.show()
+    if contribute_face:
+        browser.tabview.set(adapter.contribute_tab_name)
+        adapter.contrib_slot_var.set(adapter.current_face_label)
 
 
 def open_character_browser(parent, character_tab, save_file) -> None:

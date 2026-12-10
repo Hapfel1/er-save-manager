@@ -42,6 +42,8 @@ BOSS_FIGHTS: BossBattleParam (row id, killedEventId, onceKilledEventId,
 bonfireEventValueId, bonfireId).
 BONFIRE_MAPS: bonfire id -> map id (AA << 24 | BB << 16) from
 MapObjectBonfireParam.
+HP_VALUES: attribute level -> (hpMax, additionalHp) from
+PhysicalStatsPerLevelStatValuesParam.
 """
 
 from __future__ import annotations
@@ -84,6 +86,10 @@ def build(save_path: Path) -> str:
 
     lines.append("BONFIRE_MAPS: dict[int, int] = {")
     lines += [f"    {k}: 0x{v:08X}," for k, v in sorted(reg.bonfire_maps().items())]
+    lines.append("}")
+
+    lines.append("HP_VALUES: dict[int, tuple[int, int]] = {")
+    lines += [f"    {k}: {v!r}," for k, v in sorted(reg._hp_values.items())]
     lines.append("}")
     return "\n".join(lines) + "\n"
 

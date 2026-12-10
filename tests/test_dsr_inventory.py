@@ -130,12 +130,20 @@ def test_event_flag_layout_matches_save_pairs():
 
 def test_bonfire_record_lighting():
     """Lighting a bonfire (the Undead Asylum cell one) sets its record's
-    kindle value from 0 to 10; kindled values are kept when lighting."""
+    kindle value from 0 to 10; kindled values are kept when lighting.
+    Kindling writes the value and, when in use, the stage byte."""
     char = _character()
     char._data.extend(bytes(0x40000 - len(char._data)))
     rec = 0x36000
     struct.pack_into("<III", char._data, rec, 0x0B, 1811960, 0)
     struct.pack_into("<III", char._data, rec + 20, 0x0B, 1021960, 20)
+    struct.pack_into("<IIIBBBB", char._data, rec + 40, 0x0B, 1601950, 10, 0, 1, 1, 0)
+    assert char.set_bonfire_level(1601950, 20)
+    assert char._data[rec + 40 : rec + 60] == bytes.fromhex(
+        "0b0000009e711800140000000001020000000000"
+    )
+    assert char.set_bonfire_level(1811960, 40) and char._data[rec + 14] == 0
+    assert char.set_bonfire_level(1811960, 0)
     assert char.bonfire_level(1811960) == 0
     assert char.set_bonfire_lit(1811960, True)
     assert char.bonfire_level(1811960) == 10

@@ -54,6 +54,10 @@ Attunement slots: PhysicalStatsPerLevelStatValuesParam has one row per stat
 level (row id 1-99) whose attunement_slots is the slot count at that level.
 RelatePhysicalStatToLevelStatParam row 0 names attunement as the stat that
 drives it.
+Max HP: the same rows hold hpMax, the HP that vigor gives at that level, and
+additionalHp, the HP each other attribute adds at that level. The base max HP
+is hpMax[vigor] plus additionalHp of the other eight attributes; rings,
+hollowing and other effects apply on top of it in game.
 Starting classes: PlayerStatusParam rows 20-110 hold each class's starting
 level and attributes. Row 10 and the rows from 500 up are not classes.
 Level-up cost: PlayerLevelUpSoulsParam row N is the soul cost of going from
@@ -141,6 +145,8 @@ _SPELL_TIER_COUNT = 10
 _RING_DURABILITY = 0x4  # f32
 # PhysicalStatsPerLevelStatValuesParam
 _STATS_ATTUNEMENT_SLOTS = 0x2  # u8
+_STATS_HP_MAX = 0x4  # s16
+_STATS_ADDITIONAL_HP = 0x8A  # u8
 # PlayerStatusParam, all u16. The attribute order differs from the profile's:
 # attunement comes before vitality.
 _CLASS_LEVEL = 0x4
@@ -282,6 +288,7 @@ class Regulation:
         boss_fights: tuple[BossFight, ...] = (),
         bonfire_maps: dict[int, int] | None = None,
         treasure_lots: dict[int, tuple[tuple[int, int], ...]] | None = None,
+        hp_values: dict[int, tuple[int, int]] | None = None,
     ) -> None:
         self._items = items
         self._attunement_slots = attunement_slots
@@ -290,6 +297,7 @@ class Regulation:
         self._boss_fights = boss_fights
         self._bonfire_maps = bonfire_maps or {}
         self._treasure_lots = treasure_lots or {}
+        self._hp_values = hp_values or {}
 
     @classmethod
     def from_entry(cls, entry: bytes | bytearray) -> Regulation:
@@ -376,6 +384,13 @@ class Regulation:
             level: stat_values.u8(level, _STATS_ATTUNEMENT_SLOTS)
             for level in stat_values.ids()
         }
+        hp_values = {
+            level: (
+                stat_values.u16(level, _STATS_HP_MAX),
+                stat_values.u8(level, _STATS_ADDITIONAL_HP),
+            )
+            for level in stat_values.ids()
+        }
         # Optional: a regulation without them still gives item limits.
         class_bases: dict[int, ClassBase] = {}
         if "PlayerStatusParam.param" in files:
@@ -447,6 +462,7 @@ class Regulation:
             tuple(boss_fights),
             bonfire_maps,
             treasure_lots,
+            hp_values,
         )
 
     @classmethod
@@ -473,6 +489,7 @@ class Regulation:
             dict(v.LEVEL_UP_SOULS),
             tuple(BossFight(*row) for row in v.BOSS_FIGHTS),
             dict(v.BONFIRE_MAPS),
+            hp_values=dict(v.HP_VALUES),
         )
 
     def max_upgrade(self, item_id: int, category: str) -> int:
@@ -498,6 +515,18 @@ class Regulation:
         """Attunement slots at an attunement level, or None for a level
         the regulation has no row for."""
         return self._attunement_slots.get(attunement)
+
+    def base_max_hp(self, stats: dict[str, int]) -> int | None:
+        """Max HP of these attributes before rings, hollowing and other
+        effects, or None when an attribute level has no row."""
+        try:
+            total = self._hp_values[stats["vigor"]][0]
+            for name, level in stats.items():
+                if name != "vigor":
+                    total += self._hp_values[level][1]
+        except KeyError:
+            return None
+        return total
 
     def class_base(self, row_id: int) -> ClassBase | None:
         """Starting level and attributes of the class in a PlayerStatusParam

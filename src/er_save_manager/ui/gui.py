@@ -1979,6 +1979,7 @@ class SaveManagerGUI:
             "nr_inspector_tab",
             "nr_editor_tab",
             "nr_records_tab",
+            "nr_flags_tab",
             "nr_steamid_tab",
             "nr_char_mgmt_tab",
         ):
@@ -2068,6 +2069,15 @@ class SaveManagerGUI:
                 self.appearance_tab.prepare_eyes,
                 self.appearance_tab.discard_eyes,
                 details=self.appearance_tab.eye_details,
+            )
+        )
+        self._pending_register("Appearance")(
+            PendingPage(
+                "Face",
+                self.appearance_tab.face_changes,
+                self.appearance_tab.prepare_face,
+                self.appearance_tab.discard_face,
+                details=self.appearance_tab.face_details,
             )
         )
 
@@ -2772,6 +2782,7 @@ class SaveManagerGUI:
         self.nr_inspector_tab = None
         self.nr_editor_tab = None
         self.nr_records_tab = None
+        self.nr_flags_tab = None
         self.nr_steamid_tab = None
 
         self.notebook.add("Save Inspector")
@@ -2799,7 +2810,13 @@ class SaveManagerGUI:
         )
         self._build_tab("Character Management", self.nr_char_mgmt_tab.setup_ui)
 
-        for name in ("Character Editor", "Relics", "Loadouts", "Records"):
+        for name in (
+            "Character Editor",
+            "Relics",
+            "Loadouts",
+            "Records",
+            "Event Flags",
+        ):
             self.notebook.add(name)
         self.nr_editor_tab = NREditorTab(
             self.notebook.tab("Character Editor"),
@@ -2819,11 +2836,20 @@ class SaveManagerGUI:
             self.notebook.tab("Records"), lambda: self._nr_save, self._pending_register
         )
         self._build_tab("Records", self.nr_records_tab.setup_ui)
+        from er_save_manager.games.NR.event_flags_tab import NREventFlagsTab
+
+        self.nr_flags_tab = NREventFlagsTab(
+            self.notebook.tab("Event Flags"),
+            lambda: self._nr_save,
+            register_pending=self._pending_register("Event Flags"),
+        )
+        self._build_tab("Event Flags", self.nr_flags_tab.setup_ui)
         self._character_tabs = {
             "Character Editor": self.nr_editor_tab.load_overview,
             "Relics": self.nr_editor_tab.load_relics,
             "Loadouts": self.nr_editor_tab.load_loadouts,
             "Records": self.nr_records_tab.load_slot,
+            "Event Flags": self.nr_flags_tab.load_slot,
         }
 
         self.notebook.add("SteamID Patcher")

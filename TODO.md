@@ -24,9 +24,9 @@ use body type and not male/female or (gender) done
 
 adverties community browsers and easily missed visual features better in the manager done
 
-viusal map view custom convergence map done (in game: Convergence map art and new grace positions pending)
+viusal map view custom convergence map done (in-game check dropped)
 
-unlock map/regions in visual map? done (in game: unlock on a test character pending)
+unlock map/regions in visual map? done (in-game check dropped)
 
 check missing conv graces done
 
@@ -92,7 +92,7 @@ Windows build: Backup Manager button does not open and the whole tool stops resp
 
 same font on Windows and Linux (bundled Inter) done
 
-DS2 appearance in-game checks (future work): face shape sliders, physique option count, new DS2 appearance selectors
+DS2 appearance in-game checks (future work): face shape sliders, physique option count, new DS2 appearance selectors (dropped)
 
 DSR Doors / Shortcuts / Item Pickups tabs done (item respawn checked in game). Open: Open Selected on a Partly open key door, and a save pair right before and after unlocking an ObjAct key door (e.g. Valley of the Drakes door with the Master Key)
 
@@ -114,15 +114,15 @@ Sekiro save editing: commit er-wt/sekiro on the PC, in game S0000_chartest.sl2 +
 
 AC6: drop editing (backups + SteamID only), check the Nexus description
 
-ER: duplicate item remover (questions open), flask split crimson/cerulean (pair), preset to/from the character's own face (pair + in game), multiplayer/group passwords + cipher ring toggles, compare two saves/backups, read-only online stats, event flag range browser
+ER: flask split crimson/cerulean, preset to/from the character's own face, read-only online stats, event flag range browser done; duplicate item remover, multiplayer/group passwords, cipher ring toggles, compare two saves dropped
 
-DS3: item pickups, warning when stored HP/FP does not match stats
+DS3: warning when stored HP/FP does not match stats done; item pickups dropped
 
-DSR: bonfire kindle level, item pickups
+DSR: bonfire kindle level done (item pickups already in the Event Flags tab)
 
-DS2: HP after a vigor edit (in-game check)
+DS2: HP after a vigor edit done (current HP scaled with the attributes)
 
-NR: Murk and Sovereign Sigil caps and edited records (in-game check), spawn when item numbering wraps, .nrc import
+NR: spawn when item numbering wraps done (checked in game); event flags done; Murk and Sovereign Sigil caps and edited records (in-game check), .nrc import
 
 save format docs revision (notes/docs.md)
 

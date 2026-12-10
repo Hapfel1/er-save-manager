@@ -329,11 +329,13 @@ _LENIGRAST_KILL_RECORDS: tuple[tuple[int, int], ...] = (
 # No other flag ids are stored: map flags with a local id from 200 up (chests,
 # NPC ghost flags) and the 7 and 8 digit ids are not saved; chests and levers
 # keep their state in the per-map object records instead.
-# The first _GLOBAL_FLAG_COPY_BYTES bytes of the global flags, and the values,
-# have a second copy _EVENT_COPY_DISTANCE bytes further on, which the game
-# updates together with the first. Other data follows the copied flags, and
-# the map flags in the copy are not kept in step, so only the first copy's map
-# flags are read and written.
+# The first _GLOBAL_FLAG_COPY_BYTES bytes of the global flags, the map flag
+# blocks and the values have a second copy _EVENT_COPY_DISTANCE bytes further
+# on. Other data follows the copied global flags. The game updates the copied
+# global flags and values together with the first copy. A map block's copy is
+# either equal to the block or all zero; the game updates an equal copy with
+# the block and leaves a zero copy until it copies the whole block (a warp
+# does), so a map flag is written to the copy only while the copy is equal.
 _GLOBAL_FLAG_FIRST = 100000
 _GLOBAL_FLAG_LAST = 119999
 _GLOBAL_FLAG_COPY_BYTES = 428
@@ -853,7 +855,7 @@ def _map_flag_span(anchor: int, maps: list[int], flag: int) -> tuple[int, int] |
 class EventFlags:
     """Event flags of one slot: the global flags 100000-119999 and the map
     flags A BB LLLLLL with a local id below 200. Reads the first copy of a
-    global flag and writes both copies where the second one holds it."""
+    flag and writes both copies where the second one holds it."""
 
     def __init__(self, data: bytearray, anchor: int, maps: list[int]) -> None:
         self._data = data
@@ -869,6 +871,14 @@ class EventFlags:
                 spans.append((spans[0][0] + _EVENT_COPY_DISTANCE, spans[0][1]))
         elif (span := _map_flag_span(self._anchor, self._maps, flag_id)) is not None:
             spans = [span]
+            blocks = self._anchor - _MAP_FLAGS_BEFORE_IDS
+            block = span[0] - (span[0] - blocks) % _MAP_FLAG_BLOCK_SIZE
+            copy = block + _EVENT_COPY_DISTANCE
+            if copy + _MAP_FLAG_BLOCK_SIZE <= len(self._data) and (
+                self._data[block : block + _MAP_FLAG_BLOCK_SIZE]
+                == self._data[copy : copy + _MAP_FLAG_BLOCK_SIZE]
+            ):
+                spans.append((span[0] + _EVENT_COPY_DISTANCE, span[1]))
         else:
             raise ValueError(f"Flag {flag_id} is not stored in the save")
         if any(not 0 <= o < len(self._data) for o, _ in spans):
@@ -1865,6 +1875,28 @@ class Character:
         struct.pack_into(
             "<I", self._data, HP_OFFSET, max(0, min(int(value), 0xFFFFFFFF))
         )
+
+    def set_attributes(self, values: dict[str, int]) -> None:
+        """Write attributes and scale the stored current HP by the change in
+        base max HP. The game derives max HP from the attributes on load but
+        keeps the stored current HP, so scaling keeps the bar's filled share.
+        Current HP is kept when the regulation lacks an attribute level or the
+        stored value is 0 or negative as s32."""
+        regulation = self._regulation()
+        old_base = new_base = None
+        if regulation is not None:
+            old_base = regulation.base_max_hp(
+                {name: self.get_stat(name) for name in LEVEL_STAT_KEYS}
+            )
+        for name, value in values.items():
+            self.set_stat(name, value)
+        if regulation is not None:
+            new_base = regulation.base_max_hp(
+                {name: self.get_stat(name) for name in LEVEL_STAT_KEYS}
+            )
+        hp = self.hp
+        if old_base and new_base and new_base != old_base and 0 < hp < 0x80000000:
+            self.hp = hp * new_base // old_base
 
     @property
     def torch_seconds(self) -> float:

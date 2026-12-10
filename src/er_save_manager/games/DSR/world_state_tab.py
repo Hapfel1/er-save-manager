@@ -2,9 +2,10 @@
 DSR World State Tab - bonfires and NG+. Edits are staged and written by
 Apply All.
 
-Bonfires (data/bonfires.json, named by their map's place names) are lit by
-their record in the visited maps' object data (see save.BONFIRE_RECORD_TYPE);
-bonfires in maps the character has not visited have no record yet.
+Bonfires (data/bonfires.json, named by their map's place names) are lit and
+kindled by their record in the visited maps' object data (see
+save.BONFIRE_RECORD_TYPE); bonfires in maps the character has not visited have
+no record yet.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from er_save_manager.ui.pending import (
 )
 from er_save_manager.ui.toast import notify
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
-from er_save_manager.ui.utils import bind_mousewheel
+from er_save_manager.ui.utils import bind_mousewheel, patch_combo_scroll
 
 _NOT_VISITED = (
     "This bonfire's map has not been visited yet. The game only stores a "
@@ -36,12 +37,21 @@ _NOT_VISITED = (
 )
 
 
+# Kindle value -> label; each step is 5 more Estus per rest.
+_KINDLE_TEXT = {
+    10: "Lit (5 Estus)",
+    20: "Kindled (10 Estus)",
+    30: "Kindled (15 Estus)",
+    40: "Kindled (20 Estus)",
+}
+
+
 def _level_text(level: int | None) -> str:
     if level is None:
         return "Not visited"
     if level == 0:
         return "Unlit"
-    return "Lit" if level <= BONFIRE_LIT_LEVEL else f"Kindled {level}"
+    return _KINDLE_TEXT.get(level, f"Kindle value {level}")
 
 
 class DSRWorldStateTab:
@@ -51,8 +61,9 @@ class DSRWorldStateTab:
         self._get_dsr_save = get_dsr_save
         self._show_toast = show_toast
         self._current_slot = -1
-        # Bonfire row -> staged lit state, only for rows that differ from the save
-        self._staged: dict[int, bool] = {}
+        # Bonfire row -> staged kindle value, only for rows that differ from
+        # the save
+        self._staged: dict[int, int] = {}
         self._bonfires = json.loads(
             (Path(__file__).parent / "data" / "bonfires.json").read_text(
                 encoding="utf-8"
@@ -87,7 +98,8 @@ class DSRWorldStateTab:
             text=(
                 "Lit bonfires are warp destinations once warping is unlocked. "
                 "Bonfires in maps not visited yet cannot be lit here. "
-                "Double-click toggles; Apply All writes the changes."
+                "Double-click toggles lit; Set Kindle Level sets the Estus "
+                "a rest refills. Apply All writes the changes."
             ),
             wraplength=680,
             justify="left",
@@ -106,7 +118,7 @@ class DSRWorldStateTab:
         self._bonfire_tree.heading("name", text="Bonfire")
         self._bonfire_tree.heading("state", text="State")
         self._bonfire_tree.column("name", width=360, anchor="w")
-        self._bonfire_tree.column("state", width=110, anchor="center", stretch=False)
+        self._bonfire_tree.column("state", width=150, anchor="center", stretch=False)
         for i, bonfire in enumerate(self._bonfires):
             self._bonfire_tree.insert(
                 "", "end", iid=str(i), values=(bonfire["name"], "--")
@@ -130,6 +142,25 @@ class DSRWorldStateTab:
                     v,
                 ),
             ).pack(side="left", padx=(0, 6))
+        self._kindle_var = ctk.StringVar(value=_KINDLE_TEXT[BONFIRE_LIT_LEVEL])
+        ctk.CTkButton(
+            actions,
+            text="Set Kindle Level",
+            width=140,
+            command=lambda: self._set_kindle(
+                [int(i) for i in self._bonfire_tree.selection()],
+                next(k for k, v in _KINDLE_TEXT.items() if v == self._kindle_var.get()),
+            ),
+        ).pack(side="right")
+        kindle_combo = ctk.CTkComboBox(
+            actions,
+            variable=self._kindle_var,
+            values=list(_KINDLE_TEXT.values()),
+            state="readonly",
+            width=170,
+        )
+        kindle_combo.pack(side="right", padx=(0, 6))
+        patch_combo_scroll(kindle_combo)
 
         # --- NG+ section, above the long bonfire list ---
         ng_card = ctk.CTkFrame(scroll, corner_radius=10)
@@ -217,10 +248,10 @@ class DSRWorldStateTab:
             return None
         return save.characters[self._current_slot]
 
-    def _saved_lit(self, char, row: int) -> bool | None:
-        """Lit state in the save, None when the bonfire's map is not visited."""
-        level = char.bonfire_level(self._bonfires[row]["entity"])
-        return None if level is None else bool(level)
+    def _saved_level(self, char, row: int) -> int | None:
+        """Kindle value in the save, None when the bonfire's map is not
+        visited."""
+        return char.bonfire_level(self._bonfires[row]["entity"])
 
     def _drop_applied(self) -> None:
         """Forget staged rows the save already holds (after Apply All)."""
@@ -228,14 +259,14 @@ class DSRWorldStateTab:
         if char is None:
             self._staged.clear()
             return
-        for row, lit in list(self._staged.items()):
-            if self._saved_lit(char, row) in (lit, None):
+        for row, level in list(self._staged.items()):
+            if self._saved_level(char, row) in (level, None):
                 del self._staged[row]
 
     def _row_state(self, char, row: int) -> str:
         if row in self._staged:
-            return ("Lit" if self._staged[row] else "Unlit") + " *"
-        return _level_text(char.bonfire_level(self._bonfires[row]["entity"]))
+            return _level_text(self._staged[row]) + " *"
+        return _level_text(self._saved_level(char, row))
 
     def _refresh_display(self) -> None:
         char = self._char()
@@ -264,8 +295,20 @@ class DSRWorldStateTab:
             self._set_bonfires([int(row)], state.startswith("Unlit"))
 
     def _set_bonfires(self, rows: list[int], lit: bool) -> None:
-        """Stage rows as lit or unlit; rows set back to their saved state
-        leave the staged set."""
+        """Stage rows as lit (keeping a kindle level) or unlit."""
+        self._stage_levels(
+            rows,
+            lambda current, saved: (current or saved or BONFIRE_LIT_LEVEL)
+            if lit
+            else 0,
+        )
+
+    def _set_kindle(self, rows: list[int], level: int) -> None:
+        self._stage_levels(rows, lambda _current, _saved: level)
+
+    def _stage_levels(self, rows: list[int], target) -> None:
+        """Stage target(staged or saved value, saved value) for each visited
+        row; rows set back to their saved value leave the staged set."""
         if not rows:
             notify(self.parent, "Select one or more bonfires first.", "warning")
             return
@@ -273,11 +316,15 @@ class DSRWorldStateTab:
         if char is None:
             notify(self.parent, "No character loaded.", "warning")
             return
-        visited = [i for i in rows if self._saved_lit(char, i) is not None]
+        visited = [i for i in rows if self._saved_level(char, i) is not None]
         unvisited = len(rows) - len(visited)
-        changed = [
-            i for i in visited if self._staged.get(i, self._saved_lit(char, i)) != lit
-        ]
+        new = {}
+        for i in visited:
+            saved = self._saved_level(char, i)
+            current = self._staged.get(i, saved)
+            if target(current, saved) != current:
+                new[i] = target(current, saved)
+        changed = list(new)
         if not changed:
             if unvisited:
                 CTkMessageBox.showinfo(
@@ -289,8 +336,7 @@ class DSRWorldStateTab:
         kindled = [
             self._bonfires[i]["name"]
             for i in changed
-            if not lit
-            and char.bonfire_level(self._bonfires[i]["entity"]) > BONFIRE_LIT_LEVEL
+            if not new[i] and self._saved_level(char, i) > BONFIRE_LIT_LEVEL
         ]
         one = len(kindled) == 1
         if kindled and not CTkMessageBox.askyesno(
@@ -303,10 +349,10 @@ class DSRWorldStateTab:
         ):
             return
         for i in changed:
-            if self._saved_lit(char, i) == lit:
+            if self._saved_level(char, i) == new[i]:
                 del self._staged[i]
             else:
-                self._staged[i] = lit
+                self._staged[i] = new[i]
             self._bonfire_tree.set(str(i), "state", self._row_state(char, i))
         claim(
             "Bonfires",
@@ -328,10 +374,10 @@ class DSRWorldStateTab:
         return [
             (
                 self._bonfires[i]["name"],
-                _level_text(char.bonfire_level(self._bonfires[i]["entity"])),
-                "Lit" if lit else "Unlit",
+                _level_text(self._saved_level(char, i)),
+                _level_text(level),
             )
-            for i, lit in sorted(self._staged.items())
+            for i, level in sorted(self._staged.items())
         ]
 
     def _bonfire_claims(self) -> set:
@@ -372,11 +418,13 @@ class DSRWorldStateTab:
         char = self._char()
         if char is None:
             raise StageError("No character loaded.")
-        staged = [(self._bonfires[i]["entity"], lit) for i, lit in self._staged.items()]
+        staged = [
+            (self._bonfires[i]["entity"], level) for i, level in self._staged.items()
+        ]
 
         def commit() -> None:
-            for entity, lit in staged:
-                char.set_bonfire_lit(entity, lit)
+            for entity, level in staged:
+                char.set_bonfire_level(entity, level)
 
         return commit
 
