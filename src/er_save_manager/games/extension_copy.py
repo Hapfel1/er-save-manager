@@ -569,7 +569,7 @@ class _DarkSouls2(_Game):
     def transfer(self, source, i, target, j):
         from er_save_manager.games.DS2.character_ops import DS2CharacterOperations
 
-        DS2CharacterOperations.transfer_slot(source, i, target, j, force=True)
+        DS2CharacterOperations.transfer_slot(source, i, target, j)
 
     def write(self, save, path):
         save.save_to_file(path)
@@ -597,13 +597,6 @@ class _DarkSouls2(_Game):
                 if e.item_id in by_id
             }
         )
-
-    def free_slot_note(self, save, i):
-        from er_save_manager.games.DS2.save import SlotState
-
-        if save.slot_state(i) is SlotState.NEVER_CREATED:
-            return _NEVER_CREATED_NOTE
-        return None
 
 
 class _Nightreign(_Game):

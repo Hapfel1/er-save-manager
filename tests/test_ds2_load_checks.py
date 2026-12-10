@@ -89,9 +89,9 @@ def test_damaged_slot_cannot_be_copied_or_swapped(tmp_path):
     path, _ = _build(tmp_path, damage=(ds2.PROFILE_ENTRY_START + 1,))
     save = DS2Save.from_file(path)
     with pytest.raises(ValueError, match="damaged"):
-        DS2CharacterOperations.copy_slot(save, 1, 2, force=True)
+        DS2CharacterOperations.copy_slot(save, 1, 2)
     with pytest.raises(ValueError, match="damaged"):
-        DS2CharacterOperations.swap_slots(save, 0, 1, force=True)
+        DS2CharacterOperations.swap_slots(save, 0, 1)
 
 
 def test_parse_whole_accepts_only_ascii_digits():
@@ -100,3 +100,27 @@ def test_parse_whole_accepts_only_ascii_digits():
     for text in ("", " ", "1_000", "-1", "+3", "1.5", "٣", "１"):
         with pytest.raises(ValueError):
             parse_whole(text)
+
+
+def test_never_created_slot_gets_load_screen_records(tmp_path):
+    path, _ = _build(tmp_path)
+    save = DS2Save.from_file(path)
+    profile = save.characters[0].raw()
+    name = "Tester".encode("utf-16-le")
+    profile[ds2.NAME_OFFSET : ds2.NAME_OFFSET + len(name)] = name
+    profile[ds2.APPEARANCE_OFFSET] = 7
+    struct.pack_into("<I", profile, ds2.POSITION_OFFSET, 0x0A040000)
+    export = tmp_path / "tester.ds2c"
+    DS2CharacterOperations.export_character(save, 0, str(export))
+    assert save.slot_state(2) is ds2.SlotState.NEVER_CREATED
+
+    DS2CharacterOperations.import_character(save, 2, str(export))
+    assert save.slot_state(2) is ds2.SlotState.CHARACTER
+    for record in save.load_screen_records(2):
+        assert record[0] == 7
+        assert struct.unpack_from("<I", record, 0x18A + 0x46)[0] == 10040000
+
+    records = save.load_screen_records(2)
+    DS2CharacterOperations.swap_slots(save, 2, 3)
+    assert save.load_screen_records(3) == records
+    assert save.slot_state(2) is ds2.SlotState.NEVER_CREATED

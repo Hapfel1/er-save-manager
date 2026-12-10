@@ -438,6 +438,43 @@ _CACHE_PLAYTIME_FROM_NAME = 0x42
 _CACHE_CLASS_FROM_NAME = 0x4C
 # The records also hold a copy of the profile's appearance block.
 _CACHE_APPEARANCE_FROM_NAME = -0x18A
+# Rebuilding a whole record (a slot the game never created holds zeros).
+# Offsets from the record start (name - 0x18A); "profile" means a copy of
+# the slot's profile entry bytes.
+#   +0x000 profile 0xE8-0x18C (appearance block)
+#   +0x0A4 entry 22: profile 0x18C-0x23C (equipment, attuned spells);
+#          entry 0: _RECORD_BARE_EQUIPMENT
+#   +0x154 profile 0x23C-0x25C
+#   +0x174 9 x u16 attributes, profile 0x20-0x32
+#   +0x186 u16 1, +0x188 u16 6
+#   name + 0x46 u32 map as decimal AABBCCDD of the profile's load map id
+#   name + 0x4E u8 profile 0xBD, + 0x4F u8 13, + 0x50 u8 profile 0xE6,
+#   + 0x51 u8 2, + 0x5A u32 0x000F01C0
+# Name, level, class and play time are written by their own syncs.
+_RECORD_SIZE = _OCC_STRIDE
+_RECORD_PROFILE_COPIES = (
+    (0x000, APPEARANCE_OFFSET, APPEARANCE_SIZE),
+    (0x154, 0x23C, 0x20),
+    (0x174, 0x20, 0x12),
+)
+_RECORD_EQUIPMENT = 0x0A4
+_RECORD_EQUIPMENT_PROFILE = (0x18C, 0x23C)
+# Entry 0's record keeps bare equipment instead: six weapon slots of
+# fists (3400000), the four bare armor pieces (11001100-11001103), two
+# zero u32, then 0xFF to the end of the block.
+_RECORD_BARE_EQUIPMENT = (
+    struct.pack("<6I", *(3400000,) * 6)
+    + struct.pack("<4I", 11001100, 11001101, 11001102, 11001103)
+    + bytes(8)
+).ljust(0x154 - _RECORD_EQUIPMENT, b"\xff")
+_RECORD_CONSTANTS = ((0x186, struct.pack("<HH", 1, 6)),)
+_RECORD_MAP_FROM_NAME = 0x46
+_RECORD_NAME_CONSTANTS = (
+    (0x4F, b"\x0d"),
+    (0x51, b"\x02"),
+    (0x5A, struct.pack("<I", 0x000F01C0)),
+)
+_RECORD_NAME_PROFILE_BYTES = ((0x4E, 0xBD), (0x50, 0xE6))
 
 
 # Claim keys (ui.pending.claim) of the stored values that staged edits write,
@@ -2833,6 +2870,61 @@ class DS2Save:
         ):
             off = name_offset + _OCC_STRIDE * slot_index + _CACHE_PLAYTIME_FROM_NAME
             struct.pack_into("<I", self.container.get_entry(entry), off, value)
+
+    def _record_offsets(self, slot_index: int) -> tuple[tuple[int, int], ...]:
+        """(entry, offset of the slot's record) in entries 0 and 22."""
+        start = _OCC_NAME_OFFSET + _CACHE_APPEARANCE_FROM_NAME
+        select_start = _SELECT_NAME_OFFSET + _CACHE_APPEARANCE_FROM_NAME
+        return (
+            (OCCUPANCY_ENTRY, start + _OCC_STRIDE * slot_index),
+            (CHARACTER_SELECT_ENTRY, select_start + _OCC_STRIDE * slot_index),
+        )
+
+    def load_screen_records(self, slot_index: int) -> tuple[bytes, bytes]:
+        """The slot's load screen records in entries 0 and 22."""
+        return tuple(
+            bytes(self.container.get_entry(entry)[off : off + _RECORD_SIZE])
+            for entry, off in self._record_offsets(slot_index)
+        )
+
+    def set_load_screen_records(
+        self, slot_index: int, records: tuple[bytes, bytes]
+    ) -> None:
+        for (entry, off), record in zip(
+            self._record_offsets(slot_index), records, strict=True
+        ):
+            self.container.get_entry(entry)[off : off + _RECORD_SIZE] = record
+
+    def rebuild_load_screen_records(self, slot_index: int) -> None:
+        """Write the slot's load screen records from its profile, as character
+        creation and the next save fill them. Play time is 0."""
+        profile = bytes(self.characters[slot_index].raw())
+        map_id = struct.unpack_from("<I", profile, POSITION_OFFSET)[0]
+        map_value = sum(
+            ((map_id >> shift) & 0xFF) * scale
+            for shift, scale in ((24, 1000000), (16, 10000), (8, 100), (0, 1))
+        )
+        name = -_CACHE_APPEARANCE_FROM_NAME  # name offset in the record
+        for entry, off in self._record_offsets(slot_index):
+            record = bytearray(_RECORD_SIZE)
+            for at, src, size in _RECORD_PROFILE_COPIES:
+                record[at : at + size] = profile[src : src + size]
+            if entry == OCCUPANCY_ENTRY:
+                equipment = _RECORD_BARE_EQUIPMENT
+            else:
+                equipment = profile[slice(*_RECORD_EQUIPMENT_PROFILE)]
+            record[_RECORD_EQUIPMENT : _RECORD_EQUIPMENT + len(equipment)] = equipment
+            for at, value in _RECORD_CONSTANTS:
+                record[at : at + len(value)] = value
+            struct.pack_into("<I", record, name + _RECORD_MAP_FROM_NAME, map_value)
+            for at, value in _RECORD_NAME_CONSTANTS:
+                record[name + at : name + at + len(value)] = value
+            for at, src in _RECORD_NAME_PROFILE_BYTES:
+                record[name + at] = profile[src]
+            self.container.get_entry(entry)[off : off + _RECORD_SIZE] = record
+        self.sync_name_caches()
+        self.sync_level_caches()
+        self.sync_class_cache(slot_index)
 
     def sync_name_caches(self) -> None:
         occ_data = self.container.get_entry(OCCUPANCY_ENTRY)

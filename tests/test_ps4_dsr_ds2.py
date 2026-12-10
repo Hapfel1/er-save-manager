@@ -269,7 +269,7 @@ def test_ds2_transfer_updates_the_load_screen_records(tmp_path):
     char.starting_class = 7
     source.set_play_time_caches(3, (5000, 5000))
 
-    DS2CharacterOperations.transfer_slot(source, 3, target, 0, force=True)
+    DS2CharacterOperations.transfer_slot(source, 3, target, 0)
 
     assert target.play_time_caches(0) == (5000, 5000)
     for entry, name_offset in (

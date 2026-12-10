@@ -108,6 +108,26 @@ Entry 22 keeps a copy of every slot's equipment block for the load screen at 0xD
 
 Entries 0 and 22 both hold a per-slot record. Entry 0: stride 496, active flag at 892, name (28 bytes) at 1286. Entry 22: name at 442. In both, u32 play time in seconds at name + 0x42 (the profile holds no copy), u16 level at name + 0x4A and u16 starting class at name + 0x4C. These need updating whenever the name, level or class changes. A character that has never been saved in the world has play time 0 and class 0 or 10 in these records; the game fills in the class together with the play time.
 
+Each record is 496 bytes: entry 0 at 892 + 496 x slot, entry 22 at 48 + 496 x slot. A slot the game never created holds an all-zero record in both entries, and the first byte (the appearance block's first byte) is 0 only then. Offsets from the record start ("profile" is the slot's profile entry):
+
+| Offset | Size | Content |
+| --- | --- | --- |
+| 0x000 | 0xA4 | appearance block, copy of profile 0xE8-0x18C |
+| 0x0A4 | 0xB0 | entry 22: equipment and attuned spells, copy of profile 0x18C-0x23C. Entry 0: six u32 3400000, u32 11001100-11001103, 8 zero bytes, then 0xFF |
+| 0x154 | 0x20 | copy of profile 0x23C-0x25C |
+| 0x174 | 18 | 9 x u16 attributes, copy of profile 0x20-0x32 |
+| 0x186 | 4 | u16 1, u16 6 |
+| 0x18A | 28 | name, UTF-16LE |
+| 0x1CC | 4 | u32 play time in seconds |
+| 0x1D0 | 4 | u32 current map as the decimal number AABBCCDD of map id mAA_BB_CC_DD |
+| 0x1D4 | 2 | u16 soul level |
+| 0x1D6 | 2 | u16 starting class |
+| 0x1D8 | 1 | copy of profile 0xBD |
+| 0x1D9 | 1 | 13 |
+| 0x1DA | 1 | copy of profile 0xE6 |
+| 0x1DB | 1 | 2 |
+| 0x1E4 | 4 | u32 0x000F01C0 |
+
 ## Large entry (11-20)
 
 Everything here is found relative to the first bonfire id array (the anchor), an ascending u16 list of bonfire ids:
