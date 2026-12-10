@@ -35,6 +35,9 @@ class CharacterManagementTabBase:
     GAME_KEY = ""
     # Game name in the empty slot warning
     GAME_NAME = ""
+    # Copy, transfer and import set the slot's in-use flag, so the load screen
+    # shows a character written into a never-used slot: no empty slot warning
+    SETS_IN_USE_FLAG = False
     CHARACTER_SLOTS = 10
     # Character file extension, with the dot
     FILE_EXT = ""
@@ -267,6 +270,8 @@ class CharacterManagementTabBase:
         ).pack(anchor=tk.W, pady=10)
 
     def _empty_slot_note(self, text: str) -> None:
+        if self.SETS_IN_USE_FLAG:
+            return
         ctk.CTkLabel(
             self._ops_scrollable,
             text=text,
@@ -407,6 +412,8 @@ class CharacterManagementTabBase:
         the manager shows it, but the in-game load screen stays blank for
         that slot.
         """
+        if self.SETS_IN_USE_FLAG:
+            return True
         return confirm_warning(
             self.parent,
             "show_empty_slot_warning",

@@ -1,7 +1,7 @@
 """
 DS2 bonfire panel: shows which bonfires a slot has lit and their intensities,
 and stages lighting, unlighting, intensities, the last rested bonfire and a
-teleport to a bonfire in the current map for Apply All.
+teleport to a bonfire for Apply All.
 """
 
 from __future__ import annotations
@@ -133,8 +133,8 @@ class DS2BonfirePanel(StagedPanel):
                     "kept when lighting or unlighting. Set "
                     "Intensity also lights unlit bonfires. The last rested bonfire "
                     "stays lit; death and the Homeward Bone return the character "
-                    "there. Teleport to Selected moves the character to a bonfire "
-                    "in its current map and makes it the last rested bonfire."
+                    "there. Teleport to Selected moves the character to a bonfire, "
+                    "in any map, and makes it the last rested bonfire."
                 ),
                 text_color=("gray40", "gray60"),
                 font=("Inter", 11),
@@ -171,7 +171,7 @@ class DS2BonfirePanel(StagedPanel):
         self._min_intensity = 1
         self._restable: set[int] = set()
         self._bonfire_maps: dict[int, int] = {}
-        # Bonfires in the current map the character is not already at
+        # Bonfires with a known arrival point the character is not already at
         self._reachable: set[int] = set()
         self._current_map: int | None = None
         self._has_character = False
@@ -209,8 +209,7 @@ class DS2BonfirePanel(StagedPanel):
         self._reachable = {
             i
             for i in self._restable
-            if (arrival := save.bonfire_arrival(i)) is not None
-            and arrival[0] == self._current_map
+            if save.bonfire_arrival(i) is not None
             and not (here and i == self._saved_rest)
         }
         self._ids = list(self._saved_lit)
@@ -507,9 +506,7 @@ class DS2BonfirePanel(StagedPanel):
         if rest is not None and not bonfires.can_set_last_rested(rest):
             raise StageError(f"The map of {BONFIRES[rest]} is unknown.")
         if teleport is not None and not save.can_teleport(slot, teleport):
-            raise StageError(
-                f"{BONFIRES[teleport]} is not in the character's current map."
-            )
+            raise StageError(f"The arrival point of {BONFIRES[teleport]} is unknown.")
         intensities = bonfires.intensities()
 
         def commit() -> None:
