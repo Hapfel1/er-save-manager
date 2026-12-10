@@ -65,6 +65,12 @@ class BrowserAdapter:
     def metrics_id(self, entry_id: str) -> str:
         return metrics_prefix(self.game) + entry_id
 
+    def build_extra_tabs(self, tabview) -> None:
+        """Tabs between Browse and Contribute."""
+
+    def entries_loaded(self, entries: list[dict[str, Any]]) -> None:
+        """Called on the UI thread with every fetched entry."""
+
     # ---------------------- Index ----------------------
     def fetch_entries(self) -> list[dict[str, Any]]:
         """Index entries with a string id (runs in a worker thread)."""

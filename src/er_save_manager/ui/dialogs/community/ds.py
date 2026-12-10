@@ -332,11 +332,11 @@ class DSCharacterAdapter(CharacterAdapter):
     def export_character(self, slot: int, path: Path) -> None:
         self.spec.export(self.host.get_save(), slot, path)
 
-    def import_to_slot(self) -> None:
+    def import_to_slot(self, character=None, slot: int | None = None) -> None:
         """Download, then import through the Character Management tab."""
         if not guard_before_write("import the character"):
             return
-        character = self.browser.current
+        character = character or self.browser.current
         if not character:
             notify(self.dialog, "Select a character to import", "warning")
             return
@@ -346,7 +346,7 @@ class DSCharacterAdapter(CharacterAdapter):
             )
             return
         char_id = character["id"]
-        target_slot = self.target_slot_var.get() - 1
+        target_slot = self.target_slot_var.get() - 1 if slot is None else slot
         options = None
         if character.get("official"):
             options = self.ask_official(character)

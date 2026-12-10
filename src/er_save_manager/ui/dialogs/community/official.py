@@ -228,6 +228,12 @@ def ask_options(
             if not text.isdigit():
                 return f"{stat_label(stat)} must be a whole number."
             stats[stat] = int(text)
+        # A combo set from its dropdown empties its variable before writing
+        # the new value, and the trace sees the empty text in between
+        if class_var.get() not in by_name:
+            return "Pick a starting class."
+        if body_var.get() not in spec.body_types:
+            return "Pick a body type."
         return OfficialOptions(
             name_var.get().strip(),
             by_name[class_var.get()],

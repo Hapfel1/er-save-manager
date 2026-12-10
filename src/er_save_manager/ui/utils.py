@@ -1043,6 +1043,8 @@ def patch_combo_scroll(combo, max_visible_rows: int = 20, row_height: int = 28):
 
         def _select(value):
             _close()
+            if not combo.winfo_exists():
+                return
             combo.set(value)
             if combo._command is not None:
                 combo._command(value)
