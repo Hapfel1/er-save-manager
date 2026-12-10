@@ -1,14 +1,16 @@
-"""Options dialog for an official character: name, class, body type and
-attributes, written over the placeholders of the downloaded file."""
+"""Options dialog for an official character: name, class, appearance, body
+type and attributes, written over the placeholders of the downloaded file."""
 
 from __future__ import annotations
 
+import threading
 import tkinter as tk
 from collections.abc import Callable
 from dataclasses import dataclass
 
 import customtkinter as ctk
 
+from er_save_manager.preset_manager import PresetManager
 from er_save_manager.transfer import official
 from er_save_manager.transfer.official import OfficialOptions
 from er_save_manager.ui import dialog_style as ds
@@ -65,6 +67,9 @@ SPECS: dict[str, OfficialSpec] = {
 }
 
 BOSS_STATES = ("Defeated", "Alive")
+LOADING = "Loading..."
+OWN_APPEARANCE = "Character's own"
+PREVIEW_SIZE = 120
 
 
 def ask_options(
@@ -131,8 +136,27 @@ def ask_options(
     class_combo.grid(row=1, column=1, sticky="w", pady=4)
     patch_combo_scroll(class_combo)
 
+    appearance_var = tk.StringVar(value=LOADING)
+    row_label(2, "Appearance:")
+    appearance_combo = ctk.CTkComboBox(
+        form,
+        variable=appearance_var,
+        values=[LOADING],
+        width=200,
+        font=ds.FONT,
+        dropdown_font=ds.FONT,
+        state="disabled",
+        command=lambda _v: on_appearance(),
+    )
+    appearance_combo.grid(row=2, column=1, sticky="w", pady=4)
+    patch_combo_scroll(appearance_combo)
+    preview = ctk.CTkLabel(
+        form, text="", width=PREVIEW_SIZE, height=PREVIEW_SIZE, fg_color=ds.BOX
+    )
+    preview.grid(row=0, column=2, rowspan=6, sticky="ne", padx=(12, 0))
+
     body_var = tk.StringVar(value=spec.body_types[body_type])
-    row_label(2, "Body type:")
+    row_label(3, "Body type:")
     body_combo = ctk.CTkComboBox(
         form,
         variable=body_var,
@@ -142,12 +166,12 @@ def ask_options(
         dropdown_font=ds.FONT,
         state="readonly",
     )
-    body_combo.grid(row=2, column=1, sticky="w", pady=4)
+    body_combo.grid(row=3, column=1, sticky="w", pady=4)
     patch_combo_scroll(body_combo)
 
     boss_var = tk.StringVar(value=BOSS_STATES[0])
     if boss_choice:
-        row_label(3, "Bosses:")
+        row_label(4, "Bosses:")
         boss_combo = ctk.CTkComboBox(
             form,
             variable=boss_var,
@@ -157,7 +181,7 @@ def ask_options(
             dropdown_font=ds.FONT,
             state="readonly",
         )
-        boss_combo.grid(row=3, column=1, sticky="w", pady=4)
+        boss_combo.grid(row=4, column=1, sticky="w", pady=4)
         patch_combo_scroll(boss_combo)
         ctk.CTkLabel(
             form,
@@ -165,7 +189,7 @@ def ask_options(
             font=ds.SMALL,
             text_color=ds.MUTED,
             anchor="w",
-        ).grid(row=4, column=1, sticky="w")
+        ).grid(row=5, column=1, sticky="w")
 
     box = ds.box(main, pady=(12, 0))
     stat_vars: dict[str, tk.StringVar] = {}
@@ -210,9 +234,104 @@ def ask_options(
             spec.body_types.index(body_var.get()),
             stats,
             bosses_alive=boss_var.get() == BOSS_STATES[1],
+            appearance=chosen["appearance"],
         )
 
+    # Community presets of the game by name, and the one picked
+    manager = PresetManager(game)
+    presets: dict[str, dict] = {}
+    chosen: dict = {"appearance": None, "loading": True, "error": ""}
+
+    def load_presets() -> None:
+        try:
+            index = manager.fetch_index()
+            entries = index.get("presets", []) if isinstance(index, dict) else []
+        except Exception:
+            entries = []
+        found = {
+            p["name"]: p
+            for p in entries
+            if isinstance(p, dict) and isinstance(p.get("name"), str) and p.get("id")
+        }
+        dialog.after(0, lambda: presets_loaded(found))
+
+    def presets_loaded(found: dict[str, dict]) -> None:
+        if not dialog.winfo_exists():
+            return
+        presets.update(found)
+        if not presets:
+            appearance_var.set(OWN_APPEARANCE)
+            appearance_combo.configure(values=[OWN_APPEARANCE])
+            chosen.update(loading=False, error="")
+            refresh()
+            return
+        names = sorted(presets, key=str.casefold)
+        default_id = official.DEFAULT_APPEARANCE.get(game)
+        default = next(
+            (n for n, p in presets.items() if p.get("id") == default_id), names[0]
+        )
+        appearance_combo.configure(values=names, state="readonly")
+        appearance_var.set(default)
+        on_appearance()
+
+    def on_appearance() -> None:
+        entry = presets.get(appearance_var.get())
+        if entry is None:
+            return
+        chosen.update(appearance=None, loading=True, error="")
+        refresh()
+        name = appearance_var.get()
+
+        def work() -> None:
+            appearance, body, image, error = None, None, None, ""
+            try:
+                data = manager.get_cached_preset(entry["id"]) or (
+                    manager.download_preset(entry["id"], entry)
+                )
+                if not isinstance(data, dict):
+                    raise ValueError("it could not be downloaded")
+                appearance = data.get("appearance")
+                body = official.appearance_body_type(game, appearance)
+                path = data.get("screenshot_path")
+                if path:
+                    from PIL import Image
+
+                    image = Image.open(path).copy()
+                    image.thumbnail((PREVIEW_SIZE, PREVIEW_SIZE))
+            except Exception as exc:
+                error = f"Appearance '{name}' is unavailable: {exc}"
+                appearance = None
+            dialog.after(
+                0, lambda: appearance_loaded(name, appearance, body, image, error)
+            )
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def appearance_loaded(name, appearance, body, image, error) -> None:
+        if not dialog.winfo_exists() or appearance_var.get() != name:
+            return
+        chosen.update(appearance=appearance, loading=False, error=error)
+        if image is not None:
+            ctk_image = ctk.CTkImage(image, size=image.size)
+            preview.configure(image=ctk_image, text="")
+            preview.image = ctk_image
+        else:
+            preview.configure(image=None, text="")
+        if body in (0, 1):
+            body_var.set(spec.body_types[body])
+        # A DS appearance is drawn for its own body type
+        sets_body = (
+            appearance is not None and game in official.APPEARANCE_SETS_BODY_TYPE
+        )
+        body_combo.configure(state="disabled" if sets_body else "readonly")
+        refresh()
+
     def refresh(*_args) -> None:
+        if chosen["loading"] or chosen["error"]:
+            level_label.configure(text="Level: -")
+            error_label.configure(text=chosen["error"] or "Loading the appearance...")
+            create_btn.configure(state="disabled")
+            return
         options = read()
         if isinstance(options, str):
             level_label.configure(text="Level: -")
@@ -237,6 +356,8 @@ def ask_options(
         refresh()
 
     def confirm() -> None:
+        if chosen["loading"] or chosen["error"]:
+            return
         options = read()
         if isinstance(options, str) or spec.problem(options):
             return
@@ -253,6 +374,7 @@ def ask_options(
     for var in (name_var, body_var, *stat_vars.values()):
         trace_variable(var, "w", refresh)
     on_class()
+    threading.Thread(target=load_presets, daemon=True).start()
     dialog.bind("<Escape>", lambda _e: dialog.destroy())
     ds.finish(dialog, parent, min_width=480)
     name_entry.focus_set()

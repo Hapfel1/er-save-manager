@@ -115,6 +115,16 @@ def test_ds3_dsr_files_written(tmp_path):
     char = DS3Slot(0, parse_character_file(ds3))
     assert (char.name, char.starting_class, char.body_type) == ("Kirin", 0, 0)
     assert (char.get_stat("str"), char.level) == (30, official.ds3_level(options))
+    # A community appearance replaces the face and sets its own body type
+    from er_save_manager.games.DS3.appearance import Appearance
+
+    look = Appearance(1, char.face_block[:-1] + b"\x07").to_json()
+    assert official.appearance_body_type("ds3", look) == 1
+    official.apply_file(
+        "ds3", ds3, OfficialOptions("Kirin", 0, 0, stats, appearance=look)
+    )
+    char = DS3Slot(0, parse_character_file(ds3))
+    assert (char.body_type, char.face_block[-1]) == (1, 7)
 
     dsr = tmp_path / "o.dsrc"
     _ds_file(dsr, b"DSRC", bytes(SLOT_DATA_SIZE))

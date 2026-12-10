@@ -1,10 +1,10 @@
 """Player options for an official character from the community library.
 
 An official character ships with a placeholder name, class and stats. The
-download dialog collects a name, class, body type, attributes and boss
-state; level follows from the attributes as in the stats editor. Each entry
-holds one file with every boss defeated and may list a second one with the
-bosses alive under variants["alive"].
+download dialog collects a name, class, body type, attributes, boss state
+and a community appearance preset; level follows from the attributes as in
+the stats editor. Each entry holds one file with every boss defeated and
+may list a second one with the bosses alive under variants["alive"].
 """
 
 from __future__ import annotations
@@ -41,6 +41,50 @@ class OfficialOptions:
     body_type: int
     stats: dict[str, int] = field(default_factory=dict)
     bosses_alive: bool = False
+    # "appearance" of a community preset's data, None keeps the file's own
+    appearance: dict | None = None
+
+
+# Community preset the dialog starts on: the creator's character per game
+DEFAULT_APPEARANCE = {
+    "er": "preset_006",
+    "ds1": "preset_000",
+    "ds2": "preset_000",
+    "ds3": "preset_000",
+}
+# DS appearances carry the body type; ER faces fit either body type
+APPEARANCE_SETS_BODY_TYPE = frozenset({"ds1", "ds2", "ds3"})
+
+
+def appearance_body_type(game: str, appearance: dict) -> int:
+    """Stored body type of a community preset's appearance.
+
+    Raises ValueError when the appearance is not one of the game's.
+    """
+    if game == "er":
+        from er_save_manager.parser.character_presets import FacePreset
+
+        problem = FacePreset.dict_problem(appearance)
+        if problem:
+            raise ValueError(problem)
+        return FacePreset.from_dict(appearance).get_body_type()
+    if game == "ds2":
+        from er_save_manager.games.DS2.appearance import GENDER, Appearance
+
+        return Appearance.from_json(appearance).block[GENDER]
+    return _ds_appearance_class(game).from_json(appearance).body_type
+
+
+def _ds_appearance_class(game: str):
+    if game == "ds1":
+        from er_save_manager.games.DSR.appearance import Appearance
+    elif game == "ds2":
+        from er_save_manager.games.DS2.appearance import Appearance
+    elif game == "ds3":
+        from er_save_manager.games.DS3.appearance import Appearance
+    else:
+        raise ValueError(f"No DS appearance for {game}")
+    return Appearance
 
 
 def file_url(entry: dict, url_field: str, options: OfficialOptions) -> str | None:
@@ -116,6 +160,11 @@ def apply_er(save, slot_idx: int, options: OfficialOptions) -> None:
         save._raw_data = bytearray(save._raw_data)
     off = slot.player_game_data_offset
     save._raw_data[off : off + len(data)] = data
+    if options.appearance is not None:
+        from er_save_manager.editors.character_face import apply_preset
+        from er_save_manager.parser.character_presets import FacePreset
+
+        apply_preset(save, slot_idx, FacePreset.from_dict(options.appearance))
 
 
 # ----------------------------------------------------------------- DS2 ----
@@ -177,6 +226,7 @@ def apply_ds2_profile(profile: bytes, options: OfficialOptions) -> bytes:
     char.starting_class = options.class_id
     char.name = options.name.strip()
     char.appearance_block = set_gender(char.appearance_block, options.body_type)
+    _apply_ds_appearance("ds2", char, options)
     char.set_stat("level", ds2_level(options))
     char.set_attributes({s: options.stats[s] for s in DS2_STATS})
     char.sync_soul_memory()
@@ -269,6 +319,7 @@ def apply_ds3_file(path, options: OfficialOptions) -> None:
     char.name = options.name.strip()
     char.starting_class = options.class_id
     char.body_type = options.body_type
+    _apply_ds_appearance("ds3", char, options)
     # Base max HP, FP and stamina from the vanilla curves for the attribute
     for stat, kind in _DS3_RESOURCE_STAT.items():
         char.set_base_resource(
@@ -347,12 +398,18 @@ def apply_dsr_file(path, options: OfficialOptions) -> None:
     char.name = options.name.strip()
     char.player_class = options.class_id
     char.body_type = options.body_type
+    _apply_ds_appearance("ds1", char, options)
     for stat in DSR_STATS:
         char.set_stat(stat, options.stats[stat])
     char.level = dsr_level(options)
     data = bytes(char._data)
     body = _ERC_MAGIC + struct.pack("<II", _ERC_VERSION, len(data)) + data
     atomic_write(str(path), body + hashlib.md5(body).digest())
+
+
+def _apply_ds_appearance(game: str, char, options: OfficialOptions) -> None:
+    if options.appearance is not None:
+        _ds_appearance_class(game).from_json(options.appearance).apply_to(char)
 
 
 _FILE_WRITERS = {"ds1": apply_dsr_file, "ds2": apply_ds2_file, "ds3": apply_ds3_file}
