@@ -42,7 +42,14 @@ def test_er_options_written(sanitized_save, tmp_path):
         60,
     )
     assert pgd.level == official.er_level(options)
-    assert (pgd.runes, pgd.hp) == (5000, pgd.max_hp)
+    # Astrologer Vigor 9, Mind 15: 396 HP, 95 FP
+    assert (pgd.runes, pgd.hp, pgd.max_hp, pgd.fp, pgd.base_max_fp) == (
+        5000,
+        396,
+        396,
+        95,
+        95,
+    )
     profile = save.user_data_10_parsed.profile_summary.profiles[slot]
     assert (profile.character_name, profile.level) == ("Kirin", pgd.level)
 

@@ -36,12 +36,13 @@ def _clear_unnamed_name_caches(save: DS2Save, *slots: int) -> None:
 
 
 def _sync_load_screen(save: DS2Save, slot: int) -> None:
-    """Copy class, equipment and appearance of the character now in slot to
-    its load screen records. Names come from sync_name_caches(), levels from
-    save_to_file()."""
+    """Copy class, equipment, appearance and load map of the character now in
+    slot to its load screen records. Names come from sync_name_caches(),
+    levels from save_to_file()."""
     if not _is_valid_name(save.characters[slot].name):
         return
     save.sync_class_cache(slot)
+    save.sync_record_map(slot)
     save.sync_equipment_cache(slot)
     save.sync_appearance_cache(slot)
 

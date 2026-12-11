@@ -158,6 +158,7 @@ def apply_er(save, slot_idx: int, options: OfficialOptions) -> None:
         get_class_data,
         runes_to_reach_level,
     )
+    from er_save_manager.data.stat_curves import base_resource
 
     problem = er_problem(options)
     if problem:
@@ -171,8 +172,12 @@ def apply_er(save, slot_idx: int, options: OfficialOptions) -> None:
         setattr(char, stat, options.stats[stat])
     char.level = er_level(options)
     char.runes = options.souls
-    # The game clamps a value above the attribute's max on load
-    char.hp, char.fp, char.sp = char.max_hp, char.max_fp, char.max_sp
+    # The stored maxima belong to the source character's attributes
+    for kind, stat in (("hp", "vigor"), ("fp", "mind"), ("sp", "endurance")):
+        full = base_resource(kind, options.stats[stat])
+        setattr(char, kind, full)
+        setattr(char, f"max_{kind}", full)
+        setattr(char, f"base_max_{kind}", full)
     start = get_class_data(options.class_id, False)["level"]
     floor = runes_to_reach_level(start, char.level) + char.runes
     char.runes_memory = max(char.runes_memory, floor)
@@ -293,8 +298,8 @@ def apply_ds2_profile(profile: bytes, options: OfficialOptions) -> bytes:
     _apply_ds_appearance("ds2", char, options)
     char.set_stat("level", ds2_level(options))
     char.set_attributes({s: options.stats[s] for s in DS2_STATS})
-    char.sync_soul_memory()
     char.souls = options.souls
+    char.sync_soul_memory()
     full = regulation.base_max_hp({s: options.stats[s] for s in DS2_STATS})
     if full:
         char.hp = full

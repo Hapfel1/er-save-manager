@@ -64,7 +64,7 @@
 
 - General: No empty slot warning for DS3, DSR, Nightreign and Sekiro imports, which mark the slot in use (#539)
 - DS2: The load screen shows the map a teleport moves the character to; Visual Bonfires can teleport too (#544)
-- DS3, DSR: An imported character's load screen shows the place it stands at (#544)
+- DS2, DS3, DSR: An imported or copied character's load screen shows the place it stands at (#544)
 - ER: The material types filter on the World map opens without a flicker (#544)
 - Sekiro: No name column in the Save Inspector character list (#544)
 
