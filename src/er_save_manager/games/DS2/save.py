@@ -469,12 +469,22 @@ _RECORD_BARE_EQUIPMENT = (
 ).ljust(0x154 - _RECORD_EQUIPMENT, b"\xff")
 _RECORD_CONSTANTS = ((0x186, struct.pack("<HH", 1, 6)),)
 _RECORD_MAP_FROM_NAME = 0x46
+
 _RECORD_NAME_CONSTANTS = (
     (0x4F, b"\x0d"),
     (0x51, b"\x02"),
     (0x5A, struct.pack("<I", 0x000F01C0)),
 )
 _RECORD_NAME_PROFILE_BYTES = ((0x4E, 0xBD), (0x50, 0xE6))
+
+
+def _record_map_value(map_id: int) -> int:
+    """Map id mAA_BB_CC_DD as the load screen records store it: the decimal
+    number AABBCCDD."""
+    return sum(
+        ((map_id >> shift) & 0xFF) * scale
+        for shift, scale in ((24, 1000000), (16, 10000), (8, 100), (0, 1))
+    )
 
 
 # Claim keys (ui.pending.claim) of the stored values that staged edits write,
@@ -2899,10 +2909,8 @@ class DS2Save:
         """Write the slot's load screen records from its profile, as character
         creation and the next save fill them. Play time is 0."""
         profile = bytes(self.characters[slot_index].raw())
-        map_id = struct.unpack_from("<I", profile, POSITION_OFFSET)[0]
-        map_value = sum(
-            ((map_id >> shift) & 0xFF) * scale
-            for shift, scale in ((24, 1000000), (16, 10000), (8, 100), (0, 1))
+        map_value = _record_map_value(
+            struct.unpack_from("<I", profile, POSITION_OFFSET)[0]
         )
         name = -_CACHE_APPEARANCE_FROM_NAME  # name offset in the record
         for entry, off in self._record_offsets(slot_index):
@@ -2925,6 +2933,16 @@ class DS2Save:
         self.sync_name_caches()
         self.sync_level_caches()
         self.sync_class_cache(slot_index)
+
+    def sync_record_map(self, slot_index: int) -> None:
+        """Copy the slot's load map to its load screen records, which name the
+        place the load screen shows."""
+        value = _record_map_value(self.characters[slot_index].location[0])
+        at = -_CACHE_APPEARANCE_FROM_NAME + _RECORD_MAP_FROM_NAME
+        for entry, off in self._record_offsets(slot_index):
+            data = self.container.get_entry(entry)
+            if off + _RECORD_SIZE <= len(data) and data[off]:
+                struct.pack_into("<I", data, off + at, value)
 
     def sync_name_caches(self) -> None:
         occ_data = self.container.get_entry(OCCUPANCY_ENTRY)
@@ -3092,6 +3110,7 @@ class DS2Save:
         map_id, x, y, z, angle = self.bonfire_arrival(bonfire_id)
         self.bonfires(slot_index).set_last_rested(bonfire_id)
         self.characters[slot_index].set_position(x, y, z, angle, map_id)
+        self.sync_record_map(slot_index)
 
     def npcs(self, slot_index: int) -> NpcStates | None:
         """The slot's NPC states, or None when the slot holds no bonfire data to

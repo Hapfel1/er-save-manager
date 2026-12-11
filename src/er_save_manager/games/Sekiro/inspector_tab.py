@@ -74,7 +74,9 @@ class SekiroInspectorTab:
                 "playtime": format_playtime(char.play_time_seconds),
             }
             rows.append(CharacterRow(slot_idx, char.name, values, None))
-        self.list.show(columns("Items", level=False, char_class=False), rows)
+        self.list.show(
+            columns("Items", level=False, char_class=False), rows, name=False
+        )
 
     def _edit_selected(self) -> None:
         if self.selected_slot is None:

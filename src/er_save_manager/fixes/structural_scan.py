@@ -331,3 +331,78 @@ class StorageInventoryCountersFix(BaseFix):
             description="Storage counters repaired",
             details=details,
         )
+
+
+# Unreferenced Dagger +0 weapon records the game adds to a character loaded
+# after another one in the same session, about this many per load.
+_LEAKED_ITEM_ID = 1000000
+_LEAKED_PER_LOAD = 2600
+
+
+def leaked_gaitem_indices(slot) -> list[int]:
+    """gaitem_map positions of Dagger +0 weapon records that no inventory
+    row, equip slot or weapon's Ash of War handle points at."""
+    refs = set()
+    for location in ("held", "storage"):
+        inv = _select_inventory(slot, location)
+        for it in inv.common_items + inv.key_items:
+            if it.quantity:
+                refs.add(it.gaitem_handle)
+    refs |= {g.gem_gaitem_handle for g in slot.gaitem_map if g.gem_gaitem_handle}
+    equipped = getattr(slot, "equipped_items_gaitem_handle", None)
+    if equipped is not None:
+        refs |= {v for v in vars(equipped).values() if isinstance(v, int)}
+    return [
+        k
+        for k, g in enumerate(slot.gaitem_map)
+        if g.item_id == _LEAKED_ITEM_ID
+        and g.gaitem_handle & 0xF0000000 == 0x80000000
+        and g.gaitem_handle not in refs
+    ]
+
+
+class LeakedGaitemRecordsFix(BaseFix):
+    """
+    Dagger +0 records nothing points at, which the game carries from one
+    character into the next when a second character loads in the same
+    session. They count against the gaitem table: a character whose records
+    plus one more batch exceed the table crashes when it is loaded after
+    another character, and loads fine as the first load.
+    """
+
+    name = "Leaked Item Records"
+    description = (
+        "Removes unused Dagger records the game leaks between characters,"
+        " which can crash the game when the character is loaded second"
+    )
+
+    def _leaked(self, slot) -> list[int]:
+        leaked = leaked_gaitem_indices(slot)
+        if not leaked:
+            return []
+        live = sum(1 for g in slot.gaitem_map if g.gaitem_handle not in (0, 0xFFFFFFFF))
+        if live + _LEAKED_PER_LOAD <= len(slot.gaitem_map):
+            return []
+        return leaked
+
+    def detect(self, save: Save, slot_index: int) -> bool:
+        slot = self.get_slot(save, slot_index)
+        if slot.is_empty():
+            return False
+        return bool(self._leaked(slot))
+
+    def apply(self, save: Save, slot_index: int) -> FixResult:
+        from er_save_manager.parser.inventory_ops import _remove_gaitem
+
+        slot = self.get_slot(save, slot_index)
+        if slot.is_empty():
+            return FixResult(applied=False, description="Slot is empty")
+        leaked = self._leaked(slot)
+        if not leaked:
+            return FixResult(applied=False, description="No leaked item records")
+        for k in reversed(leaked):
+            _remove_gaitem(save, slot_index, slot, k)
+        return FixResult(
+            applied=True,
+            description=f"Removed {len(leaked)} leaked item records",
+        )

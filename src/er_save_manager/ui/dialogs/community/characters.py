@@ -57,7 +57,6 @@ OFFICIAL_INTRO = (
     "name, class, appearance and attributes when you create it, and whether "
     "the bosses are already beaten."
 )
-OFFICIAL_THUMB = 96
 
 
 def entry_mods(character: dict[str, Any]) -> list[str]:
@@ -565,6 +564,9 @@ class CharacterAdapter(BrowserAdapter):
         """Write the dialog's options over the imported placeholders."""
         raise NotImplementedError
 
+    def equip_official(self, slot: int, options) -> None:
+        """Equipment step after an official character is imported."""
+
     # ---------------------- 100% Characters tab ----------------------
     def build_extra_tabs(self, tabview) -> None:
         if not self.official_supported():
@@ -627,11 +629,10 @@ class CharacterAdapter(BrowserAdapter):
             self._official_card(entry)
 
     def _official_card(self, entry: dict[str, Any]) -> None:
+        # No picture: the player picks the appearance when creating it
         card = ds.box(self.official_list, pady=(0, 10))
-        thumb = ctk.CTkLabel(card, text="", width=OFFICIAL_THUMB, height=OFFICIAL_THUMB)
-        thumb.pack(side=ctk.LEFT, padx=12, pady=12, anchor="n")
         text = ctk.CTkFrame(card, fg_color="transparent")
-        text.pack(side=ctk.LEFT, fill=ctk.BOTH, expand=True, pady=12)
+        text.pack(side=ctk.LEFT, fill=ctk.BOTH, expand=True, padx=12, pady=12)
         ctk.CTkLabel(
             text, text=entry.get("edition") or entry.get("name", ""), font=ds.TITLE
         ).pack(anchor="w")
@@ -660,27 +661,6 @@ class CharacterAdapter(BrowserAdapter):
             lambda e=entry: self._create_official(e),
             width=150,
         ).pack(side=ctk.RIGHT, padx=12, pady=12, anchor="s")
-
-        def load():
-            try:
-                image = self.load_thumbnail(entry)
-                if image is not None:
-                    image = image.copy()
-                    image.thumbnail((OFFICIAL_THUMB, OFFICIAL_THUMB))
-            except Exception:
-                image = None
-            if image is not None:
-                self.dialog.after(0, lambda: show(image))
-
-        def show(image) -> None:
-            if not thumb.winfo_exists():
-                return
-            ctk_image = ctk.CTkImage(image, size=image.size)
-            thumb.configure(image=ctk_image)
-            thumb.image = ctk_image
-
-        if HAS_PIL:
-            threading.Thread(target=load, daemon=True).start()
 
     def _create_official(self, entry: dict[str, Any]) -> None:
         slot = int(self.official_slot_combo.get().split(" - ")[0]) - 1
@@ -788,6 +768,8 @@ class CharacterAdapter(BrowserAdapter):
 
                 def show_success():
                     progress.close()
+                    if options is not None:
+                        self.equip_official(target_slot, options)
                     if self.character_tab and hasattr(
                         self.character_tab, "reload_save"
                     ):
@@ -1253,6 +1235,29 @@ class ERCharacterAdapter(CharacterAdapter):
 
     def apply_official(self, slot: int, options) -> None:
         official.apply_er(self.save_file, slot, options)
+
+    def equip_official(self, slot: int, options) -> None:
+        from er_save_manager.data.convergence_items import is_seamless_save
+        from er_save_manager.ui.dialogs.community.official_equipment import (
+            equip_er_slot,
+        )
+
+        path = self.save_file._original_filepath
+        try:
+            if equip_er_slot(
+                self.dialog,
+                self.save_file,
+                slot,
+                options.class_id,
+                is_seamless_save(path or ""),
+            ):
+                self.save_file.save()
+        except (ValueError, OSError) as exc:
+            CTkMessageBox.showerror(
+                "Equipment Not Set",
+                f"The equipment could not be written:\n{exc}",
+                parent=self.dialog,
+            )
 
     # ---------------------- Overhaul fields ----------------------
     def build_contribute_extra(self, parent) -> None:

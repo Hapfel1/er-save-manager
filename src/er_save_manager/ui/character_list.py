@@ -150,6 +150,8 @@ class CharacterList:
         # Per grid line (heading first): column key -> label
         self._cells: list[dict[str, ctk.CTkLabel]] = []
         self._hidden: set[str] = set()
+        # False for a game whose characters have no name (Sekiro)
+        self._name_shown = True
         # Slot of each card, read by the cards' click bindings so a refresh
         # with the same layout can reuse the cards
         self._slots: list[int] = []
@@ -195,10 +197,18 @@ class CharacterList:
         self.clear()
         get_started.create(self.frame).pack(fill="both", expand=True, padx=12, pady=6)
 
-    def show(self, cols: list[Column], rows: list[CharacterRow]) -> None:
+    def show(
+        self, cols: list[Column], rows: list[CharacterRow], *, name: bool = True
+    ) -> None:
         """Fill the list and select the first row. Cards are reused when the
-        columns, row count and status column match the shown list."""
-        layout = (tuple(cols), len(rows), any(r.issues is not None for r in rows))
+        columns, row count and status column match the shown list. name False
+        leaves out the Name column."""
+        layout = (
+            tuple(cols),
+            len(rows),
+            any(r.issues is not None for r in rows),
+            name,
+        )
         if rows and layout == self._layout:
             for n, row in enumerate(rows):
                 self._fill_line(self._cells[n + 1], row)
@@ -208,6 +218,7 @@ class CharacterList:
             return
         self.clear()
         self._columns = cols
+        self._name_shown = name
         if not rows:
             self.message("No active characters found.")
             return
@@ -301,13 +312,15 @@ class CharacterList:
             parent, text="", font=font, text_color=name_color,
             width=NAME_WIDTH, anchor="w",
         )  # fmt: skip
-        cells["_name"].grid(row=0, column=0, padx=(_MARGIN, _GAP), pady=pady)
+        if self._name_shown:
+            cells["_name"].grid(row=0, column=0, padx=(_MARGIN, _GAP), pady=pady)
         for i, col in enumerate(self._columns, start=1):
             cells[col.key] = ctk.CTkLabel(
                 parent, text="", font=ds.SMALL,
                 text_color=value_color, width=col.width, anchor="w",
             )  # fmt: skip
-            cells[col.key].grid(row=0, column=i, padx=(0, _GAP), pady=pady)
+            left = 0 if self._name_shown or i > 1 else _MARGIN
+            cells[col.key].grid(row=0, column=i, padx=(left, _GAP), pady=pady)
         parent.grid_columnconfigure(len(self._columns) + 1, weight=1)
         if status:
             cells["_status"] = ctk.CTkLabel(
@@ -339,7 +352,7 @@ class CharacterList:
         widths = {c.key: heading[c.key].winfo_reqwidth() + gap for c in self._columns}
         needed = (
             round((2 * _MARGIN + 8 + _GAP + 2) * scale)
-            + heading["_name"].winfo_reqwidth()
+            + (heading["_name"].winfo_reqwidth() if self._name_shown else 0)
             + round(STATUS_WIDTH * scale)
             + sum(widths.values())
         )

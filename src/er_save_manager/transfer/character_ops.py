@@ -529,10 +529,10 @@ class CharacterOperations:
             raise ValueError(f"Slot {slot_index} is empty")
 
         slot_offset = CharacterOperations.get_slot_offset(save, slot_index)
-
-        raw_slot_start = save._slot_offsets[slot_index]
         slot_data = bytes(
-            save._raw_data[slot_offset : raw_slot_start + CharacterOperations.SLOT_SIZE]
+            save._raw_data[
+                slot_offset : slot_offset + CharacterOperations.SLOT_DATA_SIZE
+            ]
         )
 
         # The game-written profile is the base: its place name and face are

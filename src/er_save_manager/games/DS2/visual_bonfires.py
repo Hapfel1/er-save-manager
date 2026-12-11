@@ -192,6 +192,10 @@ class VisualBonfireBrowser(ctk.CTkToplevel):
             actions, text="Unlock All", width=100, command=self._do_unlock_all
         )
         self._unlock_btn.pack(side="right")
+        self._teleport_btn = ctk.CTkButton(
+            actions, text="Teleport to Selected", width=150, command=self._do_teleport
+        )
+        self._teleport_btn.pack(side="right", padx=4)
 
     # ------------------------------------------------------------------
     # Grid
@@ -284,6 +288,7 @@ class VisualBonfireBrowser(ctk.CTkToplevel):
             (self._unlight_btn, panel._unlight_button),
             (self._intensity_btn, panel._set_intensity_button),
             (self._unlock_btn, panel._unlock_button),
+            (self._teleport_btn, panel._teleport_button),
         ):
             mine.configure(state=theirs.cget("state"))
 
@@ -303,3 +308,6 @@ class VisualBonfireBrowser(ctk.CTkToplevel):
 
     def _do_unlock_all(self) -> None:
         self._panel._on_unlock_all()
+
+    def _do_teleport(self) -> None:
+        self._panel._on_teleport()

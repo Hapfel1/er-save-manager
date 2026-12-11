@@ -409,4 +409,34 @@ def import_character_data(save: DSRSave, slot_index: int, data: bytes) -> str:
     sync_dir_equipment(save, slot_index)
     _sync_dir_appearance(save, slot_index, char)
     _set_active(save, slot_index, True)
+    place = _respawn_place(char)
+    if place is not None:
+        sync_dir_location(save, slot_index, place)
     return char.name
+
+
+def _respawn_place(char: DSRCharacter) -> int | None:
+    """Place name id of the bonfire the character respawns at, None when the
+    respawn point is no bonfire's or the character is in another map."""
+    import json
+
+    from er_save_manager.games.DSR.save import RESPAWN_FROM_BONFIRE
+
+    try:
+        respawn = char.respawn_point
+    except ValueError:
+        return None
+    map_id = struct.unpack_from("<I", char.get_raw(), OFF_MAP_ID)[0]
+    area, block = map_id >> 24, (map_id >> 16) & 0xFF
+    bonfires = json.loads(
+        (Path(__file__).parent / "data" / "bonfires.json").read_text(encoding="utf-8")
+    )
+    return next(
+        (
+            b["place"]
+            for b in bonfires
+            if b["entity"] + RESPAWN_FROM_BONFIRE == respawn
+            and (int(b["map"][1:3]), int(b["map"][4:6])) == (area, block)
+        ),
+        None,
+    )

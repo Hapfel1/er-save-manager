@@ -157,6 +157,35 @@ def sync_dir_location(save: DS3Save, slot_index: int, bonfire: dict) -> None:
     _write_dir_entry(save, slot_index, entry)
 
 
+def _last_bonfire(char: DS3Slot) -> dict | None:
+    """data/bonfires.json entry of the bonfire the character last rested or
+    warped at, None when the point is no bonfire's or the character is in
+    another map."""
+    import json
+
+    try:
+        point = char.last_point
+        map_key = _read_load_map(char)
+    except LayoutError:
+        return None
+    bonfires = json.loads(
+        (Path(__file__).parent / "data" / "bonfires.json").read_text(encoding="utf-8")
+    )
+    return next(
+        (
+            b
+            for b in bonfires
+            if b.get("point") == point and bonfire_map_key(b) == map_key
+        ),
+        None,
+    )
+
+
+def _read_load_map(char: DS3Slot) -> int:
+    area, block = char.map_id()
+    return area << 24 | block << 16
+
+
 def _sync_dir_face(save: DS3Save, slot_index: int, block: bytes) -> None:
     """Copy the slot's appearance block into its directory entry. An entry
     without a block header of the same size is left alone."""
@@ -428,6 +457,9 @@ def place_character(save: DS3Save, slot_index: int, data: bytearray) -> str:
 
     save.characters[slot_index] = DS3Slot(slot_index, data)
     _sync_dir_from_slot(save, slot_index)
+    bonfire = _last_bonfire(save.characters[slot_index])
+    if bonfire is not None:
+        sync_dir_location(save, slot_index, bonfire)
     save.set_slot_in_use(slot_index, True)
     save.deleted.pop(slot_index, None)
     return save.characters[slot_index].name

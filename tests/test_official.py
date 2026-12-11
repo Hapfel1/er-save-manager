@@ -1,4 +1,5 @@
 import json
+import struct
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,7 +18,9 @@ def test_er_options_written(sanitized_save, tmp_path):
     )
     astrologer = official.er_classes()[4]
     stats = {s: astrologer[s] for s in official.ER_STATS}
-    options = OfficialOptions("Kirin", 4, 0, dict(stats, intelligence=60))
+    options = OfficialOptions(
+        "Kirin", 4, 0, dict(stats, intelligence=60), souls=5000, storage=True
+    )
     assert (
         official.er_level(options) == astrologer["level"] + 60 - stats["intelligence"]
     )
@@ -39,6 +42,14 @@ def test_er_options_written(sanitized_save, tmp_path):
         60,
     )
     assert pgd.level == official.er_level(options)
+    # Astrologer Vigor 9, Mind 15: 396 HP, 95 FP
+    assert (pgd.runes, pgd.hp, pgd.max_hp, pgd.fp, pgd.base_max_fp) == (
+        5000,
+        396,
+        396,
+        95,
+        95,
+    )
     profile = save.user_data_10_parsed.profile_summary.profiles[slot]
     assert (profile.character_name, profile.level) == ("Kirin", pgd.level)
 
@@ -107,9 +118,10 @@ def test_ds3_dsr_files_written(tmp_path):
     _ds_file(ds3, b"DS3C", slot)
     knight = official.ds3_classes()[0]
     stats = {s: knight[s] for s in official.DS3_STATS}
-    options = OfficialOptions("Kirin", 0, 0, dict(stats, str=30))
+    options = OfficialOptions("Kirin", 0, 0, dict(stats, str=30), souls=777)
     official.apply_file("ds3", ds3, options)
     char = DS3Slot(0, parse_character_file(ds3))
+    assert char.souls == 777
     assert (char.name, char.starting_class, char.body_type) == ("Kirin", 0, 0)
     assert (char.get_stat("str"), char.level) == (30, official.ds3_level(options))
     # A community appearance replaces the face and sets its own body type
@@ -123,7 +135,7 @@ def test_ds3_dsr_files_written(tmp_path):
     char = DS3Slot(0, parse_character_file(ds3))
     assert (char.body_type, char.face_block[-1]) == (1, 7)
 
-    from er_save_manager.games.DSR.save import FLAG_SEARCH_START
+    from er_save_manager.games.DSR.save import FLAG_SEARCH_START, OFF_HP_CURRENT
 
     dsr = tmp_path / "o.dsrc"
     data = bytearray(SLOT_DATA_SIZE)
@@ -137,8 +149,11 @@ def test_ds3_dsr_files_written(tmp_path):
     assert "Intelligence: minimum" in official.dsr_problem(
         OfficialOptions("Kirin", 7, 1, dict(stats, int=1))
     )
+    struct.pack_into("<II", data, OFF_HP_CURRENT, 1, 500)  # current, max HP
+    _ds_file(dsr, b"DSRC", bytes(data))
     official.apply_file("ds1", dsr, options)
     char = DSRCharacter(_data=bytearray(read_character_file(dsr)))
+    assert char.hp_current == char.hp_max
     assert (char.name, int(char.player_class), char.body_type) == ("Kirin", 7, 1)
     assert char.level == pyro["level"] + 20 - pyro["int"]
     assert char.get_flag(11800100) and char.get_flag(710)
