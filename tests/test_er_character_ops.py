@@ -19,6 +19,7 @@ def test_copy_swap_export_import_survive_reload(sanitized_save_copy, tmp_path):
     ops.swap_slots(save, 1, 2)
     erc = tmp_path / "slot3.erc"
     ops.export_character(save, 3, str(erc))
+    assert len(ops.read_erc(str(erc))[0]) == ops.SLOT_DATA_SIZE
     ops.import_character(save, 0, str(erc))
     save.to_file(str(sanitized_save_copy))
 

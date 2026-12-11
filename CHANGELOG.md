@@ -66,6 +66,9 @@
 - DS2: The load screen shows the map a teleport moves the character to; Visual Bonfires can teleport too (#544)
 - DS2, DS3, DSR: An imported or copied character's load screen shows the place it stands at (#544)
 - ER: The material types filter on the World map opens without a flicker (#544)
+- ER: The game leaks unused item records into a character loaded after another one, and a character holding too many crashes the game when loaded second in a session; the Save Inspector reports them and Fix Character removes them (#544)
+- ER: Character exports (.erc) hold the whole slot; the last 16 bytes were cut off (#544)
+- ER: 100% characters start with full HP, FP and stamina for the chosen attributes (#544)
 - Sekiro: No name column in the Save Inspector character list (#544)
 
 - ER: Crumbling Farum Azula and Finger Birthing Grounds pins are placed on their map art (#512)

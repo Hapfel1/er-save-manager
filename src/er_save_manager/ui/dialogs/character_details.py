@@ -182,9 +182,16 @@ def scan_character(save_file, slot_idx) -> CharacterScan:
     try:
         from er_save_manager.fixes.structural_scan import (
             DanglingInventoryHandleFix,
+            LeakedGaitemRecordsFix,
             StorageInventoryCountersFix,
         )
 
+        if LeakedGaitemRecordsFix().detect(save_file, slot_idx):
+            issues_detected.append(
+                "leaked_gaitem_records:Unused item records leaked from other"
+                " characters (crashes the game when this character is loaded"
+                " after another one)"
+            )
         if DanglingInventoryHandleFix().detect(save_file, slot_idx):
             issues_detected.append(
                 "dangling_inventory_handle:Inventory rows reference items that no longer exist"
@@ -1085,10 +1092,12 @@ class CharacterDetailsDialog:
 
             from er_save_manager.fixes.structural_scan import (
                 DanglingInventoryHandleFix,
+                LeakedGaitemRecordsFix,
                 StorageInventoryCountersFix,
             )
 
             for structural_fix in (
+                LeakedGaitemRecordsFix(),
                 DanglingInventoryHandleFix(),
                 StorageInventoryCountersFix(),
             ):
