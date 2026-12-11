@@ -58,6 +58,7 @@ def test_apply_preset_and_save_face(sanitized_save, tmp_path):
     assert (
         saved.get_body_type() == written.character_slots[plain].player_game_data.gender
     )
+    assert saved.unk0x00[9] == 1 - saved.get_body_type()
     assert FacePreset.dict_problem(saved.to_dict()) is None
 
     # body_type=True gives the character, and its load screen copy, the

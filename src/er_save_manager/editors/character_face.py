@@ -27,6 +27,7 @@ PRESET_SIZE = 0x130
 # Preset: 0x14 header, i32 marker, then the FACE block
 _PRESET_FACE = 0x18
 _PRESET_USED = 0x8
+# 1 = Type B, the inverse of PlayerGameData's body type byte
 _PRESET_BODY_TYPE = 0x9
 FACE_SIZE = PRESET_SIZE - _PRESET_FACE
 
@@ -65,7 +66,9 @@ def preset_from_slot(save: Save, slot_idx: int) -> FacePreset:
         raise ValueError("the character has no face data")
     header = bytearray(0x14)
     header[_PRESET_USED] = 1
-    header[_PRESET_BODY_TYPE] = save.character_slots[slot_idx].player_game_data.gender
+    header[_PRESET_BODY_TYPE] = int(
+        save.character_slots[slot_idx].player_game_data.gender == 0
+    )
     data = bytes(header) + struct.pack("<i", -1) + slot_face(save, slot_idx)
     return FacePreset.read(BytesIO(data))
 
