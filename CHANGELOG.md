@@ -9,7 +9,7 @@
 
 ### ✨ New Features
 
-- General: 100% characters for Elden Ring (base game and with Shadow of the Erdtree), Dark Souls Remastered, Dark Souls II and Dark Souls III in their own tab of the character browser: pick name, class, appearance, body type, attributes, souls, bosses defeated or alive and the equipment (the starting class's gear by default), with stacks at the max held amount and, for ER and DS3, the storage box filled too; ER can start before or after the Erdtree burns, DSR with the Lordvessel placed (#537, #539)
+- General: 100% characters for Elden Ring (base game and with Shadow of the Erdtree), Dark Souls Remastered, Dark Souls II and Dark Souls III in their own tab of the character browser: pick name, class, appearance, body type, attributes, souls, bosses defeated or alive and the equipment (the starting class's gear by default), with stacks at the max held amount and, for ER and DS3, the storage box filled too; ER can start before or after the Erdtree burns, DSR with the Lordvessel placed (#537, #539, #544)
 
 - General: Community character and preset browsers for Dark Souls Remastered, II and III; submissions for every game go to a drop box with no account needed, reports go straight to the maintainer, and characters list the mods they were made with, with a Vanilla / Seamless Co-op / Other mods filter (#528, #529, #530, #531)
 
@@ -63,10 +63,10 @@
 - General: Character and preset downloads check ids, URLs and sizes from the community indexes (#514)
 
 - General: No empty slot warning for DS3, DSR, Nightreign and Sekiro imports, which mark the slot in use (#539)
-- DS2: The load screen shows the map a teleport moves the character to; Visual Bonfires can teleport too
-- DS3, DSR: An imported character's load screen shows the place it stands at
-- ER: The material types filter on the World map opens without a flicker
-- Sekiro: No name column in the Save Inspector character list
+- DS2: The load screen shows the map a teleport moves the character to; Visual Bonfires can teleport too (#544)
+- DS3, DSR: An imported character's load screen shows the place it stands at (#544)
+- ER: The material types filter on the World map opens without a flicker (#544)
+- Sekiro: No name column in the Save Inspector character list (#544)
 
 - ER: Crumbling Farum Azula and Finger Birthing Grounds pins are placed on their map art (#512)
 
