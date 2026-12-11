@@ -422,6 +422,10 @@ class EquipmentPanel:
             )
         return rows
 
+    def stage(self, slot_key: Hashable, choice: EquipChoice | None) -> None:
+        """Stage a pick as the slot's picker does."""
+        self._stage(slot_key, choice)
+
     def _refresh_slot(self, slot_key: Hashable) -> None:
         label = self._name_labels.get(slot_key)
         if label is None:

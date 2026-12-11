@@ -1063,6 +1063,16 @@ class DSRCharacter:
     def hp_max(self) -> int:
         return struct.unpack_from("<I", self._data, OFF_HP_MAX)[0]
 
+    def refill(self) -> None:
+        """Current HP and stamina to their max."""
+        for cur, top in (
+            (OFF_HP_CURRENT, OFF_HP_MAX),
+            (OFF_STAMINA_CURRENT, OFF_STAMINA_MAX),
+        ):
+            struct.pack_into(
+                "<I", self._data, cur, struct.unpack_from("<I", self._data, top)[0]
+            )
+
     @property
     def weapon_level(self) -> int:
         """Highest weapon upgrade level; must match actual inventory for correct matchmaking."""

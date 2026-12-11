@@ -67,6 +67,7 @@ SPECS: dict[str, OfficialSpec] = {
 }
 
 BOSS_STATES = ("Defeated", "Alive")
+AMOUNTS = ("Max held", "Max held + storage box")
 LOADING = "Loading..."
 OWN_APPEARANCE = "Character's own"
 PREVIEW_SIZE = 120
@@ -96,7 +97,8 @@ def ask_options(
     ctk.CTkLabel(
         main,
         text="The character comes with every item. Pick who it is; level "
-        "follows from the attributes.",
+        "follows from the attributes. The equipment is picked after the "
+        "download.",
         font=ds.SMALL,
         text_color=ds.INFO,
         anchor="w",
@@ -224,6 +226,28 @@ def ask_options(
 
         boss_var.trace_add("write", on_boss_state)
 
+    souls_var = tk.StringVar(value="0")
+    souls_label = "Runes" if game == "er" else "Souls"
+    row_label(7, f"{souls_label}:")
+    ctk.CTkEntry(form, textvariable=souls_var, width=200, height=32, font=ds.FONT).grid(
+        row=7, column=1, sticky="w", pady=4
+    )
+
+    amounts_var = tk.StringVar(value=AMOUNTS[0])
+    if game in official.STORAGE_GAMES:
+        row_label(8, "Item amounts:")
+        amounts_combo = ctk.CTkComboBox(
+            form,
+            variable=amounts_var,
+            values=list(AMOUNTS),
+            width=200,
+            font=ds.FONT,
+            dropdown_font=ds.FONT,
+            state="readonly",
+        )
+        amounts_combo.grid(row=8, column=1, sticky="w", pady=4)
+        patch_combo_scroll(amounts_combo)
+
     box = ds.box(main, pady=(12, 0))
     stat_vars: dict[str, tk.StringVar] = {}
     min_labels: dict[str, ctk.CTkLabel] = {}
@@ -267,6 +291,9 @@ def ask_options(
             return "Pick a starting class."
         if body_var.get() not in spec.body_types:
             return "Pick a body type."
+        souls = souls_var.get().strip().replace(",", "")
+        if not souls.isdigit() or int(souls) > official.MAX_SOULS:
+            return f"{souls_label} must be a whole number up to {official.MAX_SOULS:,}."
         return OfficialOptions(
             name_var.get().strip(),
             by_name[class_var.get()],
@@ -276,6 +303,8 @@ def ask_options(
             lordvessel=game == "ds1" and lordvessel_var.get(),
             erdtree_burned=not burn_choice or burned_var.get(),
             appearance=chosen["appearance"],
+            souls=int(souls),
+            storage=amounts_var.get() == AMOUNTS[1],
         )
 
     # Community presets of the game by name, and the one picked
@@ -412,7 +441,7 @@ def ask_options(
             {"text": "Cancel", "command": dialog.destroy, "primary": False},
         ],
     )
-    for var in (name_var, body_var, *stat_vars.values()):
+    for var in (name_var, body_var, souls_var, *stat_vars.values()):
         trace_variable(var, "w", refresh)
     on_class()
     threading.Thread(target=load_presets, daemon=True).start()

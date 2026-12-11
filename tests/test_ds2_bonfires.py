@@ -145,9 +145,16 @@ def test_teleport_to_bonfire():
     assert save.at_bonfire(0, CARDINAL_TOWER)
 
     assert save.can_teleport(0, MAJULA)
+    # A game-written load screen record (appearance byte set) follows the map
+    container.entries[0][892] = 1
     save.teleport_to_bonfire(0, MAJULA)
     majula_map = save.bonfire_arrival(MAJULA)[0]
     assert majula_map != 0x0A0A0000
     assert save.characters[0].location[0] == majula_map
     assert struct.unpack_from("<I", profile, 0x3BC)[0] == majula_map
+    record = save.load_screen_records(0)[0]
+    assert struct.unpack_from("<I", record, 0x18A + 0x46)[0] == int(
+        "".join(f"{majula_map >> s & 0xFF:02d}" for s in (24, 16, 8, 0))
+    )
+    assert not any(save.load_screen_records(0)[1])
     assert save.at_bonfire(0, MAJULA)

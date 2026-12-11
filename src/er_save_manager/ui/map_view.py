@@ -1987,6 +1987,8 @@ class MapWindow:
         self._gather()
         pop = ctk.CTkToplevel(self._win)
         self._mat_popup = pop
+        # Hidden until built: shown at once, it draws at its default size first
+        pop.withdraw()
         pop.overrideredirect(True)
         pop.transient(self._win)
         btn = self._mat_types_btn
@@ -2045,6 +2047,8 @@ class MapWindow:
         )
         ds.button(row, "Done", pop.destroy, width=60).pack(side=tk.LEFT, padx=(6, 0))
         pop.bind("<Escape>", lambda _e: pop.destroy())
+        pop.update_idletasks()
+        pop.deiconify()
         pop.focus_set()
 
     def _build_side_panel(self, side):

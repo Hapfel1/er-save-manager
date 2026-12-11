@@ -392,6 +392,8 @@ class DSCharacterAdapter(CharacterAdapter):
                 )
                 return
             try:
+                if options is not None and not self._equip_official(path, options):
+                    return
                 imported = self.host.character_tab.import_file(
                     path, target_slot, parent=self.dialog
                 )
@@ -407,3 +409,19 @@ class DSCharacterAdapter(CharacterAdapter):
                 self.browser.preview(self.browser.current)
 
         threading.Thread(target=download, daemon=True).start()
+
+    def _equip_official(self, path: Path, options) -> bool:
+        """Equipment step of an official character, False when cancelled."""
+        from er_save_manager.ui.dialogs.community.official_equipment import (
+            equip_file,
+        )
+
+        try:
+            return equip_file(self.dialog, self.game, path, options.class_id)
+        except ValueError as exc:
+            CTkMessageBox.showerror(
+                "Equipment Not Set",
+                f"The equipment could not be written:\n{exc}",
+                parent=self.dialog,
+            )
+            return False

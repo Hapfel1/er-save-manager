@@ -750,6 +750,15 @@ class DS3Slot:
         _write_u32(self._data, self._player(max_rel), new_max)
         _write_u32(self._data, self._player(cur_rel), min(max(cur, 1), new_max))
 
+    def refill(self) -> None:
+        """Current HP, FP and stamina to their max."""
+        for cur_rel, max_rel, _base in _RESOURCE_REL.values():
+            _write_u32(
+                self._data,
+                self._player(cur_rel),
+                _read_u32(self._data, self._player(max_rel)),
+            )
+
     def get_stat(self, key: str) -> int:
         rel = _STAT_REL.get(key.lower())
         if rel is None:

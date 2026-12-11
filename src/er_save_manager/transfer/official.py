@@ -48,6 +48,15 @@ class OfficialOptions:
     erdtree_burned: bool = True
     # "appearance" of a community preset's data, None keeps the file's own
     appearance: dict | None = None
+    # Souls or runes held
+    souls: int = 0
+    # ER and DS3: stackable items also fill the storage box up to its cap
+    storage: bool = False
+
+
+# Games whose item data gives a storage box stack cap
+STORAGE_GAMES = frozenset({"er", "ds3"})
+MAX_SOULS = 999_999_999
 
 
 # Community preset the dialog starts on: the creator's character per game
@@ -161,6 +170,9 @@ def apply_er(save, slot_idx: int, options: OfficialOptions) -> None:
     for stat in ER_STATS:
         setattr(char, stat, options.stats[stat])
     char.level = er_level(options)
+    char.runes = options.souls
+    # The game clamps a value above the attribute's max on load
+    char.hp, char.fp, char.sp = char.max_hp, char.max_fp, char.max_sp
     start = get_class_data(options.class_id, False)["level"]
     floor = runes_to_reach_level(start, char.level) + char.runes
     char.runes_memory = max(char.runes_memory, floor)
@@ -177,6 +189,46 @@ def apply_er(save, slot_idx: int, options: OfficialOptions) -> None:
         from er_save_manager.parser.character_presets import FacePreset
 
         apply_preset(save, slot_idx, FacePreset.from_dict(options.appearance))
+    if options.storage:
+        _er_storage_copies(save, slot_idx)
+
+
+def _er_storage_copies(save, slot_idx: int) -> None:
+    """Fill the storage box stack of each held goods item whose storage cap
+    is above its held cap. Flasks cannot be stored."""
+    from er_save_manager.data.item_database import get_item_database
+    from er_save_manager.parser import inventory_ops
+
+    db = get_item_database()
+    slot = save.character_slots[slot_idx]
+    stored = {
+        it.gaitem_handle: it.quantity
+        for it in slot.inventory_storage_box.common_items
+        if it.gaitem_handle not in (0, 0xFFFFFFFF)
+    }
+    for it in list(slot.inventory_held.common_items):
+        if it.gaitem_handle & 0xF0000000 != _ER_GOODS_HANDLE or not it.quantity:
+            continue
+        full_id = _ER_GOODS_ID | (it.gaitem_handle & 0x0FFFFFFF)
+        item = db.items_by_id.get(full_id)
+        if item is None or item.category_name in _ER_UNSTORED:
+            continue
+        cap = item.max_repository_num
+        if cap <= item.max_num or stored.get(it.gaitem_handle, 0) >= cap:
+            continue
+        try:
+            if it.gaitem_handle in stored:
+                inventory_ops.set_quantity(save, slot_idx, full_id, cap, "storage")
+            else:
+                inventory_ops.add_item(save, slot_idx, full_id, cap, "storage")
+        except ValueError:
+            return
+
+
+# Goods: gaitem handle prefix and item id category
+_ER_GOODS_HANDLE = 0xB0000000
+_ER_GOODS_ID = 0x40000000
+_ER_UNSTORED = frozenset({"Flasks", "Seamless Co-op Items"})
 
 
 # ----------------------------------------------------------------- DS2 ----
@@ -242,23 +294,28 @@ def apply_ds2_profile(profile: bytes, options: OfficialOptions) -> bytes:
     char.set_stat("level", ds2_level(options))
     char.set_attributes({s: options.stats[s] for s in DS2_STATS})
     char.sync_soul_memory()
+    char.souls = options.souls
+    full = regulation.base_max_hp({s: options.stats[s] for s in DS2_STATS})
+    if full:
+        char.hp = full
     return bytes(char.raw())
 
 
 def apply_ds2_file(path, options: OfficialOptions) -> None:
     """Rewrite a .ds2c file with the options written into its profile."""
+    from er_save_manager.games.DS2.character_ops import DS2CharacterOperations
+
+    profile, big = DS2CharacterOperations.read_export(str(path))
+    _write_ds2_file(path, apply_ds2_profile(profile, options), big)
+
+
+def _write_ds2_file(path, profile: bytes, big: bytes) -> None:
     import hashlib
     import struct
 
-    from er_save_manager.games.DS2.character_ops import (
-        _EXPORT_MAGIC,
-        _EXPORT_VERSION,
-        DS2CharacterOperations,
-    )
+    from er_save_manager.games.DS2.character_ops import _EXPORT_MAGIC, _EXPORT_VERSION
     from er_save_manager.own_writes import atomic_write
 
-    profile, big = DS2CharacterOperations.read_export(str(path))
-    profile = apply_ds2_profile(profile, options)
     body = (
         _EXPORT_MAGIC
         + struct.pack("<II", _EXPORT_VERSION, len(profile))
@@ -312,22 +369,12 @@ def ds3_problem(options: OfficialOptions) -> str | None:
 
 def apply_ds3_file(path, options: OfficialOptions) -> None:
     """Rewrite a .ds3c file with the options written into its slot data."""
-    import hashlib
-    import struct
-
     from er_save_manager.games.DS3 import catalog
-    from er_save_manager.games.DS3.character_ops import (
-        _ERC_MAGIC,
-        _ERC_VERSION,
-        parse_character_file,
-    )
-    from er_save_manager.games.DS3.slot import DS3Slot
-    from er_save_manager.own_writes import atomic_write
 
     problem = ds3_problem(options)
     if problem:
         raise ValueError(problem)
-    char = DS3Slot(0, parse_character_file(path))
+    char, _rest = read_file_char("ds3", path)
     char.name = options.name.strip()
     char.starting_class = options.class_id
     char.body_type = options.body_type
@@ -340,9 +387,40 @@ def apply_ds3_file(path, options: OfficialOptions) -> None:
     for stat in DS3_STATS:
         char.set_stat(stat, options.stats[stat])
     char.level = ds3_level(options)
-    data = bytes(char._data)
-    body = _ERC_MAGIC + struct.pack("<II", _ERC_VERSION, len(data)) + data
-    atomic_write(str(path), body + hashlib.md5(body).digest())
+    char.souls = options.souls
+    char.refill()
+    if options.storage:
+        _ds3_storage_copies(char)
+    write_file_char("ds3", path, char)
+
+
+def _ds3_storage_copies(char) -> None:
+    """Fill the storage box stack of each held item whose storage cap is above
+    its held cap."""
+    from er_save_manager.games.DS3 import catalog
+
+    stored = {e.item_id: e.quantity for e in char.iter_storage()}
+    for entry in char.iter_inventory():
+        if entry.is_key or not char.is_real_item(entry) or not entry.quantity:
+            continue
+        item = catalog.lookup(entry.item_id, "vanilla")
+        if item is None or catalog.is_seamless(item):
+            continue
+        lim = catalog.limits(item)
+        have = stored.get(entry.item_id, 0)
+        if lim.max_storage <= lim.max_quantity or have >= lim.max_storage:
+            continue
+        try:
+            char.add_item(
+                entry.item_id,
+                lim.max_storage - have,
+                sort_key=lim.sort_key,
+                max_quantity=lim.max_storage,
+                to_storage=True,
+            )
+        except ValueError:
+            return
+        stored[entry.item_id] = lim.max_storage
 
 
 # ----------------------------------------------------------------- DSR ----
@@ -400,21 +478,10 @@ DSR_FRAMPT_PLACED = 1644
 
 def apply_dsr_file(path, options: OfficialOptions) -> None:
     """Rewrite a .dsrc file with the options written into its slot data."""
-    import hashlib
-    import struct
-
-    from er_save_manager.games.DSR.character_ops import (
-        _ERC_MAGIC,
-        _ERC_VERSION,
-        read_character_file,
-    )
-    from er_save_manager.games.DSR.save import DSRCharacter
-    from er_save_manager.own_writes import atomic_write
-
     problem = dsr_problem(options)
     if problem:
         raise ValueError(problem)
-    char = DSRCharacter(_data=bytearray(read_character_file(path)))
+    char, _rest = read_file_char("ds1", path)
     char.name = options.name.strip()
     char.player_class = options.class_id
     char.body_type = options.body_type
@@ -422,11 +489,53 @@ def apply_dsr_file(path, options: OfficialOptions) -> None:
     for stat in DSR_STATS:
         char.set_stat(stat, options.stats[stat])
     char.level = dsr_level(options)
+    char.souls = options.souls
+    char.refill()
     if options.lordvessel:
         for flag in DSR_LORDVESSEL_FLAGS:
             char.set_flag(flag, True)
         for flag in DSR_FRAMPT_STATES:
             char.set_flag(flag, flag == DSR_FRAMPT_PLACED)
+    write_file_char("ds1", path, char)
+
+
+def read_file_char(game: str, path):
+    """(character, rest of the file) of a downloaded DS character file, for
+    write_file_char. The rest is the DS2 export's second entry, else None."""
+    if game == "ds3":
+        from er_save_manager.games.DS3.character_ops import parse_character_file
+        from er_save_manager.games.DS3.slot import DS3Slot
+
+        return DS3Slot(0, parse_character_file(path)), None
+    if game == "ds1":
+        from er_save_manager.games.DSR.character_ops import read_character_file
+        from er_save_manager.games.DSR.save import DSRCharacter
+
+        return DSRCharacter(_data=bytearray(read_character_file(path))), None
+    if game == "ds2":
+        from er_save_manager.games.DS2.character_ops import DS2CharacterOperations
+        from er_save_manager.games.DS2.regulation import Regulation
+        from er_save_manager.games.DS2.save import Character
+
+        profile, big = DS2CharacterOperations.read_export(str(path))
+        regulation = Regulation.vanilla()
+        return Character(bytearray(profile), lambda: regulation), big
+    raise ValueError(f"No official characters for {game}")
+
+
+def write_file_char(game: str, path, char, rest=None) -> None:
+    if game == "ds2":
+        _write_ds2_file(path, bytes(char.raw()), rest)
+        return
+    import hashlib
+    import struct
+
+    if game == "ds3":
+        from er_save_manager.games.DS3.character_ops import _ERC_MAGIC, _ERC_VERSION
+    else:
+        from er_save_manager.games.DSR.character_ops import _ERC_MAGIC, _ERC_VERSION
+    from er_save_manager.own_writes import atomic_write
+
     data = bytes(char._data)
     body = _ERC_MAGIC + struct.pack("<II", _ERC_VERSION, len(data)) + data
     atomic_write(str(path), body + hashlib.md5(body).digest())
