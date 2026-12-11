@@ -37,7 +37,7 @@
 
 - DS2: Characters can be copied, transferred or imported into a slot the game never created, without making a character there first
 
-- DS3: Teleport to a bonfire in the current map; Soul Memory shown (#532, #537)
+- DS3: Teleport to any bonfire, in any map; Soul Memory shown (#532, #537)
 
 - DS2, DSR, DS3: One Event Flags tab layout; world, NPC, boss and flag edits are staged and written with Apply All (#532)
 

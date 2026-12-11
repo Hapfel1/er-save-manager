@@ -10,7 +10,7 @@ row, unless exactly one is already set) and unlighting clears all of them.
 Gestures: the character's gesture list stores an unlocked bit per row of
 the executable's gesture table; gestures.json names the rows. Unnamed rows
 are dummies and are not listed.
-Teleport moves the character to a bonfire's spawn point in its current map
+Teleport moves the character to a bonfire's spawn point in any map
 (see DS3Slot.teleport_to_bonfire).
 
 Every action stages its change (rows marked " *"); Apply All writes them.
@@ -27,6 +27,7 @@ from pathlib import Path
 
 import customtkinter as ctk
 
+from er_save_manager.games.DS3.character_ops import sync_dir_location
 from er_save_manager.games.DS3.slot import GESTURE_COUNT, NG_PLUS_FLAGS, LayoutError
 from er_save_manager.games.DS3.tabs.style import make_tree
 from er_save_manager.ui import dialog_style as ds
@@ -255,8 +256,8 @@ class DS3WorldStateTab:
             "Bonfires",
             "Lit bonfires are warp destinations once the Firelink Shrine "
             "bonfire is lit.\nDouble-click toggles a bonfire. Teleport to "
-            "Selected moves the character to a bonfire in its current map and "
-            "makes it the respawn point.",
+            "Selected moves the character to a bonfire, in any map, and makes "
+            "it the respawn point.",
         )
         frame, self._bonfire_tree = make_tree(
             panel,
@@ -282,7 +283,7 @@ class DS3WorldStateTab:
                 areas[area],
                 "end",
                 iid=str(i),
-                values=(bonfire["name"], bonfire["map"], "--"),
+                values=(bonfire["name"], bonfire.get("load_map", bonfire["map"]), "--"),
             )
         self._bonfire_tree.bind(
             "<Double-1>",
@@ -611,17 +612,6 @@ class DS3WorldStateTab:
                 parent=self.parent,
             )
             return
-        bonfire = self._bonfires[rows[0]]
-        if current != bonfire["map"]:
-            CTkMessageBox.showinfo(
-                "Bonfire in Another Map",
-                f"{bonfire['name']} is in {bonfire['map']}, the character is in "
-                f"{current}. Teleport only moves the character within its "
-                "current map: entering another map rewrites map data the "
-                "editor does not write. Warp there in game instead.",
-                parent=self.parent,
-            )
-            return
         self._teleport = None if self._at_bonfire(char, rows[0]) else rows[0]
         claim(_TELEPORT_PAGE, self._teleport_keys())
         self._location_label.configure(text=self._location_text(char))
@@ -665,8 +655,12 @@ class DS3WorldStateTab:
             raise StageError("No character loaded.")
         bonfire = self._bonfires[self._teleport]
 
+        save = self._get_save()
+        slot = self._current_slot
+
         def commit() -> None:
             char.teleport_to_bonfire(bonfire)
+            sync_dir_location(save, slot, bonfire)
 
         return commit
 

@@ -23,7 +23,7 @@ from pathlib import Path
 from er_save_manager.own_writes import atomic_write
 
 from .save import DS3Save
-from .slot import DS3Slot, LayoutError
+from .slot import DS3Slot, LayoutError, bonfire_map_key
 
 _ERC_MAGIC = b"DS3C"
 _ERC_VERSION = 1
@@ -39,6 +39,8 @@ _ERC_VERSION = 1
 #   +0x22   4   Level (u32 LE)
 #   +0x26   4   Play time in seconds (slot play time ms / 1000)
 #   +0x2A   4   Soul memory
+#   +0x2E   4   Map key, as the slot header's map at 0x8
+#   +0x32   4   Place name id (PlaceName FMG) shown on the load screen
 #   +0x3A       Appearance block (mirrors the slot's FACE block)
 #   +0x136 28   Arm style and active weapon slots (copy of the slot's block)
 #   +0x152 88   Equip slot ids with the handle's type nibble, 0 when empty
@@ -54,6 +56,8 @@ DIR_NAME_OFFSET = 0x00
 DIR_LEVEL_OFFSET = 0x22
 DIR_PLAY_TIME_OFFSET = 0x26
 DIR_SOUL_MEMORY_OFFSET = 0x2A
+DIR_MAP_OFFSET = 0x2E
+DIR_PLACE_OFFSET = 0x32
 DIR_FACE_OFFSET = 0x3A
 DIR_ARM_STYLE_OFFSET = 0x136
 DIR_TYPED_IDS_OFFSET = 0x152
@@ -140,6 +144,16 @@ def sync_dir_equipment(save: DS3Save, slot_index: int) -> None:
     entry = _read_dir_entry(save, slot_index)
     ids = char.equipped_ids()
     struct.pack_into(f"<{len(ids)}I", entry, DIR_EQUIP_OFFSET, *ids)
+    _write_dir_entry(save, slot_index, entry)
+
+
+def sync_dir_location(save: DS3Save, slot_index: int, bonfire: dict) -> None:
+    """Show a bonfire's map and place on the load screen, as a teleport there
+    leaves the character. bonfire is a data/bonfires.json entry."""
+    entry = _read_dir_entry(save, slot_index)
+    struct.pack_into(
+        "<II", entry, DIR_MAP_OFFSET, bonfire_map_key(bonfire), bonfire["place"]
+    )
     _write_dir_entry(save, slot_index, entry)
 
 

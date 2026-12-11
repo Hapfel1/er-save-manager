@@ -548,11 +548,11 @@ def test_equipment_check_rejects_removed_pick(slot):
         adapter.check(staged)
 
 
-def test_teleport_to_bonfire_in_current_map(slot, slot_bytes):
+def test_teleport_to_bonfire(slot, slot_bytes):
     """Position sits in section 0x48 after the JBO record; the last point
     ends the player data section and the respawn point precedes the flag
-    blocks. Firelink Shrine keeps the respawn point; other maps are
-    refused."""
+    blocks. Firelink Shrine keeps the respawn point; another map changes the
+    header map and leaves the JBO record."""
     bonfires = json.loads((DATA / "bonfires.json").read_text(encoding="utf-8"))
     by_name = {b["name"]: b for b in bonfires}
     assert slot.map_id() == (40, 0)
@@ -576,5 +576,7 @@ def test_teleport_to_bonfire_in_current_map(slot, slot_bytes):
 
     slot.teleport_to_bonfire(by_name["Firelink Shrine"])
     assert (slot.last_point, slot.respawn_point) == (4002950, 4002952)
-    with pytest.raises(ValueError):
-        slot.teleport_to_bonfire(by_name["Halfway Fortress"])
+    jbo = slot.get_raw()[slot.position_spans()[0][0] - 0x200 :][:0x200]
+    slot.teleport_to_bonfire(by_name["Halfway Fortress"])
+    assert slot.map_id() == (33, 0)
+    assert slot.get_raw()[slot.position_spans()[0][0] - 0x200 :][:0x200] == jbo

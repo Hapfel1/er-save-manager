@@ -112,7 +112,7 @@ If a character's inventory was damaged by an earlier version of this editor, inv
 ## World State
 
 - **New Game+**: set the playthrough cycle. The playthrough flags scripts check are kept in step.
-- **Bonfires**: light or unlight bonfires by area. Lit bonfires are warp destinations once the Firelink Shrine bonfire is lit. A bonfire the game tracks with several world-state flags (High Wall of Lothric) gets exactly one of them set, so it is listed once in the warp menu. **Teleport to Selected** moves the character to a bonfire in its current map and makes it the last rested bonfire; for a bonfire in another map, warp there in game.
+- **Bonfires**: light or unlight bonfires by area. Lit bonfires are warp destinations once the Firelink Shrine bonfire is lit. A bonfire the game tracks with several world-state flags (High Wall of Lothric) gets exactly one of them set, so it is listed once in the warp menu. **Teleport to Selected** moves the character to a bonfire, in any map, and makes it the last rested bonfire.
 - **Gestures**: unlock or lock gestures individually or all at once.
 
 ---
