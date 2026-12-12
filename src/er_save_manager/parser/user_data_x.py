@@ -50,6 +50,14 @@ from .world import (
     WorldGeomMan,
 )
 
+# Slot header before the gaitem map: version, map id, play time, 16 unknown bytes
+GAITEM_MAP_START = 4 + 4 + 8 + 16
+
+
+def gaitem_map_count(version: int) -> int:
+    """Number of gaitem map records for a slot version."""
+    return 0x13FE if version <= 81 else 0x1400
+
 
 @dataclass
 class UserDataX:
@@ -62,6 +70,9 @@ class UserDataX:
 
     # Metadata (not from file, tracking info)
     data_start: int = 0
+    # Set by Save when the slot bytes do not parse; the slot then reads as
+    # empty (version 0) and every other field keeps its default
+    parse_error: str = ""
     horse_offset: int = 0
     coordinates_offset: int = 0
     world_geom_man_offset: int = 0
@@ -254,7 +265,7 @@ class UserDataX:
         obj.unk0x10 = f.read(16)
 
         # Read Gaitem map (VARIABLE LENGTH!)
-        gaitem_count = 0x13FE if obj.version <= 81 else 0x1400  # 5118 or 5120
+        gaitem_count = gaitem_map_count(obj.version)
         map_start = f.tell() - data_start
         obj.gaitem_map, offsets = Gaitem.read_map(f, gaitem_count)
         # Offset of each gaitem entry relative to slot data start
@@ -389,6 +400,10 @@ class UserDataX:
     def is_empty(self) -> bool:
         """Check if this is an empty character slot"""
         return self.version == 0
+
+    def is_unreadable(self) -> bool:
+        """True when the slot holds data that failed to parse."""
+        return bool(self.parse_error)
 
     def get_character_name(self) -> str:
         """Get character name"""

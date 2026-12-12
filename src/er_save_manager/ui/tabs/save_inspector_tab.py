@@ -171,6 +171,11 @@ class SaveInspectorTab:
             values["location"] = "Data wiped"
             return CharacterRow(slot_idx, name, values, ["Character data wiped"])
 
+        scan = scan_character(save_file, slot_idx)
+        if scan.unreadable:
+            values["location"] = "Unreadable"
+            return CharacterRow(slot_idx, name, values, scan.issue_texts)
+
         pgd = slot.player_game_data
         values["class"] = get_class_data(pgd.archetype, save_file.is_convergence)[
             "name"
@@ -182,9 +187,7 @@ class SaveInspectorTab:
         if getattr(slot, "map_id", None):
             values["location"] = slot.map_id.to_string_decimal()
         values["deaths"] = f"{slot.total_deaths_count:,}"
-        return CharacterRow(
-            slot_idx, name, values, scan_character(save_file, slot_idx).issue_texts
-        )
+        return CharacterRow(slot_idx, name, values, scan.issue_texts)
 
     def show_character_details(self):
         """Show character details dialog"""

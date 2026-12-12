@@ -62,6 +62,14 @@ def issue_label(issue: str) -> str:
         if steam_id == "0":
             return "Character SteamID is 0"
         return f"Character SteamID {steam_id} does not match the save file SteamID"
+    if key == "unreadable":
+        if value == "fixable":
+            return "Character data cannot be read: an item record is cut short"
+        return (
+            "Character data cannot be read, so no other check can run."
+            " Restore the character from a backup (Backup Manager,"
+            " Restore Character)."
+        )
     if key == "eventflag":
         return _EVENT_FLAG_LABELS.get(value, f"Event flag issue: {value}")
     return value or key
@@ -81,6 +89,17 @@ class CharacterScan:
     has_tarnished_pack_flag: bool
     # Names of checks that raised, so their result is unknown
     failed_checks: list[str]
+    # Slot bytes do not parse, or parse into wrong values after a cut item
+    # record; only the unreadable issue is reported
+    unreadable: bool = False
+    # GaitemMapCutFix makes the unreadable slot parse again
+    unreadable_fix_available: bool = False
+
+    @property
+    def has_fix(self) -> bool:
+        if self.unreadable:
+            return self.unreadable_fix_available
+        return self.deep_scan_available or bool(self.issues)
 
     @property
     def issue_texts(self) -> list[str]:
@@ -94,9 +113,28 @@ class CharacterScan:
 def scan_character(save_file, slot_idx) -> CharacterScan:
     """Run the Character Details checks on one slot."""
     slot = save_file.characters[slot_idx]
+    failed_checks = []
+    fixable = False
+    try:
+        from er_save_manager.fixes.gaitem_map import GaitemMapCutFix
+
+        fixable = GaitemMapCutFix().detect(save_file, slot_idx)
+    except Exception:
+        failed_checks.append("Item record cut")
+    if slot.is_unreadable() or fixable:
+        return CharacterScan(
+            [f"unreadable:{'fixable' if fixable else ''}"],
+            None,
+            False,
+            False,
+            False,
+            False,
+            failed_checks,
+            unreadable=True,
+            unreadable_fix_available=fixable,
+        )
     has_corruption = False
     issues_detected = []
-    failed_checks = []
     try:
         correct_steam_id = None
         if save_file.user_data_10_parsed and hasattr(
@@ -261,16 +299,16 @@ class CharacterDetailsDialog:
         except Exception as e:
             print(f"Warning: Could not load profile data: {e}")
 
+        scan = scan_character(save_file, slot_idx)
         location = "Unknown"
         is_dlc_location = False
         try:
-            if hasattr(slot, "map_id") and slot.map_id:
+            if not scan.unreadable and getattr(slot, "map_id", None):
                 location = slot.map_id.to_string_decimal()
                 is_dlc_location = slot.map_id.is_dlc()
         except Exception:
             pass
 
-        scan = scan_character(save_file, slot_idx)
         issues_detected = scan.issues
         deep_scan_result = scan.deep_scan_result
         deep_scan_available = scan.deep_scan_available
@@ -293,11 +331,16 @@ class CharacterDetailsDialog:
                 WorldStructSizeFix,
             )
 
-            for fix in (
-                RebuildRoundtripFix(),
-                DuplicateGaitemHandleFix(),
-                WorldStructSizeFix(),
-            ):
+            structural_fixes = (
+                ()
+                if scan.unreadable
+                else (
+                    RebuildRoundtripFix(),
+                    DuplicateGaitemHandleFix(),
+                    WorldStructSizeFix(),
+                )
+            )
+            for fix in structural_fixes:
                 if fix.detect(save_file, slot_idx):
                     result = fix.apply(save_file, slot_idx)
                     structural_notes.append(f"{fix.name}: {result.description}")
@@ -314,26 +357,27 @@ class CharacterDetailsDialog:
         button_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
         button_frame.pack(side="bottom", fill="x", pady=(14, 0))
 
-        # Packed bottom up: this line ends up below the CSNetMan hint
-        ctk.CTkLabel(
-            main_frame,
-            text="Infinite loading screen? Try Teleport Character.",
-            font=ds.SMALL,
-            text_color=ds.HINT,
-            wraplength=_WRAP,
-            justify="left",
-        ).pack(side="bottom", anchor="w", pady=(2, 0))
-        ctk.CTkLabel(
-            main_frame,
-            text="Still corrupted or crashing on load after fixing, or nothing "
-            "detected? Try Replace CSNetMan.",
-            font=ds.SMALL,
-            text_color=ds.HINT,
-            wraplength=_WRAP,
-            justify="left",
-        ).pack(side="bottom", anchor="w", pady=(10, 0))
+        if not scan.unreadable:
+            # Packed bottom up: this line ends up below the CSNetMan hint
+            ctk.CTkLabel(
+                main_frame,
+                text="Infinite loading screen? Try Teleport Character.",
+                font=ds.SMALL,
+                text_color=ds.HINT,
+                wraplength=_WRAP,
+                justify="left",
+            ).pack(side="bottom", anchor="w", pady=(2, 0))
+            ctk.CTkLabel(
+                main_frame,
+                text="Still corrupted or crashing on load after fixing, or nothing "
+                "detected? Try Replace CSNetMan.",
+                font=ds.SMALL,
+                text_color=ds.HINT,
+                wraplength=_WRAP,
+                justify="left",
+            ).pack(side="bottom", anchor="w", pady=(10, 0))
 
-        has_fix = deep_scan_available or bool(issues_detected)
+        has_fix = scan.has_fix
         if deep_scan_available:
             ds.header(main_frame, f"{name}: torn write detected", icon="⚠")
         elif issues_detected:
@@ -549,13 +593,19 @@ class CharacterDetailsDialog:
                 reload_callback,
             )
 
-        # Repair tools on the left, dialog actions on the right
-        ds.button(
-            button_frame, "Teleport Character", teleport, primary=False, width=140
-        ).pack(side="left")
-        ds.button(
-            button_frame, "Replace CSNetMan", _replace_netman, primary=False, width=140
-        ).pack(side="left", padx=(8, 0))
+        # Repair tools on the left, dialog actions on the right. Both write
+        # at parsed offsets, which an unreadable slot does not have.
+        if not scan.unreadable:
+            ds.button(
+                button_frame, "Teleport Character", teleport, primary=False, width=140
+            ).pack(side="left")
+            ds.button(
+                button_frame,
+                "Replace CSNetMan",
+                _replace_netman,
+                primary=False,
+                width=140,
+            ).pack(side="left", padx=(8, 0))
         ds.button(
             button_frame,
             "Close",
@@ -566,7 +616,11 @@ class CharacterDetailsDialog:
         if has_fix:
 
             def fix_all():
-                if deep_scan_available:
+                if scan.unreadable:
+                    CharacterDetailsDialog._run_unreadable_fix(
+                        dialog, save_file, slot_idx, save_path, reload_callback
+                    )
+                elif deep_scan_available:
                     CharacterDetailsDialog._run_deep_scan_fix(
                         dialog,
                         save_file,
@@ -730,6 +784,67 @@ class CharacterDetailsDialog:
             CTkMessageBox.showerror(
                 "DLC Fix Failed", f"Failed to apply DLC fix:\n{e}", parent=dialog
             )
+
+    @staticmethod
+    def _run_unreadable_fix(dialog, save_file, slot_idx, save_path, reload_callback):
+        """Restore the cut item record, then repair a torn write if one shows up."""
+        try:
+            from er_save_manager.fixes.deep_scan import NETMAN_RESET_NOTE, DeepScanFix
+            from er_save_manager.fixes.gaitem_map import GaitemMapCutFix
+
+            if not CTkMessageBox.askyesno(
+                "Fix Character",
+                f"Restore the cut item record in Slot {slot_idx + 1} so the"
+                " character can be read again?\n\nA backup will be created.",
+                parent=dialog,
+            ):
+                return
+
+            if save_path:
+                from er_save_manager.backup.manager import BackupManager
+
+                BackupManager(Path(save_path)).create_backup(
+                    description=f"before_item_record_fix_slot_{slot_idx + 1}",
+                    operation="fix_corruption",
+                    save=save_file,
+                )
+
+            result = GaitemMapCutFix().apply(save_file, slot_idx)
+            if not result.applied:
+                CTkMessageBox.showwarning(
+                    "Fix Not Applied", result.description, parent=dialog
+                )
+                return
+
+            lines = [result.description, *(f"  - {d}" for d in result.details)]
+            note = ""
+            deep_fix = DeepScanFix()
+            if deep_fix.detect(save_file, slot_idx):
+                deep_result = deep_fix.apply(save_file, slot_idx)
+                if deep_result.applied:
+                    lines.append(deep_result.description)
+                    if getattr(deep_result, "netman_reset", False):
+                        note = f"NOTE: {NETMAN_RESET_NOTE}\n\n"
+
+            save_file.recalculate_checksums()
+            if save_path:
+                save_file.to_file(Path(save_path))
+            if reload_callback:
+                reload_callback()
+            CTkMessageBox.showinfo(
+                "Character Repaired",
+                "\n".join(lines) + "\n\n" + note + "Backup saved.\n\n"
+                "Open Character Details again to check for other issues.",
+                parent=dialog,
+            )
+            dialog.destroy()
+        except Exception as e:
+            CTkMessageBox.showerror(
+                "Repair Failed", f"Repair failed:\n{str(e)}", parent=dialog
+            )
+            import traceback
+
+            traceback.print_exc()
 
     @staticmethod
     def _run_deep_scan_fix(dialog, save_file, slot_idx, save_path, reload_callback):

@@ -241,8 +241,10 @@ class Save:
                     if char.has_time_corruption():
                         pass
 
-            except Exception:
-                obj.character_slots.append(UserDataX())
+            except Exception as e:
+                obj.character_slots.append(
+                    UserDataX(data_start=char_data_start, parse_error=str(e) or "?")
+                )
                 correct_position = (
                     slot_start + slot_data_size + (0 if obj.is_ps else 16)
                 )
