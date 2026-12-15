@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import struct
 
+import pytest
+
 from er_save_manager.games.DS2.save import (
     EQUIPMENT_HEADER,
     EQUIPMENT_OFFSET,
@@ -15,6 +17,8 @@ RAPIER = 1500000
 FARAAM_HELM_ITEM = 21320100
 SECOND_DRAGON_RING = 40040001
 AGED_FEATHER = 60355000
+AFFINITY = 34040000
+HEAL = 32010000
 
 
 def _character(header: int = EQUIPMENT_HEADER) -> Character:
@@ -33,16 +37,13 @@ def _character(header: int = EQUIPMENT_HEADER) -> Character:
     return Character(data)
 
 
-def test_equipped_ids_map_every_slot_kind():
+def test_equipped_ids():
     assert _character().equipped_item_ids() == {
         RAPIER,
         FARAAM_HELM_ITEM,
         SECOND_DRAGON_RING,
         AGED_FEATHER,
     }
-
-
-def test_unknown_header_blocks_nothing():
     assert _character(header=0).equipped_item_ids() == set()
     # An attuned spell counts as equipped
     character = _character()
@@ -105,10 +106,6 @@ def test_equip_writes_ids_and_inventory_positions():
     heal = lo.spells[0][0]
     assert [block(0x7C, k) for k in range(2)] == [heal, 0xFFFFFFFF]
     assert index(28) == positions[heal][0] and index(29) == 0xFFFF
-
-
-AFFINITY = 34040000
-HEAL = 32010000
 
 
 class _Regulation:
@@ -239,8 +236,8 @@ def _spell_character() -> tuple[Character, list]:
     return character, character.inventory()[:3]
 
 
-def test_attune_writes_and_reads_back_in_order():
-    character, (heal_a, heal_b, _affinity) = _spell_character()
+def test_attune():
+    character, (heal_a, heal_b, affinity) = _spell_character()
     character.attune([heal_b, heal_a])
     assert [e.offset for e in character.attuned_spells()] == [
         heal_b.offset,
@@ -248,20 +245,14 @@ def test_attune_writes_and_reads_back_in_order():
     ]
     character.attune([heal_a])
     assert [e.offset for e in character.attuned_spells()] == [heal_a.offset]
-
-
-def test_attune_rejects_more_slots_than_the_character_has():
-    import pytest
-
-    character, (heal_a, _heal_b, affinity) = _spell_character()
+    # More slots than the character has
     with pytest.raises(ValueError):
         character.attune([affinity])
     with pytest.raises(ValueError):
         character.attune([heal_a, heal_a])
-    assert character.attuned_spells() == []
+    assert [e.offset for e in character.attuned_spells()] == [heal_a.offset]
 
-
-def test_attune_keeps_empty_slots_stored_as_zero():
+    # Empty slots stored as zero stay zero
     character, _ = _spell_character()
     for k in range(14):
         struct.pack_into("<I", character.raw(), EQUIPMENT_OFFSET + 0x7C + 4 * k, 0)
@@ -274,8 +265,6 @@ SOUTHERN_RITUAL_BAND = 40350000
 
 
 def test_equipment_adapter_writes_slots_and_attunement():
-    import pytest
-
     from er_save_manager.games.DS2.equipment_tab import DS2EquipAdapter
     from er_save_manager.games.DS2.save import EQUIPMENT_INDEX_OFFSET
 
