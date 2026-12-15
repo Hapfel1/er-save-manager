@@ -32,3 +32,14 @@ def test_invalid_input_is_refused_with_the_field_name():
     ):
         value, error = to_steamid64(text, "New SteamID")
         assert value is None and error.startswith("New SteamID:"), text
+
+
+def test_ds3_hex_steamid_folder_resolves_to_steamid64(tmp_path):
+    from er_save_manager.games.game_profiles import PROFILES_BY_KEY
+    from er_save_manager.ui.dialogs.steamid_mismatch import folder_steam64
+
+    folder = tmp_path / f"{int(ACCOUNT_64):016x}"
+    folder.mkdir()
+    save = folder / "DS30000.sl2"
+    profile = PROFILES_BY_KEY["dark_souls_3"]
+    assert folder_steam64(save, profile) == int(ACCOUNT_64)

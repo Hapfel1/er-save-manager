@@ -42,7 +42,7 @@ class GameProfile:
     has_steamid_subfolder: bool = True
     # Format of the SteamID subfolder name:
     #   "steam64_dec" - 17 decimal digits, equals Steam64 (default, most games)
-    #   "steam64_hex" - 16 lowercase hex chars, equals Steam64 (DS2)
+    #   "steam64_hex" - 16 lowercase hex chars, equals Steam64 (DS2, DS3)
     #   "steam32_dec" - 1-10 decimal digits, equals Steam32; add 76561197960265728 for Steam64 (DSR)
     steamid_folder_format: str = "steam64_dec"
     extensions: list[str] = field(default_factory=lambda: [".sl2"])
@@ -87,6 +87,7 @@ GAME_PROFILES: list[GameProfile] = [
         save_glob="DS3*.*",
         appdata_subdir="DarkSoulsIII",
         process_name="darksoulsiii.exe",
+        steamid_folder_format="steam64_hex",
         extensions=[".sl2", ".co2"],
     ),
     GameProfile(
