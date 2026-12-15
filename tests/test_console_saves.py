@@ -18,7 +18,7 @@ from er_save_manager.games.save_identify import bnd4_game, identify_game
 from er_save_manager.parser import Save
 from er_save_manager.parser import platform as plat
 from tests.test_ds3_ps4 import _write_folder as _write_ds3_folder
-from tests.test_ds3_ps4 import slot_body  # noqa: F401  (fixture)
+from tests.test_ds3_ps4 import read_slot_body
 from tests.test_ps4_dsr_ds2 import _write_ds2_folder, _write_dsr_folder
 
 STEAM_ID = 76561198000000123
@@ -110,10 +110,10 @@ def test_er_copy_between_platforms(sanitized_save_path, tmp_path):
     assert Save.from_file(str(back.target)).user_data_10_parsed.steam_id == STEAM_ID
 
 
-def test_ds_copy_between_platforms(tmp_path, slot_body):  # noqa: F811
+def test_ds_copy_between_platforms(tmp_path):
     for name in ("pc", "dsrpc", "ds2pc", "ds2ps"):
         (tmp_path / name).mkdir()
-    _write_ds3_folder(tmp_path / "ds3", slot_body, range(10), with_global=True)
+    _write_ds3_folder(tmp_path / "ds3", read_slot_body(), range(10), with_global=True)
     with pytest.raises(ec.ExtensionCopyError, match="regulation"):
         ec.make_plan(
             "dark_souls_3", tmp_path / "ds3" / "userdata0000", ".sl2", tmp_path / "pc"
@@ -163,3 +163,24 @@ def test_console_labels_and_ban_warnings(sanitized_save, tmp_path):
     ):
         assert is_vanilla_save(str(path)) and key in _GAME_TEXT
         assert warning_key("elden_ring", str(path)) == key
+
+    _write_ds3_folder(tmp_path / "ds3", read_slot_body(), range(10), with_global=True)
+    _write_dsr_folder(tmp_path / "dsr", encrypted=True)
+    ds2 = _write_ds2_folder(tmp_path / "ds2")
+    for game, path in (
+        ("dark_souls_3", tmp_path / "ds3" / "userdata0000"),
+        ("dark_souls_remastered", tmp_path / "dsr" / "userdata0001"),
+        ("dark_souls_2", ds2 / "userdata0001"),
+    ):
+        key = f"{game}_ps4"
+        assert is_vanilla_save(str(path)) and key in _GAME_TEXT
+        assert warning_key(game, str(path)) == key
+    assert "PlayStation Network" in _GAME_TEXT["dark_souls_3_ps4"][0]
+    # A folder of another game gets that game's plain key
+    assert warning_key("dark_souls_2", str(tmp_path / "dsr" / "userdata0001")) == (
+        "dark_souls_2"
+    )
+    pc = tmp_path / "DS30000.co2"
+    pc.write_bytes(b"BND4")
+    assert not is_vanilla_save(str(pc))
+    assert warning_key("dark_souls_3", str(pc)) == "dark_souls_3"

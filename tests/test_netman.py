@@ -101,7 +101,7 @@ def _slot_with_messages(save):
     pytest.skip("fixture has no slot with stored messages")
 
 
-def _damage_and_repair(blob, chunk6_pos, edit, template):
+def _damage_and_repair(blob, edit, template):
     damaged = bytearray(blob)
     edit(damaged)
     repaired, replaced = repair_netman(bytes(damaged), template)
@@ -120,7 +120,7 @@ def test_damaged_message_is_dropped_and_others_kept(sanitized_save_readonly, tem
     def overwrite(buf):
         buf[offset + 8 : offset + 8 + 0x100] = b"\xab" * 0x100
 
-    rebuilt = _damage_and_repair(blob, offset, overwrite, template)
+    rebuilt = _damage_and_repair(blob, overwrite, template)
     kept = _message_entries(rebuilt[6])
     assert kept == entries[:victim] + entries[victim + 1 :]
     old = dict(_chunks(blob))
@@ -149,7 +149,7 @@ def test_destroyed_message_chunk_header_is_salvaged(sanitized_save_readonly, tem
     def wipe_header(buf):
         buf[4 + 32 : 4 + 32 + 8] = b"\xff" * 8
 
-    rebuilt = _damage_and_repair(blob, 4 + 32, wipe_header, template)
+    rebuilt = _damage_and_repair(blob, wipe_header, template)
     assert _message_entries(rebuilt[6]) == _message_entries(chunk6)
 
 

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from er_save_manager.games.save_identify import identify_game
-from er_save_manager.games.Sekiro import character_ops
+from er_save_manager.games.Sekiro import catalog, character_ops
 from er_save_manager.games.Sekiro.parser import SekiroParser
 from er_save_manager.games.Sekiro.save import SekiroSave
 from er_save_manager.games.Sekiro.slot import SUMMARY_EMPTY, LayoutError, SekiroSlot
@@ -41,13 +41,10 @@ def _owned(raw: bytes, steam_id: int) -> SekiroSave:
     return SekiroSave.from_bytes(s.to_bytes())
 
 
-def test_round_trip_is_byte_identical(raw, save):
+def test_round_trip_is_byte_identical(tmp_path, raw, save):
     assert save.to_bytes() == raw
     parser = SekiroParser.from_bytes(raw)
     assert all(parser.checksum_ok(i) for i in range(11))
-
-
-def test_identify(tmp_path, raw):
     path = tmp_path / "S0000.sl2"
     path.write_bytes(raw)
     assert identify_game(path) == "sekiro"
@@ -90,6 +87,8 @@ def test_copy_swap_delete(raw):
     assert again.characters[7] is None
     assert again.summaries.read(7) == SUMMARY_EMPTY
     assert not again.summaries.in_use(7)
+    with pytest.raises(ValueError, match="empty"):
+        character_ops.copy_slot(again, 3, 4)
 
 
 def test_transfer_takes_target_steam_id(raw):
@@ -120,17 +119,10 @@ def test_export_import(tmp_path, raw):
         character_ops.import_character(target, 8, path)
 
 
-def test_empty_source_rejected(save):
-    with pytest.raises(ValueError, match="empty"):
-        character_ops.copy_slot(save, 3, 4)
-
-
 # --- Inventory ---------------------------------------------------------------
 
 
 def _item(name: str, category: str | None = None) -> dict:
-    from er_save_manager.games.Sekiro import catalog
-
     return next(
         i
         for i in catalog.items()
@@ -172,7 +164,7 @@ def test_add_new_goods_entry_index_and_registry(save):
     count = char._read(held + 4)
     item = next(
         i
-        for i in _catalog_items()
+        for i in catalog.items()
         if i["category"] in ("consumables", "materials")
         and i["auto_replenish"]
         and i["id"] not in {e.item_id for e in char.held_items()}
@@ -198,12 +190,6 @@ def test_add_new_goods_entry_index_and_registry(save):
     assert entry.index & 0xFFF not in others
 
 
-def _catalog_items():
-    from er_save_manager.games.Sekiro import catalog
-
-    return catalog.items()
-
-
 def test_spawn_skill_adds_companions_and_gaitem(save):
     from er_save_manager.games.Sekiro.inventory_tab import (
         remove_with_companions,
@@ -214,7 +200,7 @@ def test_spawn_skill_adds_companions_and_gaitem(save):
     held = {e.item_id for e in char.held_items()}
     art = next(
         i
-        for i in _catalog_items()
+        for i in catalog.items()
         if i["category"] == "combat_arts" and i["id"] not in held and i["companions"]
     )
     assert spawn_item(char, art, 1, False) == ""
@@ -241,7 +227,7 @@ def test_key_item_goes_to_key_list(save):
     _, _, held, _ = char._item_blocks()
     key = next(
         i
-        for i in _catalog_items()
+        for i in catalog.items()
         if i["key_item"]
         and not i["hidden"]
         and i["id"] not in {e.item_id for e in char.held_items()}
@@ -263,9 +249,9 @@ def test_move_to_storage_and_back(save):
         and e.item_id >> 28 == 4
         and not char.is_equipped(e)
         and e.item_id not in {s.item_id for s in char.storage_items()}
-        and _catalog_items_by_id().get(e.item_id, {}).get("storable")
+        and catalog.by_id().get(e.item_id, {}).get("storable")
     )
-    item = _catalog_items_by_id()[goods.item_id]
+    item = catalog.by_id()[goods.item_id]
     held_count, stored_count = char._read(held + 4), char._read(storage + 4)
     moved = char.move_item(goods, item["max_storage"])
     assert moved.in_storage
@@ -276,12 +262,6 @@ def test_move_to_storage_and_back(save):
     assert char._read(storage + 4) == stored_count
 
 
-def _catalog_items_by_id():
-    from er_save_manager.games.Sekiro import catalog
-
-    return catalog.by_id()
-
-
 def test_equipped_item_cannot_be_removed(save):
     char = save.characters[0]
     equipped = next(e for e in char.held_items() if char.is_equipped(e))
@@ -290,8 +270,6 @@ def test_equipped_item_cannot_be_removed(save):
 
 
 def test_catalog_icons():
-    from er_save_manager.games.Sekiro import catalog
-
     missing = [
         i["name"] for i in catalog.spawnable() if catalog.get_icon(i["icon_id"]) is None
     ]

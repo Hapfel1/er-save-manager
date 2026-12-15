@@ -24,10 +24,6 @@ from er_save_manager.games.DS2.save import DS2Save
 from er_save_manager.games.DSR import character_ops as dsr_ops
 from er_save_manager.games.DSR.save import PS_AES_KEY, DSRCharacter, DSRSave
 from er_save_manager.games.save_identify import identify_game
-from er_save_manager.ui.dialogs.vanilla_save_warning import (
-    is_vanilla_save,
-    warning_key,
-)
 
 DSR_SIZES = ps_userdata.ENTRY_SIZES["dark_souls_remastered"]
 DS2_SIZES = ps_userdata.ENTRY_SIZES["dark_souls_2"]
@@ -242,21 +238,6 @@ def test_ds2_missing_file_is_named(tmp_path):
     (folder / "userdata0021").unlink()
     with pytest.raises(ps_userdata.IncompleteFolderError, match="userdata0021"):
         DS2Save.from_file(folder / "userdata0000")
-
-
-def test_ps4_userdata_gets_the_ban_warning(tmp_path, dsr_folder):
-    folder = _write_ds2_folder(tmp_path / "ds2")
-    path = str(folder / "userdata0001")
-    assert is_vanilla_save(path)
-    assert warning_key("dark_souls_2", path) == "dark_souls_2_ps4"
-    assert is_vanilla_save(str(dsr_folder / "userdata0001"))
-    assert (
-        warning_key("dark_souls_remastered", str(dsr_folder / "userdata0001"))
-        == "dark_souls_remastered_ps4"
-    )
-    assert warning_key("dark_souls_2", str(dsr_folder / "userdata0001")) == (
-        "dark_souls_2"
-    )
 
 
 def test_ds2_transfer_updates_the_load_screen_records(tmp_path):

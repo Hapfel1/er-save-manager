@@ -422,7 +422,8 @@ def test_npc_quest_state_follows_revive_and_kill(slot):
     assert [f for f in quest if slot.get_flag(f)] == [1502]
 
 
-def test_equip_slots_reference_inventory_ids_and_handles(slot):
+def test_equip_and_quick_slots_match_inventory_and_id_copy(slot):
+    copy = slot._get_layout().id_copy
     for k in range(22):
         index, item_id, handle = slot.equip_slot(k)
         entry = slot.equipped_entry(k)
@@ -430,6 +431,12 @@ def test_equip_slots_reference_inventory_ids_and_handles(slot):
             assert entry is None and item_id == 0xFFFFFFFF and handle == 0
         else:
             assert item_id == entry.item_id & 0x0FFFFFFF and handle == entry.handle
+        want = 0xFFFFFFFF if entry is None else entry.item_id
+        assert struct.unpack_from("<I", slot._data, copy + 4 * k)[0] == want
+    for k in range(10):
+        entry = slot.quick_entry(k)
+        want = 0xFFFFFFFF if entry is None else entry.item_id
+        assert struct.unpack_from("<I", slot._data, copy + 88 + 4 * k)[0] == want
 
 
 def test_set_equip_writes_index_id_and_handle(slot):
@@ -482,22 +489,8 @@ def test_equip_slot_kinds():
     assert DS3Slot.equip_placeholder_id(17) is None
 
 
-def test_second_id_copy_matches_equip_and_quick_slots(slot):
-    copy = slot._get_layout().id_copy
-    for k in range(22):
-        entry = slot.equipped_entry(k)
-        want = 0xFFFFFFFF if entry is None else entry.item_id
-        assert struct.unpack_from("<I", slot._data, copy + 4 * k)[0] == want
-    for k in range(10):
-        entry = slot.quick_entry(k)
-        want = 0xFFFFFFFF if entry is None else entry.item_id
-        assert struct.unpack_from("<I", slot._data, copy + 88 + 4 * k)[0] == want
-
-
 def test_set_equip_and_quick_item_write_the_second_copy(slot):
-    copy = slot._get_layout().id_copy
     ring = slot.add_item(LIFE_RING, sort_key=20100)
-    doll = slot.add_item(SMALL_DOLL, sort_key=20010, max_quantity=1)
     shard = slot.add_item(TITANITE_SHARD, 5, sort_key=16010, max_quantity=99)
     copy = slot._get_layout().id_copy
     slot.set_equip(17, ring)
@@ -509,7 +502,6 @@ def test_set_equip_and_quick_item_write_the_second_copy(slot):
     assert slot.quick_entry(3) is None
     with pytest.raises(ValueError):
         slot.set_quick_item(4, ring)
-    assert doll is not None
 
 
 def test_attune_records_and_selection(slot):

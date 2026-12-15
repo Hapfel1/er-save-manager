@@ -25,12 +25,16 @@ SLOT_SIZE = 0xC0000
 GLOBAL_SIZE = 0x60000
 
 
-@pytest.fixture(scope="module")
-def slot_body() -> bytes:
+def read_slot_body() -> bytes:
     with zipfile.ZipFile(FIXTURE) as zf:
         plaintext = zf.read("DS3_slot0_sanitized.bin")
     assert struct.unpack_from("<I", plaintext, 0)[0] == SLOT_SIZE
     return plaintext[4:]
+
+
+@pytest.fixture(scope="module")
+def slot_body() -> bytes:
+    return read_slot_body()
 
 
 def _write_folder(folder: Path, body: bytes, slots: range, with_global: bool) -> None:
@@ -87,6 +91,9 @@ def test_folder_loads_every_file(ps_folder):
     assert char is not None and char.layout_error is None
     assert char.name == "invtest"
     assert all(c is None for c in save.characters[1:])
+    assert save_identity(ps_folder / "userdata0000") == save_identity(
+        ps_folder / "userdata0007"
+    )
 
 
 def test_unchanged_save_writes_nothing(ps_folder):
@@ -150,12 +157,6 @@ def test_transfer_to_ps_clears_steamid(ps_folder, ps_single, slot_body):
     assert _steam_field(moved) == bytes(8)
 
 
-def test_save_identity_is_the_folder(ps_folder):
-    assert save_identity(ps_folder / "userdata0000") == save_identity(
-        ps_folder / "userdata0007"
-    )
-
-
 def test_backup_holds_and_restores_every_file(ps_folder, slot_body):
     manager = BackupManager(ps_folder / "userdata0002")
     backup_path, _ = manager.create_backup(operation="test", compress=False)
@@ -183,23 +184,6 @@ def test_equipment_sync_reaches_the_directory(ps_folder):
     )
     at = character_ops.DIR_EQUIP_OFFSET
     assert list(struct.unpack_from(f"<{len(ids)}I", entry, at)) == list(ids)
-
-
-def test_userdata_gets_the_ps4_ban_warning(ps_folder, tmp_path):
-    from er_save_manager.ui.dialogs.vanilla_save_warning import (
-        _GAME_TEXT,
-        is_vanilla_save,
-        warning_key,
-    )
-
-    path = str(ps_folder / "userdata0000")
-    assert is_vanilla_save(path)
-    assert warning_key("dark_souls_3", path) == "dark_souls_3_ps4"
-    assert "PlayStation Network" in _GAME_TEXT["dark_souls_3_ps4"][0]
-    pc = tmp_path / "DS30000.co2"
-    pc.write_bytes(b"BND4")
-    assert not is_vanilla_save(str(pc))
-    assert warning_key("dark_souls_3", str(pc)) == "dark_souls_3"
 
 
 def test_character_file_is_checked_before_import(ps_folder, tmp_path):
@@ -233,17 +217,13 @@ def _delete_on_load_screen(folder: Path, slot: int) -> None:
     path.write_bytes(bytes(body))
 
 
-def test_load_screen_delete_hides_the_character(ps_folder):
+def test_load_screen_delete_hides_and_restore_lists_again(ps_folder):
+    from er_save_manager.games import save_check
+
     _delete_on_load_screen(ps_folder, 0)
     save = DS3Save.from_file(ps_folder / "userdata0000")
     assert save.characters[0] is None
     assert save.deleted[0].name
-
-
-def test_restore_lists_the_character_again(ps_folder):
-    from er_save_manager.games import save_check
-
-    _delete_on_load_screen(ps_folder, 0)
     issues = save_check.check("dark_souls_3", ps_folder / "userdata0000")
     assert [i.slot for i in issues if i.restorable] == [0]
     name = save_check.restore("dark_souls_3", ps_folder / "userdata0000", 0)
@@ -251,14 +231,6 @@ def test_restore_lists_the_character_again(ps_folder):
     assert save.characters[0].name == name
     assert not save.deleted
     assert save.slot_in_use(0)
-
-
-def test_repair_leaves_a_deleted_character_deleted(ps_folder):
-    from er_save_manager.games import save_check
-
-    _delete_on_load_screen(ps_folder, 0)
-    save_check.repair("dark_souls_3", ps_folder / "userdata0000")
-    assert 0 in DS3Save.from_file(ps_folder / "userdata0000").deleted
 
 
 def test_base_hp_off_the_curve_is_found_and_fixed(ps_folder):
@@ -284,9 +256,13 @@ def test_base_hp_off_the_curve_is_found_and_fixed(ps_folder):
     assert hp_issues() == []
 
 
-def test_swap_moves_a_deleted_character_with_its_slot(ps_folder):
+def test_deleted_character_stays_deleted_on_repair_and_swap(ps_folder):
+    from er_save_manager.games import save_check
+
     _delete_on_load_screen(ps_folder, 0)
+    save_check.repair("dark_souls_3", ps_folder / "userdata0000")
     save = DS3Save.from_file(ps_folder / "userdata0000")
+    assert list(save.deleted) == [0]
     character_ops.swap_slots(save, 0, 3)
     save.save_to_file(ps_folder / "userdata0000")
     save = DS3Save.from_file(ps_folder / "userdata0000")

@@ -316,11 +316,14 @@ def test_add_and_remove_keep_item_counts():
     char.add_item(4, 2001, key_item=True)
 
     def counts():
-        return struct.unpack_from("<II", char._data, OFF_COMMON_COUNT)
+        return tuple(
+            struct.unpack_from("<I", char._data, off)[0]
+            for off in (OFF_COMMON_COUNT, OFF_KEY_COUNT)
+        )
 
-    assert OFF_KEY_COUNT == OFF_COMMON_COUNT + 4
     assert counts() == (1, 1)
     char.remove_item(common)
+    # A second remove of the same entry leaves the count alone
     char.remove_item(common)
     assert counts() == (0, 1)
 

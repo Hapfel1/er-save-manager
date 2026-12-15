@@ -65,14 +65,10 @@ def test_slider_offsets_are_unique_and_inside_the_block():
                 assert off not in seen
                 seen.add(off)
     assert len(A.slider_groups()) == 16
-
-
-def test_arms_and_legs_set_both_sides(slot):
-    build = A.group("Build Detail")
-    arms = next(s for s in build.sliders if s.label == "Arms")
-    face = A.set_u8(slot.face_block, arms.offsets, 40)
+    # Arms set the left and right byte together
+    arms = next(s for s in A.group("Build Detail").sliders if s.label == "Arms")
+    face = A.set_u8(bytes(FACE_SIZE), arms.offsets, 40)
     assert [face[o] for o in arms.offsets] == [40, 40]
-    assert len(arms.offsets) == 2
 
 
 def test_every_part_option_has_an_icon():
@@ -119,20 +115,14 @@ def test_json_round_trip(slot):
     assert A.Appearance.from_json(app.to_json()) == app
     with pytest.raises(ValueError):
         A.Appearance.from_json({"format": "dsr_appearance", "version": 1})
-
-
-@pytest.mark.parametrize("body_type", [0.9, "1", True, 2, None])
-def test_json_body_type_must_be_int_0_or_1(slot, body_type):
-    data = {**A.Appearance.from_character(slot).to_json(), "body_type": body_type}
-    with pytest.raises(ValueError, match="body_type"):
-        A.Appearance.from_json(data)
-
-
-@pytest.mark.parametrize("face", ["zz", 5, None])
-def test_json_face_must_be_hex(slot, face):
-    data = {**A.Appearance.from_character(slot).to_json(), "face": face}
-    with pytest.raises(ValueError, match="face"):
-        A.Appearance.from_json(data)
+    for field, values in (
+        ("body_type", (0.9, "1", True, 2, None)),
+        ("face", ("zz", 5, None)),
+    ):
+        for value in values:
+            data = {**app.to_json(), field: value}
+            with pytest.raises(ValueError, match=field):
+                A.Appearance.from_json(data)
 
 
 class _Parser:
