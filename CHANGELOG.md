@@ -3,6 +3,28 @@
 > A comprehensive changelog for the Elden Ring Save Manager application.
 > All notable changes to this project are documented here.
 
+## 📦 Release 2.8.1
+**Released:** December 16, 2026
+
+
+### 🔧 Bug Fixes
+
+- DS3: Read hex SteamID save folders (#547) ([2bca7fb](https://github.com/Hapfel1/er-save-manager/commit/2bca7fb9979a789b91a9742f50ead63c64daf053))
+
+
+### 📦 Dependencies
+
+- General: Bump taiki-e/install-action (#545) ([69184b8](https://github.com/Hapfel1/er-save-manager/commit/69184b867430fcea01463ef40cb9cd577c15066b))
+
+- General: Bump filelock from 4.2.9 to 4.3.0 (#549) ([359f719](https://github.com/Hapfel1/er-save-manager/commit/359f719f998f6a29abedd32136fc763d862c5372))
+
+
+### 🧹 Maintenance
+
+- General: Drop duplicate tests, merge small ones, fix dead code (#548) ([abec629](https://github.com/Hapfel1/er-save-manager/commit/abec629f85a56044af0f3e9054ae7edad83b3333))
+
+
+---
 ## 📦 Release 2.8.0
 **Released:** December 2026
 
