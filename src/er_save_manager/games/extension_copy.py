@@ -280,6 +280,11 @@ class _Game:
     def weapons_over_cap(self, save, i: int, cap: int) -> list[str]:
         return []
 
+    def mod_relics(self, save, i: int, src: Flavor | None, dst: Flavor) -> str | None:
+        """Mod content character i of a mod save (game mods named by the
+        extension, such as Nightreign Daybreak) loses at dst, or None."""
+        return None
+
     def free_slot_note(self, save, i: int) -> str | None:
         """Why a free target slot might not show the character in game."""
         return None
@@ -626,6 +631,39 @@ class _Nightreign(_Game):
     def write(self, save, path):
         save.write_file(path)
 
+    def mod_relics(self, save, i, src, dst):
+        from er_save_manager.games.NR import mod_data
+        from er_save_manager.games.NR.item_db import relic_name
+        from er_save_manager.games.NR.relic_rules import check
+
+        mod = mod_data.mod_for_path("x" + src.ext) if src else None
+        if mod is None or mod == mod_data.mod_for_path("x" + dst.ext):
+            return None
+        # Relics the mod can roll and the base game cannot (mod relic types
+        # and effects, mod pools). Relics invalid in both stay with the
+        # Inspector check.
+        names = []
+        for rs in save.slots[i].relic_states.values():
+            args = (
+                rs.real_item_id,
+                [rs.effect_1, rs.effect_2, rs.effect_3],
+                [rs.curse_1, rs.curse_2, rs.curse_3],
+            )
+            with mod_data.using(mod):
+                if check(*args):
+                    continue
+                name = relic_name(rs.real_item_id)
+            with mod_data.using(None):
+                if check(*args):
+                    names.append(name)
+        if not names:
+            return None
+        label = mod_data.display_name(mod)
+        n = len(names)
+        return f"{n} {label} relic{'s' if n != 1 else ''}: " + short_list(
+            sorted(set(names))
+        )
+
     def write_as(self, save, dst, target, steam_id):
         from er_save_manager.games.NR import platform as nrp
 
@@ -753,6 +791,15 @@ def _check_content(
         items = game.seamless_items(save, i)
         if items:
             char.blockers.append("Seamless Co-op items: " + short_list(items))
+    mod_relics = game.mod_relics(save, i, src, dst)
+    if mod_relics and dst.seamless:
+        # Seamless Co-op never reaches the official servers: the relics load,
+        # their mod effects do nothing there.
+        char.notes.append(
+            mod_relics + ". Their mod effects stop working without the mod."
+        )
+    elif mod_relics:
+        char.blockers.append(mod_relics)
     cnv = game.convergence_content(save, i)
     if cnv and not dst.convergence:
         char.blockers.append("Convergence content: " + short_list(cnv))

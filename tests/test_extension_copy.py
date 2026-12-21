@@ -150,3 +150,36 @@ def test_save_picker_summary(sanitized_save_path, tmp_path):
     from er_save_manager.games.save_summary import _join
 
     assert _join(["Hapfel", "￿￿\x00"]) == "Hapfel, 1 unreadable name"
+
+
+def test_daybreak_relics_leaving_the_mod():
+    from types import SimpleNamespace
+
+    from er_save_manager.games.extension_copy import FLAVORS, _Nightreign
+
+    empty = 0xFFFFFFFF
+    # Beast Tablet (Daybreak fixed deep relic) and a vanilla Grand Luminous Scene
+    beast = SimpleNamespace(
+        real_item_id=10004,
+        effect_1=6040101,
+        effect_2=8220001,
+        effect_3=8652020,
+        curse_1=6850800,
+        curse_2=empty,
+        curse_3=empty,
+    )
+    grand = SimpleNamespace(
+        real_item_id=1007222,
+        effect_1=7060100,
+        effect_2=7090100,
+        effect_3=7001702,
+        curse_1=empty,
+        curse_2=empty,
+        curse_3=empty,
+    )
+    save = SimpleNamespace(slots=[SimpleNamespace(relic_states={1: beast, 2: grand})])
+    game = _Nightreign()
+    db2, sl2, co2 = FLAVORS[".db2"], FLAVORS[".sl2"], FLAVORS[".co2"]
+    assert game.mod_relics(save, 0, db2, sl2) == "1 Daybreak relic: Beast Tablet"
+    assert game.mod_relics(save, 0, db2, db2) is None
+    assert game.mod_relics(save, 0, sl2, co2) is None
