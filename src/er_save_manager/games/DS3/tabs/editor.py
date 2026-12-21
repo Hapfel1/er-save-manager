@@ -11,7 +11,7 @@ from pathlib import Path
 
 import customtkinter as ctk
 
-from er_save_manager.games.DS3 import catalog
+from er_save_manager.games.DS3 import attunement, catalog
 from er_save_manager.games.DS3.character_ops import (
     _sync_dir_name_level,
     sync_dir_equipment,
@@ -630,16 +630,19 @@ class DS3EditorTab:
 
     def _resource_values(self, char) -> dict[str, int]:
         """Base max HP, FP and stamina for the entered vigor, attunement and
-        endurance; the stored value where the attribute is unchanged or not a
-        valid number."""
+        endurance plus the equipment bonus; the stored value where the
+        attribute is unchanged or not a valid number."""
         values = dict(self._loaded_resources)
+        bonus = attunement.resource_bonus(char.equipped_bonus_ids(), self._source)
         for stat, kind in _RESOURCE_STAT.items():
             try:
                 v = int(self._stat_vars[stat].get())
             except ValueError:
                 continue
             if 1 <= v <= MAX_STAT and v != char.get_stat(stat):
-                values[kind] = catalog.base_resource(self._source, kind, v)
+                values[kind] = catalog.base_resource(
+                    self._source, kind, v + bonus[stat]
+                )
         return values
 
     def _auto_recalc_resources(self) -> None:

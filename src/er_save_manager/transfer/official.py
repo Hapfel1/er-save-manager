@@ -158,7 +158,11 @@ def apply_er(save, slot_idx: int, options: OfficialOptions) -> None:
         get_class_data,
         runes_to_reach_level,
     )
-    from er_save_manager.data.stat_curves import base_resource
+    from er_save_manager.data.stat_curves import (
+        RESOURCE_STATS,
+        base_resource,
+        equipment_bonus,
+    )
 
     problem = er_problem(options)
     if problem:
@@ -172,9 +176,11 @@ def apply_er(save, slot_idx: int, options: OfficialOptions) -> None:
         setattr(char, stat, options.stats[stat])
     char.level = er_level(options)
     char.runes = options.souls
-    # The stored maxima belong to the source character's attributes
-    for kind, stat in (("hp", "vigor"), ("fp", "mind"), ("sp", "endurance")):
-        full = base_resource(kind, options.stats[stat])
+    # The stored maxima belong to the source character's attributes; the
+    # game keeps them for the attribute plus the equipped items' bonus.
+    bonus = equipment_bonus(slot.equipped_items_item_id, save.is_convergence)
+    for kind, stat in RESOURCE_STATS.items():
+        full = base_resource(kind, options.stats[stat] + bonus[stat])
         setattr(char, kind, full)
         setattr(char, f"max_{kind}", full)
         setattr(char, f"base_max_{kind}", full)
@@ -374,7 +380,7 @@ def ds3_problem(options: OfficialOptions) -> str | None:
 
 def apply_ds3_file(path, options: OfficialOptions) -> None:
     """Rewrite a .ds3c file with the options written into its slot data."""
-    from er_save_manager.games.DS3 import catalog
+    from er_save_manager.games.DS3 import attunement, catalog
 
     problem = ds3_problem(options)
     if problem:
@@ -385,9 +391,12 @@ def apply_ds3_file(path, options: OfficialOptions) -> None:
     char.body_type = options.body_type
     _apply_ds_appearance("ds3", char, options)
     # Base max HP, FP and stamina from the vanilla curves for the attribute
+    # plus the equipment bonus
+    bonus = attunement.resource_bonus(char.equipped_bonus_ids())
     for stat, kind in _DS3_RESOURCE_STAT.items():
         char.set_base_resource(
-            kind, catalog.base_resource("vanilla", kind, options.stats[stat])
+            kind,
+            catalog.base_resource("vanilla", kind, options.stats[stat] + bonus[stat]),
         )
     for stat in DS3_STATS:
         char.set_stat(stat, options.stats[stat])

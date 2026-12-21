@@ -1234,6 +1234,15 @@ class DS3Slot:
                 return entry
         return None
 
+    def equipped_bonus_ids(self) -> list[int]:
+        """Item ids of the held entries the hand, armor and ring slots
+        reference: the slots whose items can add attributes."""
+        return [
+            entry.item_id
+            for k in (*EQUIP_HANDS, *EQUIP_ARMOR, *EQUIP_RINGS)
+            if (entry := self.equipped_entry(k)) is not None
+        ]
+
     @staticmethod
     def equip_slot_accepts(k: int, item_id: int) -> bool:
         """Whether an inventory item id fits equip slot k by item type: hands

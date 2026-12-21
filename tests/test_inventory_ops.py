@@ -381,3 +381,24 @@ def test_unequip_writes_the_game_empty_forms(sanitized_save_path, tmp_path):
     for key in equip_ops.WEAPON_SLOTS + tuple(equip_ops.ARMOR_PLACEHOLDERS):
         form = (getattr(ids, key), getattr(mirror, key), getattr(handles, key))
         assert equip_ops.empty_form(slot, key, getattr(handles, key)) == form
+
+
+def test_equipment_bonus_moves_base_resources(sanitized_save_path, tmp_path):
+    from er_save_manager.data.stat_curves import base_resource
+    from er_save_manager.parser import equip_ops
+
+    save = load_save(sanitized_save_path)
+    slot = save.character_slots[0]
+    pgd = slot.player_game_data
+    vig, end = pgd.vigor, pgd.endurance
+    hp_gap = pgd.max_hp - pgd.base_max_hp
+    # Radagon's Soreseal: Vigor and Endurance +5
+    slot.equipped_items_item_id.talisman1 = 1051
+    equip_ops._patch_equipment(save, 0, slot)
+    out = tmp_path / "soreseal.co2"
+    save.recalculate_checksums()
+    save.to_file(out)
+    pgd = load_save(out).character_slots[0].player_game_data
+    assert pgd.base_max_hp == base_resource("hp", vig + 5)
+    assert pgd.max_hp - pgd.base_max_hp == hp_gap
+    assert pgd.base_max_sp == base_resource("sp", end + 5)

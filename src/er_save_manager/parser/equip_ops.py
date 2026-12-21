@@ -224,8 +224,18 @@ def unequip(save: Save, slot_idx: int, handles: set[int]) -> tuple[set, set]:
 
 
 def _patch_equipment(save: Save, slot_idx: int, slot) -> None:
-    """Write the equipment structs back at their tracked offsets."""
+    """Write the equipment structs back at their tracked offsets and move
+    base max HP, FP and stamina by the change in talisman and armor
+    attribute bonus."""
+    from er_save_manager.parser.equipment import EquippedItemsItemIds
+
     base = save.slot_data_offset(slot_idx)
+    old_ids = None
+    if slot.equipped_items_item_id_offset:
+        start = base + slot.equipped_items_item_id_offset
+        old_ids = EquippedItemsItemIds.read(
+            BytesIO(bytes(save._raw_data[start : start + 88]))
+        )
     for obj, offset in (
         (slot.equipped_items_equip_index, slot.equipped_items_equip_index_offset),
         (slot.equipped_items_item_id, slot.equipped_items_item_id_offset),
@@ -239,3 +249,40 @@ def _patch_equipment(save: Save, slot_idx: int, slot) -> None:
         obj.write(buf)
         data = buf.getvalue()
         save._raw_data[base + offset : base + offset + len(data)] = data
+    if old_ids is not None:
+        _shift_resources(save, slot, old_ids)
+
+
+def _shift_resources(save: Save, slot, old_ids) -> None:
+    """Move base max HP, FP and stamina, with max and current, by the curve
+    change between the old and the equipped items' attribute bonus."""
+    from er_save_manager.data.stat_curves import (
+        RESOURCE_STATS,
+        base_resource,
+        equipment_bonus,
+    )
+
+    cnv = bool(getattr(save, "is_convergence", False))
+    before = equipment_bonus(old_ids, cnv)
+    after = equipment_bonus(slot.equipped_items_item_id, cnv)
+    if before == after:
+        return
+    pgd = slot.player_game_data
+    for kind, stat in RESOURCE_STATS.items():
+        value = getattr(pgd, stat)
+        delta = base_resource(kind, value + after[stat]) - base_resource(
+            kind, value + before[stat]
+        )
+        if not delta:
+            continue
+        top = max(1, getattr(pgd, f"max_{kind}") + delta)
+        setattr(
+            pgd, f"base_max_{kind}", max(1, getattr(pgd, f"base_max_{kind}") + delta)
+        )
+        setattr(pgd, f"max_{kind}", top)
+        setattr(pgd, kind, min(max(getattr(pgd, kind) + delta, 1), top))
+    buf = BytesIO()
+    pgd.write(buf)
+    data = buf.getvalue()
+    off = slot.player_game_data_offset
+    save._raw_data[off : off + len(data)] = data

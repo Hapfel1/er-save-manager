@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from er_save_manager.games.DS3 import catalog
+from er_save_manager.games.DS3 import attunement, catalog
 from er_save_manager.games.DS3.event_flags import flag_infos
 from er_save_manager.games.DS3.slot import (
     _DIR_PAIRS,
@@ -572,3 +572,24 @@ def test_teleport_to_bonfire(slot, slot_bytes):
     slot.teleport_to_bonfire(by_name["Halfway Fortress"])
     assert slot.map_id() == (33, 0)
     assert slot.get_raw()[slot.position_spans()[0][0] - 0x200 :][:0x200] == jbo
+
+
+def test_prisoners_chain_counts_in_base_resources(slot):
+    from er_save_manager.games.DS3.tabs.equipment import DS3EquipAdapter
+    from er_save_manager.games.save_check import _ds3_resource_mismatches
+
+    chain = slot.add_item(0x20005046, sort_key=20550)
+    vig, end = slot.get_stat("vig"), slot.get_stat("end")
+    adapter = DS3EquipAdapter(slot, "vanilla")
+    adapter.apply({17: adapter.choice_for((chain.offset, chain.handle))})
+    assert slot.hp == catalog.base_resource("vanilla", "hp", vig + 5)
+    assert slot.stamina == catalog.base_resource("vanilla", "stamina", end + 5)
+    assert _ds3_resource_mismatches(slot) == []
+    slot.set_base_resource("hp", catalog.base_resource("vanilla", "hp", vig))
+    [(kind, fix, text)] = _ds3_resource_mismatches(slot)
+    assert (kind, fix) == ("hp", catalog.base_resource("vanilla", "hp", vig + 5))
+    assert "(+5 from equipment)" in text
+    # Cinders: Knight set End +2 per piece, Witch's Staff Atn +5 at any upgrade
+    bonus = attunement.resource_bonus(slot.equipped_bonus_ids(), "cinders")
+    assert bonus == {"vig": 5, "atn": 0, "end": 13}
+    assert attunement.resource_bonus([12190000 + 5], "cinders")["atn"] == 5

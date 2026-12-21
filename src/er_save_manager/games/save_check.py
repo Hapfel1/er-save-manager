@@ -14,9 +14,9 @@ Checked per game:
   DS3       slot layout resolves (inventory, gestures, NG+ offsets);
             storage box indices (items the game hides); characters deleted
             on the load screen (restorable, never repaired automatically);
-            stored base max HP and FP match vigor and attunement on the
-            game data the class and level fit (fixable when that data
-            gives one value)
+            stored base max HP and FP match vigor and attunement plus the
+            equipment bonus on the game data the class and level fit
+            (fixable when that data gives one value)
   DS2       checksum mismatches are reported, not repaired (the data may be
             damaged); content of a damaged slot is not checked;
             load screen caches (entries 0 and 22) match name, level, class;
@@ -95,12 +95,13 @@ _DS3_RESOURCES = (("hp", "vig", "HP", "Vigor"), ("fp", "atn", "FP", "Attunement"
 
 def _ds3_resource_mismatches(char) -> list[tuple[str, int | None, str]]:
     """Base max HP and FP that no candidate game data gives for the stored
-    attribute, as (kind, value to write or None, text). Candidates are the
+    attribute plus the equipment bonus (the game stores the max for
+    that sum), as (kind, value to write or None, text). Candidates are the
     sources the class and level fit, or every source when none does,
     narrowed to those that give the other resource's stored value when any
     does. Base max stamina is not checked: its table is not from the game
     files."""
-    from er_save_manager.games.DS3 import catalog
+    from er_save_manager.games.DS3 import attunement, catalog
     from er_save_manager.games.DS3.slot import MAX_STAT
 
     stats = {k: char.get_stat(k) for k in catalog.STAT_KEYS}
@@ -109,13 +110,15 @@ def _ds3_resource_mismatches(char) -> list[tuple[str, int | None, str]]:
     sources = catalog.matching_sources(char.starting_class, stats, char.level) or list(
         catalog.SOURCES
     )
+    equipped = char.equipped_bonus_ids()
+    bonus = {s: attunement.resource_bonus(equipped, s) for s in catalog.SOURCES}
     stored = {"hp": char.hp, "fp": char.fp}
+
+    def gives(source, kind, stat):
+        return catalog.base_resource(source, kind, stats[stat] + bonus[source][stat])
+
     fits = {
-        kind: [
-            s
-            for s in sources
-            if catalog.base_resource(s, kind, stats[stat]) == stored[kind]
-        ]
+        kind: [s for s in sources if gives(s, kind, stat) == stored[kind]]
         for kind, stat, _, _ in _DS3_RESOURCES
     }
     out = []
@@ -124,19 +127,25 @@ def _ds3_resource_mismatches(char) -> list[tuple[str, int | None, str]]:
             continue
         other = fits["fp" if kind == "hp" else "hp"] or sources
         value = stats[stat]
-        by_source = {s: catalog.base_resource(s, kind, value) for s in other}
+        by_source = {s: gives(s, kind, stat) for s in other}
         values = sorted(set(by_source.values()))
         if len(values) == 1:
-            gives = str(values[0])
+            given = str(values[0])
         else:
             parts = [f"{v} ({catalog.SOURCES[s]})" for s, v in by_source.items()]
-            gives = f"{', '.join(parts[:-1])} or {parts[-1]}"
+            given = f"{', '.join(parts[:-1])} or {parts[-1]}"
+        extra = sorted({bonus[s][stat] for s in other})
+        if extra == [0]:
+            attribute = f"{stat_label} {value}"
+        elif len(extra) == 1:
+            attribute = f"{stat_label} {value} (+{extra[0]} from equipment)"
+        else:
+            attribute = f"{stat_label} {value} (plus equipment)"
         out.append(
             (
                 kind,
                 values[0] if len(values) == 1 else None,
-                f"Base max {label} is {stored[kind]}, {stat_label} {value} "
-                f"gives {gives}",
+                f"Base max {label} is {stored[kind]}, {attribute} gives {given}",
             )
         )
     return out
