@@ -18,12 +18,13 @@ _BADGES = {
     "Seamless Co-op": (palette.PURPLE_TINT, palette.PURPLE_TEXT),
     "Convergence": (("#D6EED2", "#24392B"), ("#2E7D1F", "#A6E3A1")),
     "Custom": (("#F5D6EC", "#47303F"), ("#B4458F", "#F5C2E7")),
+    "Daybreak": (("#F6E7B8", "#3D3420"), ("#8A6A00", "#F9E2AF")),
 }
 
 
 def _badge(kind: str) -> tuple:
     """Badge colors for a save kind; combined kinds use their first part."""
-    for name in ("Custom", "Convergence", "Seamless Co-op"):
+    for name in ("Custom", "Convergence", "Daybreak", "Seamless Co-op"):
         if kind.startswith(name):
             return _BADGES[name]
     return _BADGES["Vanilla"]

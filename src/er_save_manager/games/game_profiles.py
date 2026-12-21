@@ -67,7 +67,7 @@ GAME_PROFILES: list[GameProfile] = [
         save_glob="NR*.*",
         appdata_subdir="Nightreign",
         process_name="nightreign.exe",
-        extensions=[".sl2", ".co2"],
+        extensions=[".sl2", ".co2", ".db2"],
     ),
     GameProfile(
         name="Armored Core VI",

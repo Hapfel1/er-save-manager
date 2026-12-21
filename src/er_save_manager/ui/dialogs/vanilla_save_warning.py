@@ -279,10 +279,10 @@ def is_vanilla_save(save_path: str) -> bool:
     from er_save_manager.games.save_identify import identify_game
 
     if identify_game(save_path) == "nightreign":
-        # Seamless Co-op and vanilla Nightreign saves hold the same data, so
-        # only a .co2 name marks a save that never reaches the official
-        # servers. Backups and renamed copies count as vanilla.
-        return not _nr_save_name(save_path).lower().endswith(".co2")
+        # Seamless Co-op, Daybreak and vanilla Nightreign saves hold the same
+        # data, so only a .co2 or .db2 name marks a save that never reaches
+        # the official servers. Backups and renamed copies count as vanilla.
+        return not _nr_save_name(save_path).lower().endswith((".co2", ".db2"))
     return save_path.lower().endswith(VANILLA_SUFFIXES) or is_userdata_file(save_path)
 
 

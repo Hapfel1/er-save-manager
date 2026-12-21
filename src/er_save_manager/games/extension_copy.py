@@ -59,6 +59,8 @@ FLAVORS: dict[str, Flavor] = {
     ".co2": Flavor(".co2", "Seamless Co-op", True, False),
     ".cnv": Flavor(".cnv", "Convergence", False, True),
     ".cnvco2": Flavor(".cnvco2", "Convergence + Seamless Co-op", True, True),
+    # Nightreign Daybreak mod
+    ".db2": Flavor(".db2", "Daybreak", False, False),
 }
 
 # Extensions recognized on a source file only. Convergence 3.0.3 and later

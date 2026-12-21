@@ -547,7 +547,27 @@ class NREditorTab:
             return
         self._populate_overview(slot)
 
+    def _load_picker_options(self) -> None:
+        """Relic, effect and curse lists of the data set in use (vanilla or
+        the loaded save's mod)."""
+        from er_save_manager.games.NR import mod_data
+        from er_save_manager.games.NR.item_db import (
+            effects_for_curse_slot,
+            effects_for_slot,
+        )
+        from er_save_manager.games.NR.relic_rules import picker_relics
+
+        self._options_mod = mod_data.active()
+        self._all_relic_opts: list[tuple[int, str, bool]] = picker_relics()
+        self._normal_effect_opts: list[tuple[int, str]] = effects_for_slot(False)
+        self._deep_effect_opts: list[tuple[int, str]] = effects_for_slot(True)
+        self._curse_opts: list[tuple[int, str]] = effects_for_curse_slot()
+
     def load_relics(self, slot_index: int) -> None:
+        from er_save_manager.games.NR import mod_data
+
+        if getattr(self, "_options_mod", None) != mod_data.active():
+            self._load_picker_options()
         slot = self._set_slot(slot_index)
         if slot is not None:
             self._populate_relics(slot)
@@ -666,17 +686,9 @@ class NREditorTab:
     # ------------------------------------------------------------------
 
     def _build_relics(self, parent, header) -> None:
-        from er_save_manager.games.NR.item_db import (
-            effects_for_curse_slot,
-            effects_for_slot,
-        )
-        from er_save_manager.games.NR.relic_rules import picker_relics
         from er_save_manager.ui.virtual_grid import VirtualIconGrid
 
-        self._all_relic_opts: list[tuple[int, str, bool]] = picker_relics()
-        self._normal_effect_opts: list[tuple[int, str]] = effects_for_slot(False)
-        self._deep_effect_opts: list[tuple[int, str]] = effects_for_slot(True)
-        self._curse_opts: list[tuple[int, str]] = effects_for_curse_slot()
+        self._load_picker_options()
 
         body = ctk.CTkFrame(parent, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
@@ -989,8 +1001,9 @@ class NREditorTab:
             )
         else:
             pane["kind"].configure(text=self._relic_kind_line(relic_id, kind, row_info))
+        # Fixed deep relics (mod data) show their fixed curses
         deep = kind == "deep" or (
-            kind == "unknown" and bool(row_info and row_info["deep"])
+            kind in ("unknown", "fixed") and bool(row_info and row_info["deep"])
         )
         # A fixed relic's effects are set for it; the buttons only open when
         # the stored effects differ, so wrong ones can be cleared.
@@ -1003,7 +1016,8 @@ class NREditorTab:
                 image=self._icon_image("effect", effects[j], 26)
             )
             ebtns[j].configure(state="disabled" if locked else "normal")
-            lbl_c, _btn_c, curse_line = cwidgets[j]
+            lbl_c, btn_c, curse_line = cwidgets[j]
+            btn_c.configure(state="disabled" if locked else "normal")
             required = kind == "deep" and needs_curse(effects[j])
             show = deep and (
                 kind == "unknown" or required or curses[j] != _EMPTY_EFFECT
@@ -1061,6 +1075,7 @@ class NREditorTab:
         and curses their effects cannot carry."""
         from er_save_manager.games.NR.relic_rules import (
             can_add,
+            fixed_rows,
             needs_curse,
             relic_kind,
             slot_count,
@@ -1070,6 +1085,8 @@ class NREditorTab:
         kind = relic_kind(relic_id)
         if kind == "unknown":
             return
+        # A fixed deep relic keeps the curse of each of its rows
+        fixed_pairs = set(zip(*fixed_rows(relic_id), strict=True))
         kept: list[int] = []
         for j in range(3):
             effect = int(evars[j].get())
@@ -1083,6 +1100,8 @@ class NREditorTab:
             else:
                 evars[j].set(str(_EMPTY_EFFECT))
                 elabels[j].configure(text=_fmt_effect(_EMPTY_EFFECT))
+            if fits and (effect, int(cvars[j].get())) in fixed_pairs:
+                continue
             if not fits or kind != "deep" or not needs_curse(effect):
                 cvars[j].set(str(_EMPTY_EFFECT))
 
@@ -1133,17 +1152,16 @@ class NREditorTab:
     def _fill_fixed_effects(
         self, relic_id: int, effect_vars, effect_labels, curse_vars
     ) -> None:
-        """Show a fixed relic's effects, which cannot be chosen."""
-        from er_save_manager.games.NR.relic_rules import fixed_effects, relic_kind
+        """Show a fixed relic's effects and curses, which cannot be chosen."""
+        from er_save_manager.games.NR.relic_rules import fixed_rows, relic_kind
 
         if relic_kind(relic_id) != "fixed":
             return
-        effects = fixed_effects(relic_id)
-        effects += [_EMPTY_EFFECT] * (3 - len(effects))
+        effects, curses = fixed_rows(relic_id)
         for j in range(3):
             effect_vars[j].set(str(effects[j]))
             effect_labels[j].configure(text=_fmt_effect(effects[j]))
-            curse_vars[j].set(str(_EMPTY_EFFECT))
+            curse_vars[j].set(str(curses[j]))
 
     def _effect_picker(
         self, title: str, items: list[tuple[int, str]], current: int

@@ -10,7 +10,10 @@ can roll:
   event relics) has single-effect tables, so its effects never change.
   Deep relics: one effect per slot from the deep pools. An effect from the
   "needs curse" pool carries a curse from the curse pool in the same row;
-  any other effect carries none. No curse appears twice.
+  any other effect carries none. No curse appears twice. Mod deep
+  relics name their own slot tables (subsets of the deep pools); their
+  effects must also be assignable one-to-one to those slots. A fixed deep
+  relic (mod data) carries the single curse of each slot's curse table.
   All relics: no effect twice, and no two effects that share a
   compatibilityId (AttachEffectParam). Hero-specific effects all share one,
   so a relic holds at most one of them.
@@ -18,7 +21,8 @@ can roll:
 The game stores effects sorted by (overrideEffectId, effectId); canonical()
 gives that order, with each deep curse kept in its effect's row.
 
-Pool contents change between game versions.
+Pool contents change between game versions. A mod's rules replace the
+vanilla file while its saves are loaded (mod_data).
 """
 
 from __future__ import annotations
@@ -30,7 +34,7 @@ from pathlib import Path
 
 _DATA_FILE = Path(__file__).parent / "data" / "relic_rules.json"
 _EMPTY = 0xFFFFFFFF
-_rules: dict | None = None
+_rules: dict[str | None, dict] = {}
 
 # Issue codes a relic from an older game version can trigger.
 VERSION_SENSITIVE = frozenset({"pool", "pairing", "fixed"})
@@ -43,10 +47,17 @@ class Issue:
 
 
 def _load() -> dict:
-    global _rules
-    if _rules is None:
-        _rules = json.loads(_DATA_FILE.read_text(encoding="utf-8"))
-    return _rules
+    from er_save_manager.games.NR import mod_data
+
+    mod = mod_data.active()
+    if mod not in _rules:
+        overlay = mod_data.data(mod)
+        _rules[mod] = (
+            overlay["rules"]
+            if overlay is not None
+            else json.loads(_DATA_FILE.read_text(encoding="utf-8"))
+        )
+    return _rules[mod]
 
 
 def _pool(table_id: int) -> frozenset[int] | None:
@@ -60,6 +71,25 @@ def _pool(table_id: int) -> frozenset[int] | None:
 
 def _slot_tables(real_item_id: int) -> list[int] | None:
     return _load()["relics"].get(str(real_item_id))
+
+
+def _curse_tables(real_item_id: int) -> list[int]:
+    """Curse table per slot (-1 = none); empty when the data has none."""
+    return _load().get("curse_tables", {}).get(str(real_item_id), [])
+
+
+def _deep_tables() -> set[int]:
+    deep = _load()["deep_pools"]
+    return {deep["needs_curse"], *deep["other"]}
+
+
+def _mod_deep_pools(real_item_id: int) -> list[frozenset[int]] | None:
+    """Slot pools of a deep relic that names tables other than the vanilla
+    deep pools, else None."""
+    tables = _slot_tables(real_item_id) or []
+    if set(tables) <= _deep_tables():
+        return None
+    return [_pool(t) for t in tables]
 
 
 def _is_deep(real_item_id: int) -> bool:
@@ -81,10 +111,10 @@ def relic_kind(real_item_id: int) -> str:
     pools = [_pool(t) for t in tables]
     if any(p is None for p in pools):
         return "unobtainable"
+    if all(len(p) == 1 for p in pools) and not set(tables) & _deep_tables():
+        return "fixed"
     if _is_deep(real_item_id):
         return "deep"
-    if all(len(p) == 1 for p in pools):
-        return "fixed"
     return "random"
 
 
@@ -92,12 +122,22 @@ def slot_count(real_item_id: int) -> int:
     return len(_slot_tables(real_item_id) or [])
 
 
+def fixed_rows(real_item_id: int) -> tuple[list[int], list[int]]:
+    """(effects, curses) of a fixed relic in canonical order, else two
+    empty lists. Curses come from single-curse tables (fixed deep relics)."""
+    if relic_kind(real_item_id) != "fixed":
+        return [], []
+    effects = [next(iter(_pool(t))) for t in _slot_tables(real_item_id)]
+    curses = []
+    for t in _curse_tables(real_item_id)[: len(effects)]:
+        pool = _pool(t) if t != -1 else None
+        curses.append(next(iter(pool)) if pool and len(pool) == 1 else _EMPTY)
+    return canonical(effects, curses)
+
+
 def fixed_effects(real_item_id: int) -> list[int]:
     """Effects of a fixed relic in canonical order, else an empty list."""
-    if relic_kind(real_item_id) != "fixed":
-        return []
-    effects = [next(iter(_pool(t))) for t in _slot_tables(real_item_id)]
-    return [e for e in canonical(effects, [])[0] if e != _EMPTY]
+    return [e for e in fixed_rows(real_item_id)[0] if e != _EMPTY]
 
 
 def _deep_pools() -> tuple[frozenset[int], frozenset[int], frozenset[int]]:
@@ -112,6 +152,9 @@ def rollable_effects(real_item_id: int) -> frozenset[int] | None:
     kind = relic_kind(real_item_id)
     if kind == "deep":
         needs_curse, other, _ = _deep_pools()
+        slots = _mod_deep_pools(real_item_id)
+        if slots is not None:
+            return (needs_curse | other) & frozenset().union(*slots)
         return needs_curse | other
     if kind in ("fixed", "random"):
         return frozenset().union(*(_pool(t) for t in _slot_tables(real_item_id)))
@@ -216,7 +259,12 @@ def can_add(real_item_id: int, effect_id: int, others: list[int]) -> bool:
     kind = relic_kind(real_item_id)
     filled = [e for e in others if e != _EMPTY]
     if kind == "deep":
-        return effect_id in rollable_effects(real_item_id)
+        if effect_id not in rollable_effects(real_item_id):
+            return False
+        pools = _mod_deep_pools(real_item_id)
+        if pools is None or len(filled) >= len(pools) or not _assignable(filled, pools):
+            return True
+        return _assignable([*filled, effect_id], pools)
     if kind == "fixed":
         return effect_id in fixed_effects(real_item_id)
     if kind == "random":
@@ -311,12 +359,36 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
                 issues.append(
                     Issue("pairing", f"{effect_name(e)} cannot carry a curse.")
                 )
+        pools = _mod_deep_pools(real_item_id)
+        if pools is not None:
+            union = frozenset().union(*pools)
+            outside = [
+                e for e in known if e not in union and (e in needs_curse or e in other)
+            ]
+            issues.extend(
+                Issue("pool", f"{effect_name(e)} cannot roll on this relic.")
+                for e in outside
+            )
+            if (
+                not outside
+                and not unknown
+                and len(filled) <= slots
+                and not _assignable(filled, pools)
+            ):
+                issues.append(
+                    Issue("pool", "These effects cannot roll together on this relic.")
+                )
         return issues
 
-    if cursed:
+    if cursed and not _is_deep(real_item_id):
         issues.append(Issue("curse", "Only deep relics carry curses."))
     if kind == "fixed":
-        if sorted(filled) != sorted(fixed_effects(real_item_id)):
+        fixed_effects_, fixed_curses = fixed_rows(real_item_id)
+        rows = sorted(zip(effects, curses, strict=True))
+        if sorted(filled) != sorted(e for e in fixed_effects_ if e != _EMPTY) or (
+            _is_deep(real_item_id)
+            and rows != sorted(zip(fixed_effects_, fixed_curses, strict=True))
+        ):
             issues.append(
                 Issue(
                     "fixed",

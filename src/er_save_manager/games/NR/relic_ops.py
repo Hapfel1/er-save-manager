@@ -202,11 +202,13 @@ def prepare_relic(
     real_item_id: int, effects: list[int], curses: list[int]
 ) -> tuple[list[int], list[int]]:
     """Effects and curses as the game stores them. A fixed relic given no
-    effects gets its fixed ones."""
-    from er_save_manager.games.NR.relic_rules import canonical, fixed_effects
+    effects gets its fixed effects and curses."""
+    from er_save_manager.games.NR.relic_rules import canonical, fixed_rows
 
     if all(e == 0xFFFFFFFF for e in effects):
-        effects = fixed_effects(real_item_id) or effects
+        fixed, fixed_curses = fixed_rows(real_item_id)
+        if fixed:
+            effects, curses = fixed, fixed_curses
     return canonical(effects, curses)
 
 

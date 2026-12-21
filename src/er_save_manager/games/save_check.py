@@ -25,7 +25,9 @@ Checked per game:
             soul memory below what the level and souls held need, and a
             first-playthrough cycle count short of the total
   NR        no bytes past the last BND4 entry (left by old relic spawns);
-            entries zeroed out (only a copy of the file restores them)
+            entries zeroed out (only a copy of the file restores them);
+            in a mod save (.db2 Daybreak), relics neither the mod's nor the
+            vanilla roll rules allow (the fix removes them)
 """
 
 from __future__ import annotations
@@ -498,11 +500,57 @@ def _repair_ds2(path: Path, slot: int | None) -> None:
 # --- Nightreign --------------------------------------------------------------
 
 
+def _nr_illegal_relics(save, path: Path) -> dict[int, list[int]]:
+    """Per slot, the handles of relics in a mod save that neither the mod's
+    nor the vanilla roll rules allow. Empty for a vanilla save. A relic the
+    vanilla game can roll stays: saves are copied from vanilla to the mod,
+    and the mod keeps relics whose effects it no longer rolls."""
+    from er_save_manager.games.NR import mod_data
+    from er_save_manager.games.NR.relic_rules import check
+
+    mod = mod_data.mod_for_path(path)
+    if mod is None:
+        return {}
+
+    def illegal(rs) -> bool:
+        args = (
+            rs.real_item_id,
+            [rs.effect_1, rs.effect_2, rs.effect_3],
+            [rs.curse_1, rs.curse_2, rs.curse_3],
+        )
+        with mod_data.using(mod):
+            if not check(*args):
+                return False
+        with mod_data.using(None):
+            return bool(check(*args))
+
+    out = {}
+    for i, slot in enumerate(save.slots):
+        if slot.is_empty() or slot.is_unreadable:
+            continue
+        bad = [ga for ga, rs in slot.relic_states.items() if illegal(rs)]
+        if bad:
+            out[i] = bad
+    return out
+
+
 def _check_nr(path: Path) -> list[Issue]:
+    from er_save_manager.games.NR import mod_data
     from er_save_manager.games.NR.parser import _CHECKSUM_TAIL, NightreignSave
 
     save = NightreignSave.from_file(path)
     issues = []
+    mod_name = mod_data.display_name(mod_data.mod_for_path(path))
+    for i, handles in _nr_illegal_relics(save, path).items():
+        n = len(handles)
+        issues.append(
+            Issue(
+                f"{n} relic{'s' if n != 1 else ''} neither {mod_name} nor the "
+                "base game can roll; the fix removes them",
+                True,
+                i,
+            )
+        )
     # PS memory.dat stores no checksums
     for entry in [] if save.is_ps else save.entries:
         if entry.wiped:
@@ -535,10 +583,16 @@ def _check_nr(path: Path) -> list[Issue]:
     return issues
 
 
-def _repair_nr(path: Path, _slot: int | None) -> None:
+def _repair_nr(path: Path, slot: int | None) -> None:
     from er_save_manager.games.NR.parser import NightreignSave
+    from er_save_manager.games.NR.relic_ops import remove_relic
 
-    NightreignSave.from_file(path).write_file(path)
+    save = NightreignSave.from_file(path)
+    for i, handles in _nr_illegal_relics(save, path).items():
+        if _picked(i, slot):
+            for ga in handles:
+                remove_relic(save.slots[i], ga)
+    save.write_file(path)
 
 
 _GAMES = {

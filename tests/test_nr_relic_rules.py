@@ -125,3 +125,32 @@ def test_allocation_follows_the_handle_ring():
     assert _allocate_state(slot(states)) == (0, 0xC0810000)
     assert _allocate_state(slot([0, 0])) == (0, 0xC0800000)
     assert _allocate_state(slot([0xC0800000])) is None
+
+
+def test_daybreak_rules_follow_the_save_extension():
+    from er_save_manager.games.NR import mod_data
+
+    assert mod_data.mod_for_path("x/NR0000.db2") == mod_data.DAYBREAK
+    assert mod_data.mod_for_path("x/NR0000.db2.backups/a.zip") == mod_data.DAYBREAK
+    assert mod_data.mod_for_path("x/NR0000.co2") is None
+    # Daybreak takes the school effects out of every normal pool
+    school = (1007222, [7043200, 7090100, 7001702], [E, E, E])
+    assert rr.check(*school) == []
+    with mod_data.using(mod_data.DAYBREAK):
+        assert codes(school) == {"pool"}
+        # Fixed deep relic: its curse comes with it (Beast Tablet)
+        effects, curses = prepare_relic(10004, [E, E, E], [E, E, E])
+        assert curses != [E, E, E] and rr.check(10004, effects, curses) == []
+        assert codes((10004, effects, [E, E, E])) == {"fixed"}
+        # Mod deep relic: only its own slot tables' effects (Deep Grand Burning
+        # Scene on table 2020000, a subset of the needs-curse pool)
+        rid = 2005200
+        own = []
+        for e in sorted(rr._pool(2020000)):
+            if len(own) < 3 and not rr.conflicts(e, own):
+                own.append(e)
+        curse = sorted(rr.curse_pool())[:3]
+        assert rr.check(rid, own, curse) == []
+        outside = min(rr._deep_pools()[0] - rr._pool(2020000))
+        assert "pool" in codes((rid, [outside, *own[1:]], curse))
+    assert rr.relic_kind(2005200) == "unknown"

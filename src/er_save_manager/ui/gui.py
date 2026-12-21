@@ -200,6 +200,7 @@ _EXTENSION_HELP = {
     ".co2": "Seamless Co-op",
     ".cnv": "The Convergence",
     ".cnvco2": "The Convergence + Seamless Co-op",
+    ".db2": "Daybreak",
 }
 # Console saves per game, loaded with Browse
 _CONSOLE_HELP = {
@@ -3295,7 +3296,7 @@ class SaveManagerGUI:
             title = f"Select {profile.name} Save File"
         else:
             filetypes = [
-                ("Save Files", "*.sl2 *.co2 *.cnv *.cnvco2 *.dat"),
+                ("Save Files", "*.sl2 *.co2 *.cnv *.cnvco2 *.db2 *.dat"),
                 ("PlayStation saves", "*"),
                 ("All files", "*.*"),
             ]
@@ -4345,6 +4346,9 @@ class SaveManagerGUI:
         ) and not self._handle_game_running_dialog(profile):
             return
 
+        from er_save_manager.games.NR import mod_data
+
+        mod_data.set_active(mod_data.mod_for_path(save_path))
         signature = own_writes.file_signature(save_path)
         try:
             parsed = NightreignSave.from_file(save_path)
