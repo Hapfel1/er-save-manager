@@ -314,13 +314,14 @@ def base_resource(source: str, kind: str, value: int) -> int:
     spans stage[s]..stage[s + 1]; the growth between grow[s] and
     grow[s + 1] follows t ** adj[s] for adj > 0 and 1 - (1 - t) ** -adj[s]
     for adj < 0, truncated to an integer. Stamina is a table for endurance
-    1-99, the same for every source."""
+    1-99, the same for every source; above 99 (attribute plus equipment
+    bonus) it gives the End 99 value, as the exe formula does up to 104."""
     if not _curves:
         _curves.update(
             json.loads((_DATA_DIR / "stat_curves.json").read_text(encoding="utf-8"))
         )
     if kind == "stamina":
-        return _curves["stamina"][value - 1]
+        return _curves["stamina"][min(value, 99) - 1]
     c = _curves[source][kind]
     stage, grow, adj = c["stage"], c["grow"], c["adj"]
     s = next((i for i in range(3) if value <= stage[i + 1]), 3)

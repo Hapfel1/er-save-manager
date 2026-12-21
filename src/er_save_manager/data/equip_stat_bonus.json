@@ -1,0 +1,1313 @@
+{
+ "convergence": {
+  "armor": {
+   "100000": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "100100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "100200": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "100300": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "101100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "1020100": {
+    "endurance": 2
+   },
+   "1020200": {
+    "endurance": 1
+   },
+   "1020300": {
+    "endurance": 1
+   },
+   "1060000": {
+    "endurance": 2
+   },
+   "1060100": {
+    "endurance": 4
+   },
+   "1070000": {
+    "endurance": 1
+   },
+   "1070100": {
+    "endurance": 2
+   },
+   "1070200": {
+    "endurance": 1
+   },
+   "1070300": {
+    "endurance": 1
+   },
+   "1084000": {
+    "endurance": 3
+   },
+   "1085000": {
+    "mind": 3
+   },
+   "1101000": {
+    "endurance": 1
+   },
+   "1101100": {
+    "mind": 1
+   },
+   "1102100": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "1170000": {
+    "endurance": 1
+   },
+   "1170100": {
+    "endurance": 2
+   },
+   "1170200": {
+    "endurance": 1
+   },
+   "1170300": {
+    "endurance": 1
+   },
+   "1260000": {
+    "endurance": 1
+   },
+   "1260100": {
+    "endurance": 2
+   },
+   "1260200": {
+    "endurance": 1
+   },
+   "1260300": {
+    "endurance": 1
+   },
+   "130000": {
+    "endurance": 1
+   },
+   "130100": {
+    "endurance": 2
+   },
+   "130200": {
+    "endurance": 1
+   },
+   "130300": {
+    "endurance": 1
+   },
+   "131100": {
+    "endurance": 2
+   },
+   "140000": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "140100": {
+    "endurance": 4,
+    "vigor": 4
+   },
+   "140200": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "140300": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "1500000": {
+    "endurance": 1
+   },
+   "1500100": {
+    "endurance": 2
+   },
+   "1500200": {
+    "endurance": 1
+   },
+   "1500300": {
+    "endurance": 1
+   },
+   "1710000": {
+    "endurance": 1
+   },
+   "1710100": {
+    "endurance": 2
+   },
+   "1710200": {
+    "endurance": 1
+   },
+   "1710300": {
+    "endurance": 1
+   },
+   "1720000": {
+    "endurance": 1
+   },
+   "1720100": {
+    "endurance": 2
+   },
+   "1720200": {
+    "endurance": 1
+   },
+   "1720300": {
+    "endurance": 1
+   },
+   "1730000": {
+    "endurance": 1
+   },
+   "1730100": {
+    "endurance": 2
+   },
+   "1730200": {
+    "endurance": 1
+   },
+   "1730300": {
+    "endurance": 1
+   },
+   "1740100": {
+    "endurance": 2
+   },
+   "1740200": {
+    "endurance": 1
+   },
+   "1740300": {
+    "endurance": 1
+   },
+   "1750000": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "1750100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "1750200": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "1750300": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "1760000": {
+    "endurance": 1
+   },
+   "1760100": {
+    "endurance": 2
+   },
+   "1760200": {
+    "endurance": 1
+   },
+   "1760300": {
+    "endurance": 1
+   },
+   "1761100": {
+    "endurance": 2
+   },
+   "1770000": {
+    "endurance": 2
+   },
+   "1770100": {
+    "endurance": 4
+   },
+   "1770200": {
+    "endurance": 2
+   },
+   "1770300": {
+    "endurance": 2
+   },
+   "1771100": {
+    "endurance": 4
+   },
+   "1800000": {
+    "endurance": 1
+   },
+   "1800100": {
+    "endurance": 2
+   },
+   "1800200": {
+    "endurance": 1
+   },
+   "1800300": {
+    "endurance": 1
+   },
+   "1801100": {
+    "endurance": 2
+   },
+   "1830200": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "1830300": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "1840000": {
+    "endurance": 1
+   },
+   "1840100": {
+    "endurance": 2
+   },
+   "1880000": {
+    "endurance": 1
+   },
+   "1880100": {
+    "endurance": 2
+   },
+   "1890000": {
+    "endurance": 2,
+    "vigor": 1
+   },
+   "1890100": {
+    "endurance": 4,
+    "vigor": 2
+   },
+   "1890200": {
+    "endurance": 2,
+    "vigor": 1
+   },
+   "1890300": {
+    "endurance": 2,
+    "vigor": 1
+   },
+   "190000": {
+    "vigor": 1
+   },
+   "190100": {
+    "vigor": 2
+   },
+   "190200": {
+    "vigor": 1
+   },
+   "190300": {
+    "vigor": 1
+   },
+   "1980000": {
+    "endurance": 1
+   },
+   "1980100": {
+    "endurance": 2
+   },
+   "1980200": {
+    "endurance": 1
+   },
+   "200000": {
+    "endurance": 1
+   },
+   "2000000": {
+    "endurance": 1
+   },
+   "2000100": {
+    "endurance": 2
+   },
+   "2000200": {
+    "endurance": 1
+   },
+   "2000300": {
+    "endurance": 1
+   },
+   "200100": {
+    "endurance": 2
+   },
+   "2001100": {
+    "endurance": 2
+   },
+   "200200": {
+    "endurance": 1
+   },
+   "200300": {
+    "endurance": 1
+   },
+   "201000": {
+    "endurance": 1
+   },
+   "201100": {
+    "endurance": 2
+   },
+   "250000": {
+    "endurance": 1
+   },
+   "250100": {
+    "endurance": 2
+   },
+   "250200": {
+    "endurance": 1
+   },
+   "250300": {
+    "endurance": 1
+   },
+   "251100": {
+    "endurance": 2
+   },
+   "270000": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "270100": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "270200": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "270300": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "271100": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "290000": {
+    "endurance": 1
+   },
+   "290100": {
+    "endurance": 2
+   },
+   "290200": {
+    "endurance": 1
+   },
+   "290300": {
+    "endurance": 1
+   },
+   "291000": {
+    "endurance": 1
+   },
+   "291100": {
+    "endurance": 2
+   },
+   "292000": {
+    "endurance": 1
+   },
+   "292100": {
+    "endurance": 2
+   },
+   "293000": {
+    "mind": 1
+   },
+   "293100": {
+    "mind": 2
+   },
+   "293200": {
+    "mind": 1
+   },
+   "293300": {
+    "mind": 1
+   },
+   "294000": {
+    "endurance": 1
+   },
+   "294100": {
+    "endurance": 2
+   },
+   "300000": {
+    "endurance": 1
+   },
+   "300100": {
+    "endurance": 2
+   },
+   "300300": {
+    "endurance": 1
+   },
+   "301100": {
+    "endurance": 2
+   },
+   "301200": {
+    "endurance": 1
+   },
+   "301300": {
+    "endurance": 1
+   },
+   "302000": {
+    "endurance": 1
+   },
+   "3020000": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "3020100": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "3020200": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "3020300": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "302200": {
+    "endurance": 1
+   },
+   "310000": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "310100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "310300": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "311100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "330000": {
+    "endurance": 1
+   },
+   "330100": {
+    "endurance": 2
+   },
+   "330200": {
+    "endurance": 1
+   },
+   "330300": {
+    "endurance": 1
+   },
+   "331100": {
+    "endurance": 2
+   },
+   "340000": {
+    "endurance": 1
+   },
+   "340100": {
+    "endurance": 2
+   },
+   "340200": {
+    "endurance": 1
+   },
+   "340300": {
+    "endurance": 1
+   },
+   "341000": {
+    "endurance": 1
+   },
+   "341100": {
+    "endurance": 2
+   },
+   "351000": {
+    "endurance": 1
+   },
+   "351100": {
+    "endurance": 2
+   },
+   "351200": {
+    "endurance": 1
+   },
+   "351300": {
+    "endurance": 1
+   },
+   "370000": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "370100": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "370300": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "371100": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "380000": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "380100": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "390000": {
+    "endurance": 1
+   },
+   "390100": {
+    "endurance": 2
+   },
+   "390300": {
+    "endurance": 1
+   },
+   "40000": {
+    "vigor": 1
+   },
+   "40100": {
+    "vigor": 2
+   },
+   "401000": {
+    "mind": 1
+   },
+   "401100": {
+    "mind": 2
+   },
+   "401200": {
+    "mind": 1
+   },
+   "401300": {
+    "mind": 1
+   },
+   "40200": {
+    "vigor": 1
+   },
+   "40300": {
+    "vigor": 1
+   },
+   "470000": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "470100": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "470200": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "470300": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "471100": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "480100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "481100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "5020000": {
+    "endurance": 3,
+    "vigor": 3
+   },
+   "5020100": {
+    "endurance": 2
+   },
+   "5020200": {
+    "endurance": 1
+   },
+   "5020300": {
+    "endurance": 1
+   },
+   "5021000": {
+    "endurance": 1
+   },
+   "5030000": {
+    "mind": 1
+   },
+   "5030100": {
+    "mind": 2
+   },
+   "5030200": {
+    "mind": 1
+   },
+   "5030300": {
+    "mind": 1
+   },
+   "5031100": {
+    "mind": 2
+   },
+   "5060000": {
+    "mind": 2
+   },
+   "5060100": {
+    "mind": 4
+   },
+   "5060200": {
+    "mind": 2
+   },
+   "5060300": {
+    "mind": 2
+   },
+   "5062100": {
+    "mind": 4
+   },
+   "5080000": {
+    "endurance": 2
+   },
+   "5080100": {
+    "endurance": 4
+   },
+   "5080200": {
+    "endurance": 2
+   },
+   "5080300": {
+    "endurance": 2
+   },
+   "5081100": {
+    "endurance": 4
+   },
+   "510000": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "510100": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "510200": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "510300": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "511000": {
+    "endurance": 1,
+    "mind": 1
+   },
+   "5110000": {
+    "mind": 1
+   },
+   "5110100": {
+    "mind": 2
+   },
+   "5110200": {
+    "mind": 1
+   },
+   "5110300": {
+    "mind": 1
+   },
+   "5111100": {
+    "mind": 2
+   },
+   "5140000": {
+    "vigor": 1
+   },
+   "5140100": {
+    "vigor": 2
+   },
+   "5140200": {
+    "vigor": 1
+   },
+   "5140300": {
+    "vigor": 1
+   },
+   "5141100": {
+    "vigor": 2
+   },
+   "5160000": {
+    "endurance": 1
+   },
+   "5160100": {
+    "endurance": 2
+   },
+   "5160200": {
+    "endurance": 1
+   },
+   "5160300": {
+    "endurance": 1
+   },
+   "5170100": {
+    "mind": 2
+   },
+   "5170200": {
+    "mind": 1
+   },
+   "5170300": {
+    "mind": 1
+   },
+   "5182000": {
+    "endurance": 2,
+    "mind": 2
+   },
+   "5183000": {
+    "endurance": 2
+   },
+   "5184000": {
+    "mind": 2
+   },
+   "5190000": {
+    "endurance": 1
+   },
+   "5191100": {
+    "endurance": 2
+   },
+   "5200000": {
+    "endurance": 1
+   },
+   "5200100": {
+    "endurance": 2
+   },
+   "5200200": {
+    "endurance": 1
+   },
+   "5200300": {
+    "endurance": 1
+   },
+   "5210000": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "5210100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "5210200": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "5210300": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "5240000": {
+    "endurance": 1
+   },
+   "5240100": {
+    "endurance": 2
+   },
+   "5240200": {
+    "endurance": 1
+   },
+   "5240300": {
+    "endurance": 1
+   },
+   "5250000": {
+    "endurance": 2,
+    "mind": 2,
+    "vigor": 2
+   },
+   "5250100": {
+    "endurance": 3,
+    "mind": 3,
+    "vigor": 3
+   },
+   "5250200": {
+    "endurance": 2,
+    "mind": 2,
+    "vigor": 2
+   },
+   "5250300": {
+    "endurance": 2,
+    "mind": 2,
+    "vigor": 2
+   },
+   "5260000": {
+    "mind": 1
+   },
+   "5260100": {
+    "mind": 2
+   },
+   "5260200": {
+    "mind": 1
+   },
+   "5260300": {
+    "mind": 1
+   },
+   "5270000": {
+    "endurance": 1
+   },
+   "5270100": {
+    "endurance": 2
+   },
+   "5270200": {
+    "endurance": 1
+   },
+   "5270300": {
+    "endurance": 1
+   },
+   "5271100": {
+    "endurance": 2
+   },
+   "5272000": {
+    "mind": 4
+   },
+   "5280000": {
+    "endurance": 1
+   },
+   "5280100": {
+    "endurance": 2
+   },
+   "5280200": {
+    "endurance": 1
+   },
+   "5280300": {
+    "endurance": 1
+   },
+   "5290000": {
+    "endurance": 2,
+    "mind": 2,
+    "vigor": 2
+   },
+   "5300000": {
+    "mind": 2
+   },
+   "5320000": {
+    "endurance": 1
+   },
+   "5330000": {
+    "vigor": 2
+   },
+   "5340000": {
+    "mind": 2
+   },
+   "5340100": {
+    "mind": 4
+   },
+   "5340200": {
+    "mind": 2
+   },
+   "5340300": {
+    "mind": 2
+   },
+   "5350000": {
+    "endurance": 1
+   },
+   "5350100": {
+    "endurance": 2
+   },
+   "5350200": {
+    "endurance": 1
+   },
+   "5350300": {
+    "endurance": 1
+   },
+   "5351100": {
+    "endurance": 2
+   },
+   "5360000": {
+    "endurance": 2
+   },
+   "5360100": {
+    "endurance": 4
+   },
+   "5360200": {
+    "endurance": 2
+   },
+   "5360300": {
+    "endurance": 2
+   },
+   "5361000": {
+    "endurance": 2
+   },
+   "5370000": {
+    "endurance": 2
+   },
+   "5370100": {
+    "endurance": 4
+   },
+   "5370200": {
+    "endurance": 2
+   },
+   "5370300": {
+    "endurance": 2
+   },
+   "540000": {
+    "endurance": 2
+   },
+   "540100": {
+    "endurance": 4
+   },
+   "540200": {
+    "endurance": 2
+   },
+   "540300": {
+    "endurance": 2
+   },
+   "541100": {
+    "endurance": 4
+   },
+   "570000": {
+    "endurance": 1
+   },
+   "570100": {
+    "endurance": 2
+   },
+   "570200": {
+    "endurance": 1
+   },
+   "570300": {
+    "endurance": 1
+   },
+   "571000": {
+    "endurance": 1
+   },
+   "571100": {
+    "endurance": 2
+   },
+   "572100": {
+    "endurance": 2
+   },
+   "573100": {
+    "endurance": 2
+   },
+   "580000": {
+    "mind": 2
+   },
+   "580100": {
+    "mind": 4
+   },
+   "580200": {
+    "mind": 2
+   },
+   "580300": {
+    "mind": 2
+   },
+   "581000": {
+    "mind": 3
+   },
+   "581100": {
+    "mind": 6
+   },
+   "581200": {
+    "mind": 3
+   },
+   "590000": {
+    "mind": 3
+   },
+   "590100": {
+    "mind": 4
+   },
+   "590200": {
+    "mind": 3
+   },
+   "590300": {
+    "mind": 3
+   },
+   "591100": {
+    "mind": 4
+   },
+   "660000": {
+    "endurance": 1
+   },
+   "660100": {
+    "endurance": 2
+   },
+   "660200": {
+    "endurance": 1
+   },
+   "660300": {
+    "endurance": 1
+   },
+   "661100": {
+    "endurance": 2
+   },
+   "670000": {
+    "endurance": 2
+   },
+   "670100": {
+    "endurance": 4
+   },
+   "670200": {
+    "endurance": 2
+   },
+   "670300": {
+    "endurance": 2
+   },
+   "690000": {
+    "endurance": 1
+   },
+   "690100": {
+    "endurance": 2
+   },
+   "690200": {
+    "endurance": 1
+   },
+   "690300": {
+    "endurance": 1
+   },
+   "730000": {
+    "endurance": 1
+   },
+   "730100": {
+    "endurance": 2
+   },
+   "730200": {
+    "endurance": 1
+   },
+   "730300": {
+    "endurance": 1
+   },
+   "740000": {
+    "vigor": 5
+   },
+   "741000": {
+    "mind": 5
+   },
+   "743000": {
+    "endurance": 5
+   },
+   "780000": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "780100": {
+    "endurance": 4,
+    "vigor": 4
+   },
+   "780200": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "780300": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "781100": {
+    "endurance": 4,
+    "vigor": 4
+   },
+   "790000": {
+    "endurance": 1
+   },
+   "790100": {
+    "endurance": 2
+   },
+   "790200": {
+    "endurance": 1
+   },
+   "790300": {
+    "endurance": 1
+   },
+   "791100": {
+    "endurance": 2
+   },
+   "802000": {
+    "mind": 1
+   },
+   "802100": {
+    "mind": 2
+   },
+   "820000": {
+    "endurance": 2
+   },
+   "830000": {
+    "mind": 3
+   },
+   "830200": {
+    "mind": 1
+   },
+   "830300": {
+    "mind": 1
+   },
+   "840000": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "840100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "850000": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "860000": {
+    "endurance": 1
+   },
+   "860100": {
+    "endurance": 2
+   },
+   "860200": {
+    "endurance": 1
+   },
+   "860300": {
+    "endurance": 1
+   },
+   "861100": {
+    "endurance": 2
+   },
+   "870000": {
+    "endurance": 1
+   },
+   "870100": {
+    "endurance": 2
+   },
+   "870200": {
+    "endurance": 1
+   },
+   "870300": {
+    "endurance": 1
+   },
+   "871100": {
+    "endurance": 2
+   },
+   "890000": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "890100": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "890200": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "890300": {
+    "endurance": 1,
+    "vigor": 1
+   },
+   "90000": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "90100": {
+    "endurance": 4,
+    "vigor": 4
+   },
+   "90200": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "902000": {
+    "vigor": 1
+   },
+   "902100": {
+    "vigor": 2
+   },
+   "902300": {
+    "vigor": 1
+   },
+   "90300": {
+    "endurance": 2,
+    "vigor": 2
+   },
+   "903100": {
+    "vigor": 2
+   },
+   "91100": {
+    "endurance": 4,
+    "vigor": 4
+   },
+   "940000": {
+    "endurance": 3,
+    "vigor": 2
+   },
+   "940100": {
+    "endurance": 4,
+    "vigor": 3
+   },
+   "940200": {
+    "endurance": 3,
+    "vigor": 2
+   },
+   "940300": {
+    "endurance": 3,
+    "vigor": 2
+   },
+   "941000": {
+    "endurance": 3,
+    "vigor": 2
+   },
+   "970000": {
+    "endurance": 2
+   },
+   "970100": {
+    "endurance": 4
+   },
+   "970200": {
+    "endurance": 2
+   },
+   "970300": {
+    "endurance": 2
+   },
+   "990000": {
+    "endurance": 3
+   },
+   "990100": {
+    "endurance": 2
+   },
+   "990200": {
+    "endurance": 1
+   },
+   "990300": {
+    "endurance": 1
+   },
+   "991100": {
+    "endurance": 2
+   }
+  },
+  "talismans": {
+   "1050": {
+    "endurance": 3,
+    "vigor": 3
+   },
+   "1051": {
+    "endurance": 5,
+    "vigor": 5
+   },
+   "1160": {
+    "vigor": -5
+   },
+   "1170": {
+    "vigor": -3
+   },
+   "1180": {
+    "vigor": -2
+   },
+   "1191": {
+    "vigor": -4
+   },
+   "1220": {
+    "mind": 3
+   },
+   "1221": {
+    "mind": 5
+   },
+   "1260": {
+    "vigor": -3
+   },
+   "1270": {
+    "vigor": -4
+   },
+   "1280": {
+    "vigor": -5
+   }
+  }
+ },
+ "vanilla": {
+  "armor": {
+   "1084000": {
+    "endurance": 2
+   },
+   "5330000": {
+    "vigor": 2
+   },
+   "740000": {
+    "vigor": 1
+   },
+   "741000": {
+    "mind": 1
+   },
+   "910000": {
+    "mind": 3
+   },
+   "990000": {
+    "endurance": 2
+   }
+  },
+  "talismans": {
+   "1050": {
+    "endurance": 3,
+    "vigor": 3
+   },
+   "1051": {
+    "endurance": 5,
+    "vigor": 5
+   },
+   "1220": {
+    "mind": 3
+   },
+   "1221": {
+    "mind": 5
+   }
+  }
+ }
+}

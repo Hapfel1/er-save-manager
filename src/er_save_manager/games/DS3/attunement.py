@@ -1,12 +1,14 @@
 """Equipment param data for DS3 and the supported mods: attunement slot
-costs and limits, and the goods kept out of quick item slots.
+costs and limits, the goods kept out of quick item slots and the attribute
+bonus of equipped items.
 
 data/equip_params.json holds, per source and from its params, each spell's
 Magic slotLength, the items whose SpEffect changeMagicSlot adds slots
 (rings: EquipParamAccessory refId with refCategory 2) and the goods with
-goodsType 2 (upgrade materials and gems). The slots per Attunement level are
-not in any param; the table below is the community wiki's for vanilla DS3
-and is used for every source.
+goodsType 2 (upgrade materials and gems) and the items whose SpEffect adds
+Vigor, Attunement or Endurance (stat_items; a source without that key uses
+vanilla's). The slots per Attunement level are not in any param; the table
+below is the community wiki's for vanilla DS3 and is used for every source.
 """
 
 from __future__ import annotations
@@ -57,3 +59,20 @@ def slots(attunement: int, item_ids: list[int], source: str = "vanilla") -> int:
     return bisect.bisect_right(_LEVELS, attunement) + sum(
         bonus.get(hex(item_id), 0) for item_id in item_ids
     )
+
+
+def resource_bonus(item_ids: list[int], source: str = "vanilla") -> dict[str, int]:
+    """Vigor ("vig"), Attunement ("atn") and Endurance ("end") the given
+    items (full ids with the type nibble) add while equipped. The game
+    stores base max HP, FP and stamina for the attribute plus this bonus.
+    Weapons count in every hand slot, active or not, and at any upgrade
+    level (EquipParamWeapon rows hold the +0 id)."""
+    data = _data()
+    items = _source(source).get("stat_items", data["vanilla"]["stat_items"])
+    out = {"vig": 0, "atn": 0, "end": 0}
+    for item_id in item_ids:
+        if item_id >> 28 == 0:
+            item_id -= item_id % 100
+        for stat, value in items.get(hex(item_id), {}).items():
+            out[stat] += value
+    return out

@@ -246,10 +246,27 @@ class DS3EquipAdapter:
     def apply(self, staged: dict) -> None:
         """Write staged picks into the slot data, after check (nothing is
         written when it raises)."""
-        for slot_key, entry in self.check(staged):
+        resolved = self.check(staged)
+        before = attunement.resource_bonus(self.char.equipped_bonus_ids(), self.source)
+        for slot_key, entry in resolved:
             if isinstance(slot_key, tuple):
                 self.char.set_quick_item(slot_key[1], entry)
             else:
                 self.char.set_equip(slot_key, entry)
         if self.spells_changed:
             self.char.attune(self.spells)
+        self._shift_resources(before)
+
+    def _shift_resources(self, before: dict[str, int]) -> None:
+        """Move base max HP, FP and stamina by the curve change an equipment
+        change makes (the game stores them for the attribute plus the
+        equipment bonus)."""
+        after = attunement.resource_bonus(self.char.equipped_bonus_ids(), self.source)
+        for stat, kind in (("vig", "hp"), ("atn", "fp"), ("end", "stamina")):
+            if before[stat] == after[stat]:
+                continue
+            value = self.char.get_stat(stat)
+            delta = catalog.base_resource(
+                self.source, kind, value + after[stat]
+            ) - catalog.base_resource(self.source, kind, value + before[stat])
+            self.char.set_base_resource(kind, max(1, getattr(self.char, kind) + delta))
