@@ -4,7 +4,7 @@
 
 A save editor, backup manager and corruption fixer for **Elden Ring**, **Nightreign**, **Dark Souls Remastered**, **Dark Souls II: Scholar of the First Sin**, **Dark Souls III** and **Sekiro**, with community character and preset browsers, ItemGib and more.
 
-[User Guide](https://elden-ring-save-manager.readthedocs.io/en/main/) | [Download](https://github.com/Hapfel1/er-save-manager/releases) | [Discord](https://discord.gg/ZJ9wZksZ3k) | [Nexus Mods](https://www.nexusmods.com/eldenring/mods/9271) | [Support me on Ko-fi](https://ko-fi.com/hapfell)
+[User Guide](https://elden-ring-save-manager.readthedocs.io/en/main/) | [Technical Docs](https://elden-ring-save-manager.readthedocs.io/en/main/technical/save-format/) | [Download Latest Release](https://github.com/Hapfel1/er-save-manager/releases/latest) | [Discord](https://discord.gg/ZJ9wZksZ3k) | [Nexus Mods](https://www.nexusmods.com/eldenring/mods/9271) | [Support me on Ko-fi](https://ko-fi.com/hapfell)
 
 [Video guide](https://www.youtube.com/watch?v=OHhM7BF72eg) made by [Ghostlyswat12](https://github.com/Ghostlyswat12)
 
@@ -22,7 +22,7 @@ Join the [Discord](https://discord.gg/ZJ9wZksZ3k) and send your save file there,
 
 ### Installation
 
-Download the latest release from [Releases](https://github.com/Hapfel1/er-save-manager/releases).
+Download the [latest release](https://github.com/Hapfel1/er-save-manager/releases/latest), or pick an older version from [Releases](https://github.com/Hapfel1/er-save-manager/releases).
 
 - **Windows**: executable
 - **Linux**: AppImage, GPG-signed with key `9CAED4DC1293EB8F344228F6644FB84F88035787` ([public key](resources/linux/appimage-signing-key.asc))
@@ -357,7 +357,7 @@ Checks your game installation, your save file and software that could cause issu
 
 </details>
 
-**Work in progress:** save editing for other FromSoftware games
+**Work in progress:** save editing for other FromSoftware games (AC6)
 
 ---
 
