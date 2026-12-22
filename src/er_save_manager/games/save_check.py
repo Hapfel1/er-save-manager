@@ -26,9 +26,9 @@ Checked per game:
             first-playthrough cycle count short of the total
   NR        no bytes past the last BND4 entry (left by old relic spawns);
             entries zeroed out (only a copy of the file restores them);
-            in a mod save (.db2 Daybreak), relics neither the mod's nor the
-            vanilla roll rules allow (the fix removes those with impossible
-            effect combinations; pool and fixed-effect issues are kept)
+            relics the roll rules do not allow (in a mod save, neither the
+            mod's nor the base game's); the fix removes those with impossible
+            effect combinations, pool and fixed-effect issues are kept
 """
 
 from __future__ import annotations
@@ -501,56 +501,29 @@ def _repair_ds2(path: Path, slot: int | None) -> None:
 # --- Nightreign --------------------------------------------------------------
 
 
-# Effect combinations no rule set allows. Pool, pairing and fixed-effect issues
-# and unknown effects depend on mod tables that change between releases, so
-# relics with only those are kept.
-_NR_HARD_ISSUES = frozenset({"compat", "duplicate", "count", "curse", "unobtainable"})
-
-
 def _nr_relic_problems(save, path: Path) -> dict[int, tuple[list[int], list[int]]]:
-    """Per slot of a mod save, (removable, kept) relic handles: relics
-    that neither the mod's nor the vanilla rules allow, split by whether a
-    hard rule is broken. Empty for a vanilla save. A relic the
-    vanilla game can roll is fine: saves are copied from vanilla to the mod,
-    and the mod keeps relics whose effects it no longer rolls."""
+    """Per slot, (removable, kept) handles of relics the save's rules do not
+    allow (relic_rules.relic_status), checked with the rules of the save's
+    mod or the base game."""
     from er_save_manager.games.NR import mod_data
-    from er_save_manager.games.NR.relic_rules import check, relic_kind
-
-    mod = mod_data.mod_for_path(path)
-    if mod is None:
-        return {}
-
-    def verdict(rs) -> str | None:
-        args = (
-            rs.real_item_id,
-            [rs.effect_1, rs.effect_2, rs.effect_3],
-            [rs.curse_1, rs.curse_2, rs.curse_3],
-        )
-        hard = []
-        for data in (mod, None):
-            with mod_data.using(data):
-                issues = check(*args)
-                if not issues:
-                    return None
-                hard.append(
-                    relic_kind(rs.real_item_id) == "unknown"
-                    or any(i.code in _NR_HARD_ISSUES for i in issues)
-                )
-        return "removable" if all(hard) else "kept"
+    from er_save_manager.games.NR.relic_rules import relic_status
 
     out = {}
-    for i, slot in enumerate(save.slots):
-        if slot.is_empty() or slot.is_unreadable:
-            continue
-        removable, kept = [], []
-        for ga, rs in slot.relic_states.items():
-            kind = verdict(rs)
-            if kind == "removable":
-                removable.append(ga)
-            elif kind == "kept":
-                kept.append(ga)
-        if removable or kept:
-            out[i] = (removable, kept)
+    with mod_data.using(mod_data.mod_for_path(path)):
+        for i, slot in enumerate(save.slots):
+            if slot.is_empty() or slot.is_unreadable:
+                continue
+            found = {"removable": [], "kept": []}
+            for ga, rs in slot.relic_states.items():
+                status = relic_status(
+                    rs.real_item_id,
+                    [rs.effect_1, rs.effect_2, rs.effect_3],
+                    [rs.curse_1, rs.curse_2, rs.curse_3],
+                )
+                if status:
+                    found[status].append(ga)
+            if found["removable"] or found["kept"]:
+                out[i] = (found["removable"], found["kept"])
     return out
 
 
@@ -564,13 +537,17 @@ def _check_nr(path: Path) -> list[Issue]:
 
     save = NightreignSave.from_file(path)
     issues = []
-    mod_name = mod_data.display_name(mod_data.mod_for_path(path))
+    mod = mod_data.mod_for_path(path)
+    who = (
+        f"neither {mod_data.display_name(mod)} nor the base game can"
+        if mod
+        else "the game cannot"
+    )
     for i, (removable, _kept) in _nr_relic_problems(save, path).items():
         if removable:
             issues.append(
                 Issue(
-                    f"{_relics(len(removable))} with effect combinations "
-                    f"neither {mod_name} nor the base game can roll",
+                    f"{_relics(len(removable))} with effect combinations {who} roll",
                     True,
                     i,
                 )

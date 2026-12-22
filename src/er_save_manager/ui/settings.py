@@ -112,7 +112,6 @@ class Settings:
             "show_cut_content_warning": True,
             "show_unsafe_item_warning": True,
             "show_empty_slot_warning": True,
-            "show_relic_validation_warning": True,
             "show_update_notifications": True,
             "compress_backups": True,
             # Legacy single-game auto-backup (kept for migration)

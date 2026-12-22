@@ -20,7 +20,6 @@ from pathlib import Path
 import customtkinter as ctk
 
 from er_save_manager.ui import dialog_style as ds
-from er_save_manager.ui.dialogs.opt_out_warning import confirm_warning
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import (
     FieldTracker,
@@ -169,11 +168,39 @@ class _PickerDialog(ctk.CTkToplevel):
 _RELIC_COLORS = ("Burning", "Drizzly", "Luminous", "Tranquil")
 
 
-def _relic_grid_icon(real_item_id: int):
+# Badge fill per relic_rules.relic_status: red for relics the Inspector fix
+# removes, orange for invalid relics it keeps. One color for both themes,
+# since the badge sits on the icon.
+_STATUS_BADGE = {"removable": "#D20F39", "kept": "#EA580C"}
+
+
+def _relic_grid_icon(real_item_id: int, status: str | None = None):
     from er_save_manager.games.NR.icons import relic_icon
     from er_save_manager.ui.virtual_grid import no_image_icon
 
-    return relic_icon(real_item_id) or no_image_icon()
+    img = relic_icon(real_item_id) or no_image_icon()
+    if status is None:
+        return img
+    from PIL import ImageDraw
+
+    img = img.copy()
+    w = img.width
+    b = w * 0.4  # badge edge
+    x0, y0 = w - b - w * 0.02, w * 0.02
+    draw = ImageDraw.Draw(img)
+    draw.polygon(
+        [(x0 + b / 2, y0), (x0 + b, y0 + b * 0.9), (x0, y0 + b * 0.9)],
+        fill=_STATUS_BADGE[status],
+        outline="white",
+        width=max(1, round(w / 64)),
+    )
+    bar = b * 0.07
+    cx = x0 + b / 2
+    draw.rectangle((cx - bar, y0 + b * 0.3, cx + bar, y0 + b * 0.6), fill="white")
+    draw.rectangle(
+        (cx - bar, y0 + b * 0.68, cx + bar, y0 + b * 0.68 + 2 * bar), fill="white"
+    )
+    return img
 
 
 def _relic_filter_match(real_item_id: int, choice: str) -> bool:
@@ -747,6 +774,7 @@ class NREditorTab:
 
         self._selected_relic_ga: int | None = None
         self._all_relic_data: list = []
+        self._relic_status: dict[int, str | None] = {}
         self._refresh_rows("edit")
         self._refresh_rows("spawn")
 
@@ -1278,9 +1306,19 @@ class NREditorTab:
     def _populate_relics(self, slot, keep_selection: bool = False) -> None:
         """Fill the grid from slot; keep_selection keeps the selected relic
         when it still exists, otherwise the edit pane is cleared."""
+        from er_save_manager.games.NR.relic_rules import relic_status
+
         self._all_relic_data = (
             [] if slot.is_unreadable else list(slot.relic_states.values())
         )
+        self._relic_status = {
+            rs.ga_handle: relic_status(
+                rs.real_item_id,
+                [rs.effect_1, rs.effect_2, rs.effect_3],
+                [rs.curse_1, rs.curse_2, rs.curse_3],
+            )
+            for rs in self._all_relic_data
+        }
         if not (keep_selection and self._selected_relic_ga in slot.relic_states):
             self._selected_relic_ga = None
             self._clear_edit_pane()
@@ -1300,12 +1338,13 @@ class NREditorTab:
                 continue
             name = relic_name(rs.real_item_id)
             texts = [effect_name(e) for e in rs.effects_list() if e != _EMPTY_EFFECT]
+            status = self._relic_status.get(rs.ga_handle)
             entries.append(
                 GridEntry(
                     rs.ga_handle,
                     name,
                     " ".join([name, *texts]).lower(),
-                    lambda r=rs.real_item_id: _relic_grid_icon(r),
+                    lambda r=rs.real_item_id, st=status: _relic_grid_icon(r, st),
                 )
             )
         self._relic_grid.set_entries(entries, keep_selection=keep_selection)
@@ -1331,8 +1370,10 @@ class NREditorTab:
         )
 
     def _relic_tooltip(self, ga: int) -> str:
-        """Relic name with every effect and curse, one per line."""
+        """Relic name with every effect and curse, one per line, then the
+        rules it breaks."""
         from er_save_manager.games.NR.item_db import effect_name, relic_name
+        from er_save_manager.games.NR.relic_rules import relic_status, save_issues
 
         save = self._get_nr_save()
         if save is None or self._current_slot < 0:
@@ -1347,6 +1388,15 @@ class NREditorTab:
                 lines.append(effect_name(effects[j]))
             if effects[j + 3] != _EMPTY_EFFECT:
                 lines.append(f"    Curse: {effect_name(effects[j + 3])}")
+        args = (rs.real_item_id, effects[:3], effects[3:])
+        status = relic_status(*args)
+        if status:
+            lines += [
+                "",
+                "The game cannot roll this relic"
+                + (", the Inspector fix removes it:" if status == "removable" else ":"),
+                *(i.message for i in save_issues(*args)),
+            ]
         return "\n".join(lines)
 
     def _clear_edit_pane(self) -> None:
@@ -1475,7 +1525,7 @@ class NREditorTab:
         save = self._get_nr_save()
 
         from er_save_manager.games.NR.relic_ops import ids_problem, prepare_relic
-        from er_save_manager.games.NR.relic_rules import edit_issues, relic_kind
+        from er_save_manager.games.NR.relic_rules import save_issues
 
         problem = ids_problem(real_id, effects, curses)
         if problem:
@@ -1484,13 +1534,10 @@ class NREditorTab:
         rs = slot.relic_states.get(ga)
         if rs is None:
             return
-        old = (
-            rs.real_item_id,
-            [rs.effect_1, rs.effect_2, rs.effect_3],
-            [rs.curse_1, rs.curse_2, rs.curse_3],
-        )
         effects, curses = prepare_relic(real_id, effects, curses)
-        blocking, warnings = edit_issues(old, (real_id, effects, curses))
+        # An edit must give a relic the save's rules allow, also when the
+        # relic was invalid before.
+        blocking = save_issues(real_id, effects, curses)
         if blocking:
             CTkMessageBox.showerror(
                 "Invalid Relic",
@@ -1498,26 +1545,6 @@ class NREditorTab:
                 + "\n".join(i.message for i in blocking),
                 parent=self.parent,
             )
-            return
-        # Unknown relic ids and effects (mod data) and issues the relic
-        # already had, which an older game version may have rolled, only warn.
-        if relic_kind(real_id) == "unknown":
-            header = "Unknown relic ID"
-            note = (
-                "The relic ID is not in the game data, so its effects cannot "
-                "be checked. The relic may come from mod data."
-            )
-        else:
-            header = "Unknown relic effects"
-            note = "The relic may come from mod data or an older game version."
-        if warnings and not confirm_warning(
-            self.parent,
-            "show_relic_validation_warning",
-            "Validation Warning",
-            header,
-            ["\n".join(i.message for i in warnings), note],
-            confirm_text="Apply",
-        ):
             return
         # The game's handling of a relic in a slot of another color is not
         # known yet, so a type change that causes one only warns.

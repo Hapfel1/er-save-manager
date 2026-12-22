@@ -59,23 +59,20 @@ def test_fixed_and_placeholder_relics():
         validate_relic(30000, [E, E, E], [E, E, E])
 
 
-def test_edit_keeps_old_version_issues_as_warnings():
-    rid, effects, _ = DEEP
-    old = (rid, effects, [E, E, E])
-    blocking, warnings = rr.edit_issues(old, old)
-    assert blocking == [] and {i.code for i in warnings} == {"pairing"}
-
-    blocking, _ = rr.edit_issues(DEEP, old)
-    assert {i.code for i in blocking} == {"pairing"}
-
-
-def test_unknown_effect_only_warns_on_edit():
+def test_relic_status_and_edits():
+    rid, effects, curses = DEEP
+    # Missing curse: an older game version may have rolled it, so it is kept
+    unpaired = (rid, effects, [E, E, E])
+    assert rr.relic_status(*unpaired) == "kept"
+    assert {i.code for i in rr.save_issues(*unpaired)} == {"pairing"}
     rid, effects, curses = GRAND
-    edited = (rid, [effects[0], effects[1], 1234567], curses)
-    blocking, warnings = rr.edit_issues(GRAND, edited)
-    assert blocking == [] and {i.code for i in warnings} == {"unknown"}
+    assert rr.relic_status(rid, effects, [6830400, E, E]) == "removable"
+    assert rr.relic_status(*GRAND) is None and rr.save_issues(*GRAND) == []
+    unknown = (rid, [effects[0], effects[1], 1234567], curses)
+    assert rr.relic_status(*unknown) == "kept"
+    assert {i.code for i in rr.save_issues(*unknown)} == {"unknown"}
     with pytest.raises(ValueError):
-        validate_relic(*edited)
+        validate_relic(*unknown)
 
 
 def test_conflicts_hides_same_effect_and_same_group():
@@ -138,6 +135,8 @@ def test_daybreak_rules_follow_the_save_extension():
     assert rr.check(*school) == []
     with mod_data.using(mod_data.DAYBREAK):
         assert codes(school) == {"pool"}
+        # Relics the base game rolls stay valid in the mod's saves
+        assert rr.save_issues(*school) == [] and rr.relic_status(*school) is None
         # Fixed deep relic: its curse comes with it (Beast Tablet)
         effects, curses = prepare_relic(10004, [E, E, E], [E, E, E])
         assert curses != [E, E, E] and rr.check(10004, effects, curses) == []

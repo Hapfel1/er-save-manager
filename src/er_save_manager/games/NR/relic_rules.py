@@ -38,6 +38,9 @@ _rules: dict[str | None, dict] = {}
 
 # Issue codes a relic from an older game version can trigger.
 VERSION_SENSITIVE = frozenset({"pool", "pairing", "fixed"})
+# Effect combinations no game or mod version rolls. Unknown effects and the
+# version-sensitive codes depend on game data that changes between releases.
+HARD_ISSUES = frozenset({"compat", "duplicate", "count", "curse", "unobtainable"})
 
 
 @dataclass(frozen=True)
@@ -416,22 +419,36 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
     return issues
 
 
-def edit_issues(
-    old: tuple[int, list[int], list[int]], new: tuple[int, list[int], list[int]]
-) -> tuple[list[Issue], list[Issue]]:
-    """(blocking, warnings) for changing relic `old` into `new`.
+def _verdicts(real_item_id: int, effects: list[int], curses: list[int]):
+    """(issues, hard) under the active rules, then under the base game's
+    when a mod is active. Saves are copied from the base game to the mod,
+    so a relic the base game rolls is valid in a mod save."""
+    from er_save_manager.games.NR import mod_data
 
-    Unknown effects (mod data) only warn. A version-sensitive issue the
-    relic already had before the edit also only warns, since the relic may
-    come from an older game version.
-    """
-    before = {i.code for i in check(*old)} if old[0] == new[0] else set()
-    blocking, warnings = [], []
-    for issue in check(*new):
-        if issue.code == "unknown" or (
-            issue.code in VERSION_SENSITIVE and issue.code in before
-        ):
-            warnings.append(issue)
-        else:
-            blocking.append(issue)
-    return blocking, warnings
+    for mod in dict.fromkeys((mod_data.active(), None)):
+        with mod_data.using(mod):
+            issues = check(real_item_id, effects, curses)
+            hard = relic_kind(real_item_id) == "unknown" or any(
+                i.code in HARD_ISSUES for i in issues
+            )
+        yield issues, hard
+
+
+def save_issues(
+    real_item_id: int, effects: list[int], curses: list[int]
+) -> list[Issue]:
+    """Issues of a relic in the loaded save under the active rules; empty
+    when any of its rule sets allows the relic."""
+    found = list(_verdicts(real_item_id, effects, curses))
+    return [] if any(not issues for issues, _ in found) else found[0][0]
+
+
+def relic_status(
+    real_item_id: int, effects: list[int], curses: list[int]
+) -> str | None:
+    """None for a relic the loaded save's rules allow, "removable" when it
+    breaks a hard rule under every rule set, else "kept"."""
+    found = list(_verdicts(real_item_id, effects, curses))
+    if any(not issues for issues, _ in found):
+        return None
+    return "removable" if all(hard for _, hard in found) else "kept"
