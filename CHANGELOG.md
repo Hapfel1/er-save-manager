@@ -3,6 +3,30 @@
 > A comprehensive changelog for the Elden Ring Save Manager application.
 > All notable changes to this project are documented here.
 
+## 📦 Release 2.9.0
+**Released:** December 2026
+
+
+### ✨ New Features
+
+- Nightreign: Daybreak mod saves (.db2): Auto-Find lists them with a gold badge, and the Relics tab uses the mod's relic types, effects, icons and roll rules; copying to another extension warns or blocks when Daybreak relics would stop working (#552)
+
+- Nightreign: Relics the game cannot roll are marked in the Relics grid, with the broken rules on hover and in the detail pane; the Save Inspector reports and removes them in every save, and relics can only be edited into valid ones (#552)
+
+
+### 🔧 Bug Fixes
+
+- DS3, ER: Base max HP, FP and stamina count what equipped items add, such as Prisoner's Chain or Radagon's Soreseal; the DS3 Inspector no longer flags these characters, and equipment changes update the stored values (#551)
+
+- DS3: Save folders named with the hex SteamID are read, so a save from another account offers the SteamID patch (#547)
+
+
+### 🎨 User Interface
+
+- General: The info, error and heart symbols are drawn, so they look the same on every system (#553)
+
+
+---
 ## 📦 Release 2.8.0
 **Released:** December 2026
 
