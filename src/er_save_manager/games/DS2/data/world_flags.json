@@ -1838,13 +1838,13 @@
    "flag": 102443,
    "map": 168427520,
    "kind": "NPC",
-   "label": "Mild Mannered Pate: used by his door switch and talk"
+   "label": "Mild-mannered Pate: used by his door switch and talk"
   },
   {
    "flag": 102445,
    "map": 168689664,
    "kind": "NPC",
-   "label": "Mild Mannered Pate: talk state (Tseldora)"
+   "label": "Mild-mannered Pate: talk state (Tseldora)"
   },
   {
    "flag": 102601,
@@ -2468,7 +2468,7 @@
    "flag": 111252,
    "map": null,
    "kind": "Internal",
-   "label": "Mild Mannered Pate: used by the grave prompt"
+   "label": "Mild-mannered Pate: used by the grave prompt"
   },
   {
    "flag": 111255,
@@ -3008,13 +3008,13 @@
    "flag": 114000124,
    "map": null,
    "kind": "NPC",
-   "label": "Mild Mannered Pate: talk state (Tseldora fight)"
+   "label": "Mild-mannered Pate: talk state (Tseldora fight)"
   },
   {
    "flag": 114000128,
    "map": null,
    "kind": "NPC",
-   "label": "Mild Mannered Pate: fight appearance check"
+   "label": "Mild-mannered Pate: fight appearance check"
   },
   {
    "flag": 114000140,
@@ -3242,7 +3242,7 @@
    "flag": 117000148,
    "map": null,
    "kind": "NPC",
-   "label": "Mild Mannered Pate: treasure taken"
+   "label": "Mild-mannered Pate: treasure taken"
   },
   {
    "flag": 118000010,
