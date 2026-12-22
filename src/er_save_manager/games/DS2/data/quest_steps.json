@@ -18,7 +18,6 @@
 ["Gone from Aldia's Keep",null,[[102088,1]]],
 ["Gone from Throne of Want",null,[[102089,1]]],
 ["Gave an item (Est Bottle)",null,[[102090,1]]],
-["Gave an item (Aldia's Keep)",null,[[102095,1]]],
 ["Gave an item (Aldia's Keep, second)",null,[[102096,1]]]
 ],
 "Nashandra":[
@@ -67,11 +66,6 @@
 "Lonesome Gavlan":[
 ["Moved to Harvest Valley",null,[[102340,1]]],
 ["Can appear in Doors of Pharos",null,[[102343,1]]],
-["Died in Harvest Valley",null,[[102350,1]]],
-["Died in No-man's Wharf",null,[[102351,1]]],
-["Died in Black Gulch",null,[[102352,1]]],
-["Died in Doors of Pharos",null,[[102353,1]]],
-["Died in Shrine of Amana",null,[[102354,1]]],
 ["Gave equipment",null,[[102355,1]]]
 ],
 "Saulden":[
@@ -97,16 +91,14 @@
 ["Summon sign in Brightstone Cove Tseldora",null,[[102430,1]]],
 ["Summon sign in Drangleic Castle",null,[[102431,1]]],
 ["Summon sign in Memory of the giants",null,[[102432,1]]],
-["Summon sign in Throne of Want",null,[[102433,1]]],
 ["Taught a gesture",null,[[102435,1]]],
 ["Summoned as a white phantom",null,[[102436,1]]]
 ],
-"Mild Mannered Pate":[
+"Mild-mannered Pate":[
 ["Gave an item (Brightstone Cove Tseldora)",null,[[102440,1]]],
 ["Gave equipment",null,[[102441,1]]],
 ["Summon sign in Forest of Fallen Giants",null,[[102442,1]]],
 ["Gave an item (Forest of Fallen Giants)",null,[[102444,1]]],
-["Gave an item (Harvest Valley)",null,[[102446,1]]],
 ["Moved to Harvest Valley",null,[[102450,1]]],
 ["Moved to Brightstone Cove Tseldora",null,[[102451,1]]],
 ["Summoned as a white phantom",null,[[102452,1]]]
@@ -122,7 +114,6 @@
 ["Met in Harvest Valley",null,[[102481,1]]],
 ["Met in No-man's Wharf",null,[[102482,1]]],
 ["Met in Black Gulch",null,[[102483,1]]],
-["Gone from Lost Bastille",null,[[102484,1]]],
 ["Gone from Lost Bastille",null,[[102485,1]]],
 ["Gone from Harvest Valley",null,[[102486,1]]],
 ["Gone from No-man's Wharf",null,[[102487,1]]],
@@ -217,9 +208,7 @@
 ["Summon sign in Aldia's Keep",null,[[102811,1]]]
 ],
 "Weaponsmith Ornifex":[
-["Freed from the barrel",null,[[102840,1]]],
-["Moved to Brightstone Cove Tseldora",null,[[102841,1]]],
-["Gave a free weapon",null,[[102850,1]]]
+["Moved to Brightstone Cove Tseldora",null,[[102841,1]]]
 ],
 "Titchy Gren":[
 ["Covenant rank 1 reward",null,[[102881,1]]],
