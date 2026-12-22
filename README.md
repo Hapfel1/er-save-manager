@@ -375,6 +375,7 @@ Release builds include THIRD_PARTY_NOTICES.txt with the licences of the bundled 
 - [UXM Selective Unpack](https://github.com/Nordgaren/UXM-Selective-Unpack) archive keys and file name dictionaries, used to read DS3 game data for item, bonfire, boss, NPC and gesture data
 - Smithbox param definitions, icon layouts and community row names, used for DS3 and DS2 item and icon data
 - [cpypwn](https://github.com/cpypwn) for the Elden Ring Switch 2 save export to test switch 2 support
+- The Daybreak team (Gladius) for permission to use the Daybreak relic and effect icons
 
 
 ### Community

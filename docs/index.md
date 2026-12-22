@@ -153,6 +153,7 @@ The Save File Fixer can detect and repair:
 - [souls_givifier](https://github.com/jtesta/souls_givifier) - DS2 AES encryption key
 - [Smithbox](https://github.com/vawser/Smithbox) - Param CSV exports, used to derive the DS2 param field layout
 - Elden Ring event flag, boss, gesture and summoning pool data from the Cheat Engine scripts by Dasaav and Sayuri
+- The Daybreak team (Gladius) - Daybreak relic and effect icons, used with permission
 
 ### Community
 
