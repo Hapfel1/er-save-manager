@@ -141,6 +141,12 @@ def test_daybreak_rules_follow_the_save_extension():
         effects, curses = prepare_relic(10004, [E, E, E], [E, E, E])
         assert curses != [E, E, E] and rr.check(10004, effects, curses) == []
         assert codes((10004, effects, [E, E, E])) == {"fixed"}
+        # Same rows by name under other ids (Daybreak beta: weapon-side curse
+        # 8800200 for 6850800) pass; another curse does not
+        beta = [8800200 if c == 6850800 else c for c in curses]
+        assert rr.check(10004, effects, beta) == []
+        wrong = [8810000 if c == 6850800 else c for c in curses]
+        assert codes((10004, effects, wrong)) == {"unknown", "fixed"}
         # Mod deep relic: only its own slot tables' effects (Deep Grand Burning
         # Scene on table 2020000, a subset of the needs-curse pool)
         rid = 2005200

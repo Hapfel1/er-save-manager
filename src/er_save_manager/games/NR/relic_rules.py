@@ -14,6 +14,9 @@ can roll:
   relics name their own slot tables (subsets of the deep pools); their
   effects must also be assignable one-to-one to those slots. A fixed deep
   relic (mod data) carries the single curse of each slot's curse table.
+  A fixed relic whose rows match the fixed ones by effect and curse name
+  also passes: other game or mod versions gave it the same effect under
+  another id.
   All relics: no effect twice, and no two effects that share a
   compatibilityId (AttachEffectParam). Hero-specific effects all share one,
   so a relic holds at most one of them.
@@ -299,6 +302,25 @@ def _assignable(effects: list[int], pools: list[frozenset[int]]) -> bool:
     )
 
 
+def matches_fixed(real_item_id: int, effects: list[int], curses: list[int]) -> bool:
+    """Whether the (effect, curse) rows of a fixed relic carry the names of
+    its fixed rows (same ids included)."""
+    from er_save_manager.games.NR.item_db import _display_name, get_effect
+
+    def name(e: int) -> str:
+        """Display name; the id for an effect without one, which then only
+        matches itself."""
+        if e == _EMPTY:
+            return ""
+        row = get_effect(e)
+        return _display_name(row["name"]) if row and row["name"] else str(e)
+
+    effects, curses = canonical(effects, curses)
+    have = [(name(e), name(c)) for e, c in zip(effects, curses, strict=True)]
+    want = [(name(e), name(c)) for e, c in zip(*fixed_rows(real_item_id), strict=True)]
+    return sorted(have) == sorted(want)
+
+
 def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issue]:
     """Every rule the relic breaks. An empty list means the game can roll it."""
     from er_save_manager.games.NR.item_db import effect_name, relic_name
@@ -316,6 +338,8 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
         ]
 
     effects, curses = canonical(effects, curses)
+    if kind == "fixed" and matches_fixed(real_item_id, effects, curses):
+        return []
     filled = [e for e in effects if e != _EMPTY]
     cursed = [c for c in curses if c != _EMPTY]
     unknown = [e for e in filled + cursed if _effect_info(e) is None]
