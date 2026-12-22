@@ -36,3 +36,13 @@ def test_every_item_has_an_icon():
     ):
         missing = [i for i in map(int, items[table]) if i not in keys]
         assert not missing, (table, missing)
+
+
+def test_daybreak_icons():
+    from er_save_manager.games.NR import mod_data
+
+    with mod_data.using(mod_data.DAYBREAK):
+        # Vanilla art no vanilla row uses, and art the mod adds
+        assert relic_icon(11015).size == (128, 128)
+        assert effect_icon(320911).size == (80, 80)
+        assert relic_icon(10004).size == (128, 128)

@@ -60,18 +60,33 @@ def _blob(blob_id: int | None) -> PILImage.Image | None:
     return _cache[blob_id]
 
 
+def _blob_id(kind: str, item_id: int, keys: dict[int, int]) -> int | None:
+    """Blob of item_id under the active mod: a vanilla row sharing its art
+    ({kind}_icons), or art no vanilla row uses ({kind}_blobs: vanilla atlas
+    icons and icons the mod adds). Rows with neither show the placeholder."""
+    from er_save_manager.games.NR import mod_data
+
+    overlay = mod_data.data()
+    if overlay is None:
+        return keys.get(item_id)
+    blob = overlay.get(f"{kind}_blobs", {}).get(str(item_id))
+    if blob is not None:
+        return blob
+    return keys.get(overlay[f"{kind}_icons"].get(str(item_id), item_id))
+
+
 def relic_icon(real_item_id: int) -> PILImage.Image | None:
     """Icon of a relic type, or None when the game has none for it."""
     if not _ensure_loaded():
         return None
-    return _blob(_relic_keys.get(real_item_id))
+    return _blob(_blob_id("relic", real_item_id, _relic_keys))
 
 
 def effect_icon(effect_id: int) -> PILImage.Image | None:
     """Buff category icon of a relic effect or curse, or None."""
     if not _ensure_loaded():
         return None
-    return _blob(_effect_keys.get(effect_id))
+    return _blob(_blob_id("effect", effect_id, _effect_keys))
 
 
 def vessel_icon(vessel_id: int) -> PILImage.Image | None:

@@ -20,7 +20,6 @@ from pathlib import Path
 import customtkinter as ctk
 
 from er_save_manager.ui import dialog_style as ds
-from er_save_manager.ui.dialogs.opt_out_warning import confirm_warning
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import (
     FieldTracker,
@@ -167,6 +166,11 @@ class _PickerDialog(ctk.CTkToplevel):
 
 # Relic color filters: nr_items relic "color" (EquipParamAntique relicColor)
 _RELIC_COLORS = ("Burning", "Drizzly", "Luminous", "Tranquil")
+
+
+# Tile marker per relic_rules.relic_status: red for relics the Inspector fix
+# removes, orange for invalid relics it keeps
+_STATUS_MARK = {"removable": "#D20F39", "kept": "#EA580C"}
 
 
 def _relic_grid_icon(real_item_id: int):
@@ -446,8 +450,11 @@ class NREditorTab:
         *,
         relics_parent=None,
         loadouts_parent=None,
+        check_save: Callable[[int], None] | None = None,
     ) -> None:
         self.parent = parent
+        # check_save(slot index) opens the Inspector issue view of a character
+        self._check_save = check_save
         self._relics_parent = relics_parent if relics_parent is not None else parent
         self._loadouts_parent = (
             loadouts_parent if loadouts_parent is not None else parent
@@ -547,7 +554,27 @@ class NREditorTab:
             return
         self._populate_overview(slot)
 
+    def _load_picker_options(self) -> None:
+        """Relic, effect and curse lists of the data set in use (vanilla or
+        the loaded save's mod)."""
+        from er_save_manager.games.NR import mod_data
+        from er_save_manager.games.NR.item_db import (
+            effects_for_curse_slot,
+            effects_for_slot,
+        )
+        from er_save_manager.games.NR.relic_rules import picker_relics
+
+        self._options_mod = mod_data.active()
+        self._all_relic_opts: list[tuple[int, str, bool]] = picker_relics()
+        self._normal_effect_opts: list[tuple[int, str]] = effects_for_slot(False)
+        self._deep_effect_opts: list[tuple[int, str]] = effects_for_slot(True)
+        self._curse_opts: list[tuple[int, str]] = effects_for_curse_slot()
+
     def load_relics(self, slot_index: int) -> None:
+        from er_save_manager.games.NR import mod_data
+
+        if getattr(self, "_options_mod", None) != mod_data.active():
+            self._load_picker_options()
         slot = self._set_slot(slot_index)
         if slot is not None:
             self._populate_relics(slot)
@@ -666,17 +693,9 @@ class NREditorTab:
     # ------------------------------------------------------------------
 
     def _build_relics(self, parent, header) -> None:
-        from er_save_manager.games.NR.item_db import (
-            effects_for_curse_slot,
-            effects_for_slot,
-        )
-        from er_save_manager.games.NR.relic_rules import picker_relics
         from er_save_manager.ui.virtual_grid import VirtualIconGrid
 
-        self._all_relic_opts: list[tuple[int, str, bool]] = picker_relics()
-        self._normal_effect_opts: list[tuple[int, str]] = effects_for_slot(False)
-        self._deep_effect_opts: list[tuple[int, str]] = effects_for_slot(True)
-        self._curse_opts: list[tuple[int, str]] = effects_for_curse_slot()
+        self._load_picker_options()
 
         body = ctk.CTkFrame(parent, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=10, pady=(0, 10))
@@ -735,6 +754,7 @@ class NREditorTab:
 
         self._selected_relic_ga: int | None = None
         self._all_relic_data: list = []
+        self._relic_status: dict[int, str | None] = {}
         self._refresh_rows("edit")
         self._refresh_rows("spawn")
 
@@ -798,8 +818,21 @@ class NREditorTab:
                 width=120,
             ).pack(side="left")
 
-        ctk.CTkLabel(pane, text="Effects", font=ds.BOLD, anchor="w").pack(
-            fill="x", padx=14, pady=(10, 2)
+        effects_title = ctk.CTkLabel(pane, text="Effects", font=ds.BOLD, anchor="w")
+        effects_title.pack(fill="x", padx=14, pady=(10, 2))
+        # Rules the shown relic breaks; packed above effects_title when set
+        problems = ctk.CTkFrame(pane, fg_color=ds.BOX, corner_radius=8, border_width=2)
+        problems_text = ds.wrap_to_width(
+            ctk.CTkLabel(problems, text="", font=ds.SMALL, justify="left", anchor="w")
+        )
+        problems_text.pack(fill="x", padx=12, pady=(8, 4))
+        problems_fix = ds.button(
+            problems,
+            "Fix in Inspector",
+            lambda: self._check_save and self._check_save(self._current_slot),
+            primary=False,
+            width=130,
+            height=26,
         )
         # Scrolls when the window is too short for three cards with curses
         cards = ctk.CTkScrollableFrame(pane, fg_color="transparent", corner_radius=0)
@@ -809,7 +842,7 @@ class NREditorTab:
         browse_curse = self._browse_curse if edit else self._browse_spawn_curse
         effect_vars = [tk.StringVar(value=str(_EMPTY_EFFECT)) for _ in range(3)]
         curse_vars = [tk.StringVar(value=str(_EMPTY_EFFECT)) for _ in range(3)]
-        effect_labels, effect_icons, effect_btns = [], [], []
+        effect_labels, effect_icons, effect_btns, effect_tips = [], [], [], []
         curse_widgets, curse_icons, curse_tips, rows = [], [], [], []
         for j in range(3):
             card = ctk.CTkFrame(cards, fg_color=ds.BOX, corner_radius=8)
@@ -846,6 +879,7 @@ class NREditorTab:
             lbl_c.pack(side="left", fill="x", expand=True, padx=8)
 
             effect_labels.append(lbl_e)
+            effect_tips.append(add_tooltip(lbl_e, ""))
             effect_icons.append(e_icon)
             effect_btns.append(btn_e)
             curse_widgets.append((lbl_c, btn_c, curse_line))
@@ -876,6 +910,8 @@ class NREditorTab:
             "kind": kind,
             "effect_icons": effect_icons,
             "curse_icons": curse_icons,
+            "effect_tips": effect_tips,
+            "problems": (problems, problems_text, problems_fix, effects_title),
         }
         return pane
 
@@ -989,8 +1025,9 @@ class NREditorTab:
             )
         else:
             pane["kind"].configure(text=self._relic_kind_line(relic_id, kind, row_info))
+        # Fixed deep relics (mod data) show their fixed curses
         deep = kind == "deep" or (
-            kind == "unknown" and bool(row_info and row_info["deep"])
+            kind in ("unknown", "fixed") and bool(row_info and row_info["deep"])
         )
         # A fixed relic's effects are set for it; the buttons only open when
         # the stored effects differ, so wrong ones can be cleared.
@@ -1003,7 +1040,8 @@ class NREditorTab:
                 image=self._icon_image("effect", effects[j], 26)
             )
             ebtns[j].configure(state="disabled" if locked else "normal")
-            lbl_c, _btn_c, curse_line = cwidgets[j]
+            lbl_c, btn_c, curse_line = cwidgets[j]
+            btn_c.configure(state="disabled" if locked else "normal")
             required = kind == "deep" and needs_curse(effects[j])
             show = deep and (
                 kind == "unknown" or required or curses[j] != _EMPTY_EFFECT
@@ -1035,6 +1073,45 @@ class NREditorTab:
                 curse_line.pack(fill="x", padx=(44, 8), pady=(0, 6))
             else:
                 curse_line.pack_forget()
+        if which == "edit":
+            self._show_relic_problems(relic_id, effects, curses, rows)
+
+    def _show_relic_problems(self, relic_id: int, effects, curses, rows) -> None:
+        """Box above the effects listing the rules the relic in the edit pane
+        breaks, in its grid marker color, and the same frame on the effect
+        cards those rules are about; the card tooltip names the rule."""
+        from er_save_manager.games.NR.relic_rules import relic_status, save_issues
+
+        pane = self._panes["edit"]
+        box, text, fix, title = pane["problems"]
+        status = relic_status(relic_id, effects, curses) if relic_id >= 0 else None
+        issues = save_issues(relic_id, effects, curses) if status else []
+        color = _STATUS_MARK.get(status)
+        if status:
+            head = "The game cannot roll this relic" + (
+                ". The Inspector fix removes it." if status == "removable" else "."
+            )
+            text.configure(
+                text="\n".join([head, *(f"\u2022  {i.message}" for i in issues)])
+            )
+            box.configure(border_color=color)
+            # Only relics the fix removes; kept ones need an edit
+            if status == "removable" and self._check_save is not None:
+                fix.pack(anchor="e", padx=12, pady=(0, 8))
+            else:
+                fix.pack_forget()
+            box.pack(fill="x", padx=14, pady=(4, 0), before=title)
+        else:
+            box.pack_forget()
+        for j, card in enumerate(rows):
+            row_issues = [
+                i.message for i in issues if {effects[j], curses[j]} & set(i.effects)
+            ]
+            card.configure(
+                border_width=2 if row_issues else 0,
+                border_color=color if row_issues else ds.BOX,
+            )
+            pane["effect_tips"][j].text = "\n".join(row_issues)
 
     @staticmethod
     def _relic_kind_line(relic_id: int, kind: str, row_info: dict | None) -> str:
@@ -1061,6 +1138,7 @@ class NREditorTab:
         and curses their effects cannot carry."""
         from er_save_manager.games.NR.relic_rules import (
             can_add,
+            fixed_rows,
             needs_curse,
             relic_kind,
             slot_count,
@@ -1070,6 +1148,8 @@ class NREditorTab:
         kind = relic_kind(relic_id)
         if kind == "unknown":
             return
+        # A fixed deep relic keeps the curse of each of its rows
+        fixed_pairs = set(zip(*fixed_rows(relic_id), strict=True))
         kept: list[int] = []
         for j in range(3):
             effect = int(evars[j].get())
@@ -1083,6 +1163,8 @@ class NREditorTab:
             else:
                 evars[j].set(str(_EMPTY_EFFECT))
                 elabels[j].configure(text=_fmt_effect(_EMPTY_EFFECT))
+            if fits and (effect, int(cvars[j].get())) in fixed_pairs:
+                continue
             if not fits or kind != "deep" or not needs_curse(effect):
                 cvars[j].set(str(_EMPTY_EFFECT))
 
@@ -1133,17 +1215,16 @@ class NREditorTab:
     def _fill_fixed_effects(
         self, relic_id: int, effect_vars, effect_labels, curse_vars
     ) -> None:
-        """Show a fixed relic's effects, which cannot be chosen."""
-        from er_save_manager.games.NR.relic_rules import fixed_effects, relic_kind
+        """Show a fixed relic's effects and curses, which cannot be chosen."""
+        from er_save_manager.games.NR.relic_rules import fixed_rows, relic_kind
 
         if relic_kind(relic_id) != "fixed":
             return
-        effects = fixed_effects(relic_id)
-        effects += [_EMPTY_EFFECT] * (3 - len(effects))
+        effects, curses = fixed_rows(relic_id)
         for j in range(3):
             effect_vars[j].set(str(effects[j]))
             effect_labels[j].configure(text=_fmt_effect(effects[j]))
-            curse_vars[j].set(str(_EMPTY_EFFECT))
+            curse_vars[j].set(str(curses[j]))
 
     def _effect_picker(
         self, title: str, items: list[tuple[int, str]], current: int
@@ -1260,9 +1341,19 @@ class NREditorTab:
     def _populate_relics(self, slot, keep_selection: bool = False) -> None:
         """Fill the grid from slot; keep_selection keeps the selected relic
         when it still exists, otherwise the edit pane is cleared."""
+        from er_save_manager.games.NR.relic_rules import relic_status
+
         self._all_relic_data = (
             [] if slot.is_unreadable else list(slot.relic_states.values())
         )
+        self._relic_status = {
+            rs.ga_handle: relic_status(
+                rs.real_item_id,
+                [rs.effect_1, rs.effect_2, rs.effect_3],
+                [rs.curse_1, rs.curse_2, rs.curse_3],
+            )
+            for rs in self._all_relic_data
+        }
         if not (keep_selection and self._selected_relic_ga in slot.relic_states):
             self._selected_relic_ga = None
             self._clear_edit_pane()
@@ -1282,12 +1373,14 @@ class NREditorTab:
                 continue
             name = relic_name(rs.real_item_id)
             texts = [effect_name(e) for e in rs.effects_list() if e != _EMPTY_EFFECT]
+            status = self._relic_status.get(rs.ga_handle)
             entries.append(
                 GridEntry(
                     rs.ga_handle,
                     name,
                     " ".join([name, *texts]).lower(),
                     lambda r=rs.real_item_id: _relic_grid_icon(r),
+                    _STATUS_MARK.get(status),
                 )
             )
         self._relic_grid.set_entries(entries, keep_selection=keep_selection)
@@ -1313,8 +1406,10 @@ class NREditorTab:
         )
 
     def _relic_tooltip(self, ga: int) -> str:
-        """Relic name with every effect and curse, one per line."""
+        """Relic name with every effect and curse, one per line, then the
+        rules it breaks."""
         from er_save_manager.games.NR.item_db import effect_name, relic_name
+        from er_save_manager.games.NR.relic_rules import relic_status, save_issues
 
         save = self._get_nr_save()
         if save is None or self._current_slot < 0:
@@ -1329,6 +1424,15 @@ class NREditorTab:
                 lines.append(effect_name(effects[j]))
             if effects[j + 3] != _EMPTY_EFFECT:
                 lines.append(f"    Curse: {effect_name(effects[j + 3])}")
+        args = (rs.real_item_id, effects[:3], effects[3:])
+        status = relic_status(*args)
+        if status:
+            lines += [
+                "",
+                "The game cannot roll this relic"
+                + (". The Inspector fix removes it." if status == "removable" else "."),
+                *(f"\u2022  {i.message}" for i in save_issues(*args)),
+            ]
         return "\n".join(lines)
 
     def _clear_edit_pane(self) -> None:
@@ -1457,7 +1561,7 @@ class NREditorTab:
         save = self._get_nr_save()
 
         from er_save_manager.games.NR.relic_ops import ids_problem, prepare_relic
-        from er_save_manager.games.NR.relic_rules import edit_issues, relic_kind
+        from er_save_manager.games.NR.relic_rules import save_issues
 
         problem = ids_problem(real_id, effects, curses)
         if problem:
@@ -1466,13 +1570,10 @@ class NREditorTab:
         rs = slot.relic_states.get(ga)
         if rs is None:
             return
-        old = (
-            rs.real_item_id,
-            [rs.effect_1, rs.effect_2, rs.effect_3],
-            [rs.curse_1, rs.curse_2, rs.curse_3],
-        )
         effects, curses = prepare_relic(real_id, effects, curses)
-        blocking, warnings = edit_issues(old, (real_id, effects, curses))
+        # An edit must give a relic the save's rules allow, also when the
+        # relic was invalid before.
+        blocking = save_issues(real_id, effects, curses)
         if blocking:
             CTkMessageBox.showerror(
                 "Invalid Relic",
@@ -1480,26 +1581,6 @@ class NREditorTab:
                 + "\n".join(i.message for i in blocking),
                 parent=self.parent,
             )
-            return
-        # Unknown relic ids and effects (mod data) and issues the relic
-        # already had, which an older game version may have rolled, only warn.
-        if relic_kind(real_id) == "unknown":
-            header = "Unknown relic ID"
-            note = (
-                "The relic ID is not in the game data, so its effects cannot "
-                "be checked. The relic may come from mod data."
-            )
-        else:
-            header = "Unknown relic effects"
-            note = "The relic may come from mod data or an older game version."
-        if warnings and not confirm_warning(
-            self.parent,
-            "show_relic_validation_warning",
-            "Validation Warning",
-            header,
-            ["\n".join(i.message for i in warnings), note],
-            confirm_text="Apply",
-        ):
             return
         # The game's handling of a relic in a slot of another color is not
         # known yet, so a type change that causes one only warns.

@@ -85,11 +85,6 @@ WARNINGS = (
         "Dark Souls III, Remastered and Nightreign: a slot never created in "
         "game stays blank.",
     ),
-    (
-        "show_relic_validation_warning",
-        "Show warning before applying a relic with unknown effects",
-        "Nightreign: effects from mod data or an older game version.",
-    ),
 )
 
 

@@ -25,7 +25,10 @@ Checked per game:
             soul memory below what the level and souls held need, and a
             first-playthrough cycle count short of the total
   NR        no bytes past the last BND4 entry (left by old relic spawns);
-            entries zeroed out (only a copy of the file restores them)
+            entries zeroed out (only a copy of the file restores them);
+            relics the roll rules do not allow (in a mod save, neither the
+            mod's nor the base game's); the fix removes those with impossible
+            effect combinations, pool and fixed-effect issues are kept
 """
 
 from __future__ import annotations
@@ -498,11 +501,57 @@ def _repair_ds2(path: Path, slot: int | None) -> None:
 # --- Nightreign --------------------------------------------------------------
 
 
+def _nr_relic_problems(save, path: Path) -> dict[int, tuple[list[int], list[int]]]:
+    """Per slot, (removable, kept) handles of relics the save's rules do not
+    allow (relic_rules.relic_status), checked with the rules of the save's
+    mod or the base game."""
+    from er_save_manager.games.NR import mod_data
+    from er_save_manager.games.NR.relic_rules import relic_status
+
+    out = {}
+    with mod_data.using(mod_data.mod_for_path(path)):
+        for i, slot in enumerate(save.slots):
+            if slot.is_empty() or slot.is_unreadable:
+                continue
+            found = {"removable": [], "kept": []}
+            for ga, rs in slot.relic_states.items():
+                status = relic_status(
+                    rs.real_item_id,
+                    [rs.effect_1, rs.effect_2, rs.effect_3],
+                    [rs.curse_1, rs.curse_2, rs.curse_3],
+                )
+                if status:
+                    found[status].append(ga)
+            if found["removable"] or found["kept"]:
+                out[i] = (found["removable"], found["kept"])
+    return out
+
+
+def _relics(n: int) -> str:
+    return f"{n} relic{'s' if n != 1 else ''}"
+
+
 def _check_nr(path: Path) -> list[Issue]:
+    from er_save_manager.games.NR import mod_data
     from er_save_manager.games.NR.parser import _CHECKSUM_TAIL, NightreignSave
 
     save = NightreignSave.from_file(path)
     issues = []
+    mod = mod_data.mod_for_path(path)
+    who = (
+        f"neither {mod_data.display_name(mod)} nor the base game can"
+        if mod
+        else "the game cannot"
+    )
+    for i, (removable, _kept) in _nr_relic_problems(save, path).items():
+        if removable:
+            issues.append(
+                Issue(
+                    f"{_relics(len(removable))} with effect combinations {who} roll",
+                    True,
+                    i,
+                )
+            )
     # PS memory.dat stores no checksums
     for entry in [] if save.is_ps else save.entries:
         if entry.wiped:
@@ -535,10 +584,16 @@ def _check_nr(path: Path) -> list[Issue]:
     return issues
 
 
-def _repair_nr(path: Path, _slot: int | None) -> None:
+def _repair_nr(path: Path, slot: int | None) -> None:
     from er_save_manager.games.NR.parser import NightreignSave
+    from er_save_manager.games.NR.relic_ops import remove_relic
 
-    NightreignSave.from_file(path).write_file(path)
+    save = NightreignSave.from_file(path)
+    for i, (removable, _kept) in _nr_relic_problems(save, path).items():
+        if _picked(i, slot):
+            for ga in removable:
+                remove_relic(save.slots[i], ga)
+    save.write_file(path)
 
 
 _GAMES = {

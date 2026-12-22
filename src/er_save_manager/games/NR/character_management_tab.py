@@ -44,7 +44,7 @@ class NRCharacterManagementTab(CharacterManagementTabBase):
     CHARACTER_SLOTS = CHARACTER_SLOTS
     FILE_EXT = ".nrc"
     FILE_LABEL = "Nightreign Character"
-    SAVE_FILETYPE = ("Nightreign save files", "*.sl2 *.co2")
+    SAVE_FILETYPE = ("Nightreign save files", "*.sl2 *.co2 *.db2")
     SLOT_PREFIX = ""
 
     def _char_name(self, save, slot):

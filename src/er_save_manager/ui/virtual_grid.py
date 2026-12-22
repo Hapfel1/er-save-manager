@@ -8,6 +8,7 @@ while scrolling. Icons are loaded when a cell first comes into view.
 
 from __future__ import annotations
 
+import math
 import tkinter as tk
 import tkinter.font as tkfont
 from collections import OrderedDict
@@ -69,16 +70,20 @@ class GridEntry(NamedTuple):
     search: str
     # Returns a PIL image or None; called once per entry while cached
     icon: Callable[[], object]
+    # Color of a frame and corner flag marking the cell, e.g. an invalid entry
+    mark: str | None = None
 
 
 class _Cell:
-    __slots__ = ("tag", "rect", "image", "text", "x", "y", "pos")
+    __slots__ = ("tag", "rect", "image", "text", "marks", "x", "y", "pos")
 
-    def __init__(self, tag: str, rect: int, image: int, text: int) -> None:
+    def __init__(self, tag: str, rect: int, image: int, text: int, marks) -> None:
         self.tag = tag
         self.rect = rect
         self.image = image
         self.text = text
+        # Frame, corner flag and its "!" (GridEntry.mark)
+        self.marks = marks
         # Top-left corner on the canvas
         self.x = 0.0
         self.y = 0.0
@@ -322,6 +327,7 @@ class VirtualIconGrid(ctk.CTkFrame):
                 entry = self._entries[pos]
                 self._canvas.itemconfigure(cell.text, text=self._fit(entry.text))
                 self._canvas.itemconfigure(cell.image, image=self._image(pos) or "")
+                self._set_mark(cell, entry.mark)
                 cell.pos = pos
             self._paint(cell, self._entries[pos].key in chosen)
             row, col = divmod(idx, self._cols)
@@ -414,7 +420,7 @@ class VirtualIconGrid(ctk.CTkFrame):
             font=self._text_font(),
             tags=(tag,),
         )
-        cell = _Cell(tag, rect, image, text)
+        cell = _Cell(tag, rect, image, text, self._new_marks(tag, w, h))
         self._by_tag[tag] = cell
         cv.tag_bind(tag, "<Enter>", lambda _e, c=cell: self._set_hover(c))
         cv.tag_bind(tag, "<Leave>", lambda _e, c=cell: self._clear_hover(c))
@@ -423,6 +429,47 @@ class VirtualIconGrid(ctk.CTkFrame):
             cv.tag_bind(tag, "<Double-Button-1>", lambda _e, c=cell: self._activate(c))
         self._recolor_text(cell)
         return cell
+
+    def _new_marks(self, tag: str, w: float, h: float) -> tuple[int, int, int]:
+        """Hidden frame, flag in the top-right corner and its "!"."""
+        cv = self._canvas
+        line = self._apply_widget_scaling(2)
+        r = self._apply_widget_scaling(6)
+        k = self._apply_widget_scaling(30)
+        frame = _round_rect(
+            cv,
+            line / 2,
+            line / 2,
+            w - line / 2,
+            h - line / 2,
+            radius=r,
+            fill="",
+            tags=(tag,),
+        )
+        cv.itemconfigure(frame, width=line)
+        # Triangle whose corner follows the cell's rounded corner
+        arc = [
+            (w - r + r * math.sin(a), r - r * math.cos(a))
+            for a in (i * math.pi / 8 for i in range(5))
+        ]
+        flag = cv.create_polygon(
+            [(w - k, 0), *arc, (w, k)], fill="", outline="", tags=(tag,)
+        )
+        bang = cv.create_text(
+            w - k * 0.3,
+            k * 0.32,
+            text="",
+            fill="white",
+            font=("Inter", -round(k * 0.5), "bold"),
+            tags=(tag,),
+        )
+        return frame, flag, bang
+
+    def _set_mark(self, cell: _Cell, color: str | None) -> None:
+        frame, flag, bang = cell.marks
+        self._canvas.itemconfigure(frame, outline=color or "")
+        self._canvas.itemconfigure(flag, fill=color or "")
+        self._canvas.itemconfigure(bang, text="!" if color else "")
 
     def _recolor_text(self, cell: _Cell) -> None:
         self._canvas.itemconfigure(cell.text, fill=self._apply_appearance_mode(_TEXT))

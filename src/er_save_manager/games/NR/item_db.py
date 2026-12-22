@@ -18,14 +18,22 @@ import re
 from pathlib import Path
 
 _DATA_FILE = Path(__file__).parent / "data" / "nr_items.json"
-_db: dict | None = None
+_db: dict[str | None, dict] = {}
 
 
 def _load() -> dict:
-    global _db
-    if _db is None:
-        _db = json.loads(_DATA_FILE.read_text(encoding="utf-8"))
-    return _db
+    """nr_items.json, with the active mod's entries added or replaced."""
+    from er_save_manager.games.NR import mod_data
+
+    mod = mod_data.active()
+    if mod not in _db:
+        db = json.loads(_DATA_FILE.read_text(encoding="utf-8"))
+        overlay = mod_data.data(mod)
+        if overlay is not None:
+            for key, rows in overlay["items"].items():
+                db[key].update(rows)
+        _db[mod] = db
+    return _db[mod]
 
 
 # ---------------------------------------------------------------------------
