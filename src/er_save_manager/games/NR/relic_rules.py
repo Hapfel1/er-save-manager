@@ -47,6 +47,8 @@ HARD_ISSUES = frozenset({"compat", "duplicate", "count", "curse", "unobtainable"
 class Issue:
     code: str
     message: str
+    # Effect and curse ids the issue is about; empty for the relic as a whole
+    effects: tuple[int, ...] = ()
 
 
 def _load() -> dict:
@@ -308,13 +310,17 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
     filled = [e for e in effects if e != _EMPTY]
     cursed = [c for c in curses if c != _EMPTY]
     unknown = [e for e in filled + cursed if _effect_info(e) is None]
-    issues = [Issue("unknown", f"Effect {e} is not in the game data.") for e in unknown]
+    issues = [
+        Issue("unknown", f"Effect {e} is not in the game data.", (e,)) for e in unknown
+    ]
     known = [e for e in filled if e not in unknown]
 
-    if len(filled) != len(set(filled)):
-        issues.append(Issue("duplicate", "The same effect appears more than once."))
-    if len(cursed) != len(set(cursed)):
-        issues.append(Issue("duplicate", "The same curse appears more than once."))
+    for ids, what in ((filled, "effect"), (cursed, "curse")):
+        twice = tuple(sorted({e for e in ids if ids.count(e) > 1}))
+        if twice:
+            issues.append(
+                Issue("duplicate", f"The same {what} appears more than once.", twice)
+            )
     groups: dict[int, int] = {}
     for e in known:
         group = _effect_info(e)[0]
@@ -326,6 +332,7 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
                     "compat",
                     f"{effect_name(groups[group])} and {effect_name(e)} cannot be "
                     "on the same relic.",
+                    (groups[group], e),
                 )
             )
         groups[group] = e
@@ -343,24 +350,26 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
     if kind == "deep":
         needs_curse, other, curse_ids = _deep_pools()
         issues.extend(
-            Issue("pool", f"{effect_name(e)} cannot roll on a deep relic.")
+            Issue("pool", f"{effect_name(e)} cannot roll on a deep relic.", (e,))
             for e in known
             if e not in needs_curse and e not in other
         )
         for i, (e, c) in enumerate(zip(effects, curses, strict=True), 1):
             if c != _EMPTY and c not in unknown and c not in curse_ids:
-                issues.append(Issue("curse", f"{effect_name(c)} is not a curse."))
+                issues.append(Issue("curse", f"{effect_name(c)} is not a curse.", (c,)))
             if e == _EMPTY or e in unknown:
                 if c != _EMPTY and e == _EMPTY:
-                    issues.append(Issue("pairing", f"Curse {i} has no effect."))
+                    issues.append(Issue("pairing", f"Curse {i} has no effect.", (c,)))
                 continue
             if e in needs_curse and c == _EMPTY:
                 issues.append(
-                    Issue("pairing", f"{effect_name(e)} needs a curse in row {i}.")
+                    Issue(
+                        "pairing", f"{effect_name(e)} needs a curse in row {i}.", (e,)
+                    )
                 )
             elif e not in needs_curse and c != _EMPTY:
                 issues.append(
-                    Issue("pairing", f"{effect_name(e)} cannot carry a curse.")
+                    Issue("pairing", f"{effect_name(e)} cannot carry a curse.", (e, c))
                 )
         pools = _mod_deep_pools(real_item_id)
         if pools is not None:
@@ -369,7 +378,7 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
                 e for e in known if e not in union and (e in needs_curse or e in other)
             ]
             issues.extend(
-                Issue("pool", f"{effect_name(e)} cannot roll on this relic.")
+                Issue("pool", f"{effect_name(e)} cannot roll on this relic.", (e,))
                 for e in outside
             )
             if (
@@ -379,12 +388,16 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
                 and not _assignable(filled, pools)
             ):
                 issues.append(
-                    Issue("pool", "These effects cannot roll together on this relic.")
+                    Issue(
+                        "pool",
+                        "These effects cannot roll together on this relic.",
+                        tuple(filled),
+                    )
                 )
         return issues
 
     if cursed and not _is_deep(real_item_id):
-        issues.append(Issue("curse", "Only deep relics carry curses."))
+        issues.append(Issue("curse", "Only deep relics carry curses.", tuple(cursed)))
     if kind == "fixed":
         fixed_effects_, fixed_curses = fixed_rows(real_item_id)
         rows = sorted(zip(effects, curses, strict=True))
@@ -397,6 +410,14 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
                     "fixed",
                     f"{relic_name(real_item_id)} always has the same effects; "
                     "they cannot be changed.",
+                    # Rows that differ from the fixed ones
+                    tuple(
+                        x
+                        for row in set(zip(effects, curses, strict=True))
+                        - set(zip(fixed_effects_, fixed_curses, strict=True))
+                        for x in row
+                        if x != _EMPTY
+                    ),
                 )
             )
         return issues
@@ -405,7 +426,8 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
     union = frozenset().union(*pools)
     outside = [e for e in known if e not in union]
     issues.extend(
-        Issue("pool", f"{effect_name(e)} cannot roll on this relic.") for e in outside
+        Issue("pool", f"{effect_name(e)} cannot roll on this relic.", (e,))
+        for e in outside
     )
     if (
         not outside
@@ -414,7 +436,11 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
         and not _assignable(filled, pools)
     ):
         issues.append(
-            Issue("pool", "These effects cannot roll together on this relic.")
+            Issue(
+                "pool",
+                "These effects cannot roll together on this relic.",
+                tuple(filled),
+            )
         )
     return issues
 

@@ -71,7 +71,7 @@ def show_issues(parent, game_key: str, save_path, slot_idx: int, name: str, relo
     elif fixable:
         ds.header(main, f"{name}: {len(fixable)} issue(s) found", icon="⚠")
     elif unfixable:
-        ds.header(main, f"{name}: no fixable issues", icon="ℹ", icon_color=ds.INFO)
+        ds.header(main, f"{name}: no fixable issues", icon="✓", icon_color=ds.INFO)
     else:
         ds.header(main, f"{name}: no issues found", icon="✓", icon_color=ds.FOUND)
 

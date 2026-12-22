@@ -168,39 +168,16 @@ class _PickerDialog(ctk.CTkToplevel):
 _RELIC_COLORS = ("Burning", "Drizzly", "Luminous", "Tranquil")
 
 
-# Badge fill per relic_rules.relic_status: red for relics the Inspector fix
-# removes, orange for invalid relics it keeps. One color for both themes,
-# since the badge sits on the icon.
-_STATUS_BADGE = {"removable": "#D20F39", "kept": "#EA580C"}
+# Tile marker per relic_rules.relic_status: red for relics the Inspector fix
+# removes, orange for invalid relics it keeps
+_STATUS_MARK = {"removable": "#D20F39", "kept": "#EA580C"}
 
 
-def _relic_grid_icon(real_item_id: int, status: str | None = None):
+def _relic_grid_icon(real_item_id: int):
     from er_save_manager.games.NR.icons import relic_icon
     from er_save_manager.ui.virtual_grid import no_image_icon
 
-    img = relic_icon(real_item_id) or no_image_icon()
-    if status is None:
-        return img
-    from PIL import ImageDraw
-
-    img = img.copy()
-    w = img.width
-    b = w * 0.4  # badge edge
-    x0, y0 = w - b - w * 0.02, w * 0.02
-    draw = ImageDraw.Draw(img)
-    draw.polygon(
-        [(x0 + b / 2, y0), (x0 + b, y0 + b * 0.9), (x0, y0 + b * 0.9)],
-        fill=_STATUS_BADGE[status],
-        outline="white",
-        width=max(1, round(w / 64)),
-    )
-    bar = b * 0.07
-    cx = x0 + b / 2
-    draw.rectangle((cx - bar, y0 + b * 0.3, cx + bar, y0 + b * 0.6), fill="white")
-    draw.rectangle(
-        (cx - bar, y0 + b * 0.68, cx + bar, y0 + b * 0.68 + 2 * bar), fill="white"
-    )
-    return img
+    return relic_icon(real_item_id) or no_image_icon()
 
 
 def _relic_filter_match(real_item_id: int, choice: str) -> bool:
@@ -473,8 +450,11 @@ class NREditorTab:
         *,
         relics_parent=None,
         loadouts_parent=None,
+        check_save: Callable[[int], None] | None = None,
     ) -> None:
         self.parent = parent
+        # check_save(slot index) opens the Inspector issue view of a character
+        self._check_save = check_save
         self._relics_parent = relics_parent if relics_parent is not None else parent
         self._loadouts_parent = (
             loadouts_parent if loadouts_parent is not None else parent
@@ -838,8 +818,21 @@ class NREditorTab:
                 width=120,
             ).pack(side="left")
 
-        ctk.CTkLabel(pane, text="Effects", font=ds.BOLD, anchor="w").pack(
-            fill="x", padx=14, pady=(10, 2)
+        effects_title = ctk.CTkLabel(pane, text="Effects", font=ds.BOLD, anchor="w")
+        effects_title.pack(fill="x", padx=14, pady=(10, 2))
+        # Rules the shown relic breaks; packed above effects_title when set
+        problems = ctk.CTkFrame(pane, fg_color=ds.BOX, corner_radius=8, border_width=2)
+        problems_text = ds.wrap_to_width(
+            ctk.CTkLabel(problems, text="", font=ds.SMALL, justify="left", anchor="w")
+        )
+        problems_text.pack(fill="x", padx=12, pady=(8, 4))
+        problems_fix = ds.button(
+            problems,
+            "Fix in Inspector",
+            lambda: self._check_save and self._check_save(self._current_slot),
+            primary=False,
+            width=130,
+            height=26,
         )
         # Scrolls when the window is too short for three cards with curses
         cards = ctk.CTkScrollableFrame(pane, fg_color="transparent", corner_radius=0)
@@ -849,7 +842,7 @@ class NREditorTab:
         browse_curse = self._browse_curse if edit else self._browse_spawn_curse
         effect_vars = [tk.StringVar(value=str(_EMPTY_EFFECT)) for _ in range(3)]
         curse_vars = [tk.StringVar(value=str(_EMPTY_EFFECT)) for _ in range(3)]
-        effect_labels, effect_icons, effect_btns = [], [], []
+        effect_labels, effect_icons, effect_btns, effect_tips = [], [], [], []
         curse_widgets, curse_icons, curse_tips, rows = [], [], [], []
         for j in range(3):
             card = ctk.CTkFrame(cards, fg_color=ds.BOX, corner_radius=8)
@@ -886,6 +879,7 @@ class NREditorTab:
             lbl_c.pack(side="left", fill="x", expand=True, padx=8)
 
             effect_labels.append(lbl_e)
+            effect_tips.append(add_tooltip(lbl_e, ""))
             effect_icons.append(e_icon)
             effect_btns.append(btn_e)
             curse_widgets.append((lbl_c, btn_c, curse_line))
@@ -916,6 +910,8 @@ class NREditorTab:
             "kind": kind,
             "effect_icons": effect_icons,
             "curse_icons": curse_icons,
+            "effect_tips": effect_tips,
+            "problems": (problems, problems_text, problems_fix, effects_title),
         }
         return pane
 
@@ -1077,6 +1073,45 @@ class NREditorTab:
                 curse_line.pack(fill="x", padx=(44, 8), pady=(0, 6))
             else:
                 curse_line.pack_forget()
+        if which == "edit":
+            self._show_relic_problems(relic_id, effects, curses, rows)
+
+    def _show_relic_problems(self, relic_id: int, effects, curses, rows) -> None:
+        """Box above the effects listing the rules the relic in the edit pane
+        breaks, in its grid marker color, and the same frame on the effect
+        cards those rules are about; the card tooltip names the rule."""
+        from er_save_manager.games.NR.relic_rules import relic_status, save_issues
+
+        pane = self._panes["edit"]
+        box, text, fix, title = pane["problems"]
+        status = relic_status(relic_id, effects, curses) if relic_id >= 0 else None
+        issues = save_issues(relic_id, effects, curses) if status else []
+        color = _STATUS_MARK.get(status)
+        if status:
+            head = "The game cannot roll this relic" + (
+                ". The Inspector fix removes it." if status == "removable" else "."
+            )
+            text.configure(
+                text="\n".join([head, *(f"\u2022  {i.message}" for i in issues)])
+            )
+            box.configure(border_color=color)
+            # Only relics the fix removes; kept ones need an edit
+            if status == "removable" and self._check_save is not None:
+                fix.pack(anchor="e", padx=12, pady=(0, 8))
+            else:
+                fix.pack_forget()
+            box.pack(fill="x", padx=14, pady=(4, 0), before=title)
+        else:
+            box.pack_forget()
+        for j, card in enumerate(rows):
+            row_issues = [
+                i.message for i in issues if {effects[j], curses[j]} & set(i.effects)
+            ]
+            card.configure(
+                border_width=2 if row_issues else 0,
+                border_color=color if row_issues else ds.BOX,
+            )
+            pane["effect_tips"][j].text = "\n".join(row_issues)
 
     @staticmethod
     def _relic_kind_line(relic_id: int, kind: str, row_info: dict | None) -> str:
@@ -1344,7 +1379,8 @@ class NREditorTab:
                     rs.ga_handle,
                     name,
                     " ".join([name, *texts]).lower(),
-                    lambda r=rs.real_item_id, st=status: _relic_grid_icon(r, st),
+                    lambda r=rs.real_item_id: _relic_grid_icon(r),
+                    _STATUS_MARK.get(status),
                 )
             )
         self._relic_grid.set_entries(entries, keep_selection=keep_selection)
@@ -1394,8 +1430,8 @@ class NREditorTab:
             lines += [
                 "",
                 "The game cannot roll this relic"
-                + (", the Inspector fix removes it:" if status == "removable" else ":"),
-                *(i.message for i in save_issues(*args)),
+                + (". The Inspector fix removes it." if status == "removable" else "."),
+                *(f"\u2022  {i.message}" for i in save_issues(*args)),
             ]
         return "\n".join(lines)
 

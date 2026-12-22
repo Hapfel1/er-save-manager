@@ -2889,6 +2889,7 @@ class SaveManagerGUI:
             self._pending_register,
             relics_parent=self.notebook.tab("Relics"),
             loadouts_parent=self.notebook.tab("Loadouts"),
+            check_save=self._check_game_save,
         )
         self._build_tab("Character Editor", self.nr_editor_tab.setup_steps)
         self._build_tab("Relics", self.nr_editor_tab.setup_relics)
