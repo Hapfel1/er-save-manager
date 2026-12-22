@@ -141,6 +141,13 @@ def test_daybreak_rules_follow_the_save_extension():
         effects, curses = prepare_relic(10004, [E, E, E], [E, E, E])
         assert curses != [E, E, E] and rr.check(10004, effects, curses) == []
         assert codes((10004, effects, [E, E, E])) == {"fixed"}
+        # Same rows by name under other ids (Daybreak beta: weapon-side curse
+        # 8800200 for 6850800) are kept, not removed; another curse is not
+        beta = [8800200 if c == 6850800 else c for c in curses]
+        assert codes((10004, effects, beta)) == {"fixed"}
+        assert rr.relic_status(10004, effects, beta) == "kept"
+        wrong = [8810000 if c == 6850800 else c for c in curses]
+        assert codes((10004, effects, wrong)) == {"unknown", "fixed"}
         # Mod deep relic: only its own slot tables' effects (Deep Grand Burning
         # Scene on table 2020000, a subset of the needs-curse pool)
         rid = 2005200
@@ -152,4 +159,14 @@ def test_daybreak_rules_follow_the_save_extension():
         assert rr.check(rid, own, curse) == []
         outside = min(rr._deep_pools()[0] - rr._pool(2020000))
         assert "pool" in codes((rid, [outside, *own[1:]], curse))
+        # One effect under two ids (sorceries and incantations merged)
+        assert rr.same_effects(6611300) == (6611200, 6611300)
     assert rr.relic_kind(2005200) == "unknown"
+    assert rr.same_effects(6611300) == (6611300,)
+    # Base game: only the fixed ids (Grand Tranquil Scene holds 7001409; 7001402
+    # has the same name)
+    tranquil = (1750, [7032200, 7240000, 7001402], [E, E, E])
+    assert "fixed" in codes(tranquil)
+    with mod_data.using(mod_data.DAYBREAK):
+        assert codes(tranquil) == {"fixed"}
+        assert rr.relic_status(*tranquil) == "kept"

@@ -63,6 +63,14 @@ def _backup_and_save(nr_save, save_path: Path, op: str) -> None:
     nr_save.write_file(save_path)
 
 
+def _set_icon(label: ctk.CTkLabel, image: ctk.CTkImage | None) -> None:
+    """Show image on label. For None the shown picture is removed, which
+    CTkLabel.configure(image=None) alone leaves in place."""
+    label.configure(image=image)
+    if image is None:
+        label._label.configure(image="")
+
+
 def _fmt_effect(effect_id: int) -> str:
     from er_save_manager.games.NR.item_db import effect_name
 
@@ -984,7 +992,8 @@ class NREditorTab:
         the relic header, effect texts and icons from the panel's values."""
         from er_save_manager.games.NR.item_db import get_relic
         from er_save_manager.games.NR.relic_rules import (
-            fixed_effects,
+            canonical,
+            fixed_rows,
             needs_curse,
             relic_kind,
             slot_count,
@@ -1009,8 +1018,9 @@ class NREditorTab:
             row.pack(fill="x", pady=3)
 
         row_info = get_relic(relic_id) if relic_id >= 0 else None
-        pane["icon"].configure(
-            image=self._icon_image("relic", relic_id, 72) if relic_id >= 0 else None
+        _set_icon(
+            pane["icon"],
+            self._icon_image("relic", relic_id, 72) if relic_id >= 0 else None,
         )
         if relic_id < 0:
             (
@@ -1032,12 +1042,12 @@ class NREditorTab:
         # A fixed relic's effects are set for it; the buttons only open when
         # the stored effects differ, so wrong ones can be cleared.
         locked = kind == "fixed" and sorted(
-            e for e in effects if e != _EMPTY_EFFECT
-        ) == (sorted(fixed_effects(relic_id)))
+            zip(*canonical(effects, curses), strict=True)
+        ) == sorted(zip(*fixed_rows(relic_id), strict=True))
         for j in range(3):
             elabels[j].configure(text=_fmt_effect(effects[j]))
-            pane["effect_icons"][j].configure(
-                image=self._icon_image("effect", effects[j], 26)
+            _set_icon(
+                pane["effect_icons"][j], self._icon_image("effect", effects[j], 26)
             )
             ebtns[j].configure(state="disabled" if locked else "normal")
             lbl_c, btn_c, curse_line = cwidgets[j]
@@ -1067,8 +1077,8 @@ class NREditorTab:
                     text=f"Curse{' (required)' if missing else ''}: "
                     f"{_fmt_effect(curses[j])}"
                 )
-                pane["curse_icons"][j].configure(
-                    image=self._icon_image("effect", curses[j], 20)
+                _set_icon(
+                    pane["curse_icons"][j], self._icon_image("effect", curses[j], 20)
                 )
                 curse_line.pack(fill="x", padx=(44, 8), pady=(0, 6))
             else:
@@ -1230,11 +1240,23 @@ class NREditorTab:
         self, title: str, items: list[tuple[int, str]], current: int
     ) -> _PickerDialog:
         """Effect or curse picker with the effect icons, wide enough for the
-        longest effect names."""
+        longest effect names. Ids of one effect (relic_rules.same_effects)
+        are listed once, as current when it is one of them."""
         from er_save_manager.games.NR.icons import effect_icon
+        from er_save_manager.games.NR.relic_rules import same_effects
 
+        listed = {e for e, _ in items}
+        shown, kept = set(), []
+        for e, name in items:
+            group = same_effects(e)
+            if group[0] in shown:
+                continue
+            if current in group and current in listed and e != current:
+                continue
+            shown.add(group[0])
+            kept.append((e, name))
         return _PickerDialog(
-            self.parent, title, items, current, icon=effect_icon, width=780
+            self.parent, title, kept, current, icon=effect_icon, width=780
         )
 
     # Edit panel pickers
@@ -2131,7 +2153,7 @@ class NREditorTab:
         self._lo_kind = None
         self._lo_target = None
         self._lo_relics = [0] * 6
-        self._lo_icon.configure(image=None)
+        _set_icon(self._lo_icon, None)
         self._lo_target_label.configure(text="No chalice selected")
         self._lo_kind_label.configure(text="Select a chalice or preset in the grid.")
         self._lo_name_row.pack_forget()
@@ -2160,7 +2182,7 @@ class NREditorTab:
         self._lo_target = target
         self._lo_relics = list(target.relics)
         vid = target.vessel_id
-        self._lo_icon.configure(image=self._icon_image("vessel", vid, 72))
+        _set_icon(self._lo_icon, self._icon_image("vessel", vid, 72))
         hero = self._lo_hero_var.get()
         if self._lo_kind == "preset":
             self._lo_target_label.configure(text=target.name or "(unnamed)")
@@ -2213,18 +2235,16 @@ class NREditorTab:
             rs = slot.relic_states.get(ga) if slot is not None and ga else None
             problem = ""
             if not ga:
-                w["icon"].configure(image=None)
+                _set_icon(w["icon"], None)
                 w["name"].configure(text="Empty")
                 w["effects"].configure(text="")
             elif rs is None:
-                w["icon"].configure(image=None)
+                _set_icon(w["icon"], None)
                 w["name"].configure(text=f"Missing relic 0x{ga:08X}")
                 w["effects"].configure(text="")
                 problem = "This relic is not in the inventory."
             else:
-                w["icon"].configure(
-                    image=self._icon_image("relic", rs.real_item_id, 48)
-                )
+                _set_icon(w["icon"], self._icon_image("relic", rs.real_item_id, 48))
                 w["name"].configure(text=relic_name(rs.real_item_id))
                 w["effects"].configure(text="\n".join(self._relic_effect_lines(rs)))
                 err = vessel_slot_error(vid, i, rs.real_item_id)
