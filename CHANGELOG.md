@@ -3,6 +3,16 @@
 > A comprehensive changelog for the Elden Ring Save Manager application.
 > All notable changes to this project are documented here.
 
+## 📦 Release 2.9.1
+**Released:** December 22, 2026
+
+
+### 🔧 Bug Fixes
+
+- NR: Daybreak relic pickers, beta relic checks and cleared icons (#557) ([e4f8484](https://github.com/Hapfel1/er-save-manager/commit/e4f84848f96756cb6d5d14941a12d87480bfd460))
+
+
+---
 ## 📦 Release 2.9.0
 **Released:** December 2026
 
