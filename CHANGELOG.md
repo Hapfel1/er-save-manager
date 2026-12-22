@@ -9,21 +9,16 @@
 
 ### ✨ New Features
 
-- Nightreign: Daybreak mod saves (.db2): Auto-Find lists them with a gold badge, and the Relics tab uses the mod's relic types, effects, icons and roll rules; copying to another extension warns or blocks when Daybreak relics would stop working (#552)
+- Nightreign: Support for Daybreak saves (.db2), with the mod's relics, effects and icons (#552)
 
-- Nightreign: Relics the game cannot roll are marked in the Relics grid, with the broken rules on hover and in the detail pane; the Save Inspector reports and removes them in every save, and relics can only be edited into valid ones (#552)
+- Nightreign: Invalid relics are marked in the Relics tab, and hovering one shows what is wrong. The Save Inspector removes relics the game cannot roll, and an edit has to leave the relic valid (#552)
 
 
 ### 🔧 Bug Fixes
 
-- DS3, ER: Base max HP, FP and stamina count what equipped items add, such as Prisoner's Chain or Radagon's Soreseal; the DS3 Inspector no longer flags these characters, and equipment changes update the stored values (#551)
+- DS3, ER: Max HP, FP and stamina include bonuses from equipped items such as Prisoner's Chain or Radagon's Soreseal. The DS3 Inspector flagged these characters as wrong (#551)
 
-- DS3: Save folders named with the hex SteamID are read, so a save from another account offers the SteamID patch (#547)
-
-
-### 🎨 User Interface
-
-- General: The info, error and heart symbols are drawn, so they look the same on every system (#553)
+- DS3: Saves from another Steam account get the SteamID patch offer again; their folder names were not read (#547)
 
 
 ---

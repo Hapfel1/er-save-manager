@@ -41,7 +41,7 @@ A save file editor, backup manager and corruption fixer for Elden Ring, with com
 - **Backup Manager and SteamID Patcher for**: Elden Ring, Elden Ring Nightreign, Armored Core 6, Sekiro, Dark Souls III, Dark Souls II SotfS (Dark Souls Remastered: Backup Manager only, its saves hold no SteamID)
 - **DSR**: Stats Editing, Covenants, Equipment and Attunement, Appearance, Character Management, Save Fixer, Event Flags, Doors, Shortcuts, Item Pickup Respawn, Boss Revival, NPC Revival, Bonfire Lighting and Kindling, Bonfire Teleport, NG+, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, PS4 saves, Supports SeamlessCoop
 - **DS3**: Stats Editing, Equipment and Attunement, Appearance, Character Management, Save Fixer, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, Boss Revival, NPC Revival, Quest Progress, Bonfires and Bonfire Teleport, Gestures, NG+, Event Flags, PS4 saves, Supports Convergence, Cinders and SeamlessCoop
-- **Nightreign**: Relic spawning and editing with game icons and the game's roll rules, invalid relics marked and removed by the Save Inspector, Daybreak mod saves (`.db2`), Chalice Loadouts and Presets, Battle Records, Event Flags, Editing Murk and Sovereign Sigils, Character Management, Save Fixer, Supports decrypted PlayStation saves
+- **Nightreign**: Relic spawning and editing with game icons and the game's roll rules, invalid relic check, Daybreak saves (`.db2`), Chalice Loadouts and Presets, Battle Records, Event Flags, Editing Murk and Sovereign Sigils, Character Management, Save Fixer, Supports decrypted PlayStation saves
 - **DS2**: Stats Editing, Equipment and Attunement, Appearance, Item Spawning and Inventory Editing with Visual Item Picker and Visual Inventory Editor, Build Import from Souls Planner, Character Management, Save Fixer, Bonfire Editing and Teleport, Doors, Item Pickup Respawn, Event Flags, Boss Editing, NPC Revival, Quest Progress, PS4 saves, Supports SeamlessCoop
 - **Sekiro**: Character Management, Item Spawning and Inventory Editing with Visual Item Picker, Supports SeamlessCoop
 
@@ -317,8 +317,8 @@ Automatically detects issues with your game installation, your save file and any
 - Copy a relic to the spawner, JSON import/export of relics
 - Loadouts tab: chalice and preset icon grid per hero, one card per relic slot, custom presets, including modded and over-capacity loadouts
 - Records tab: every value of the Visual Codex Battle Record pages, expeditions and wins per Nightfarer, victories per Nightlord
-- Relic validation from the game's roll tables: spawning, importing or editing into relics the game cannot roll is refused; invalid relics are marked in the grid and the Save Inspector removes the ones the game cannot roll
-- Daybreak mod saves (`.db2`) with the mod's relics, effects, icons and roll rules
+- Relic checks against the game's roll tables: relics the game can't roll can't be spawned, imported or edited in. Invalid relics are marked in the grid, and the Save Inspector removes them
+- Daybreak saves (`.db2`), with the mod's relics, effects and icons
 - Editing Murk and Sovereign Sigils
 - Character Management
 - Save Fixer (checksums, leftover bytes from older relic spawns; wiped slots are reported and kept as stored)
@@ -375,7 +375,7 @@ Release builds include THIRD_PARTY_NOTICES.txt with the licences of the bundled 
 - [UXM Selective Unpack](https://github.com/Nordgaren/UXM-Selective-Unpack) archive keys and file name dictionaries, used to read DS3 game data for item, bonfire, boss, NPC and gesture data
 - Smithbox param definitions, icon layouts and community row names, used for DS3 and DS2 item and icon data
 - [cpypwn](https://github.com/cpypwn) for the Elden Ring Switch 2 save export to test switch 2 support
-- The Daybreak team (Gladius) for permission to use the Daybreak relic and effect icons
+- [Daybreak](https://www.nexusmods.com/eldenringnightreign/mods/578) mod team for the Daybreak relic and effect icons
 
 
 ### Community

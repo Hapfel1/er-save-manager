@@ -63,7 +63,7 @@
 
 ### :material-controller: Other FromSoftware Games
 
-- [Nightreign](user-guide/nightreign.md) - Relics and Loadouts tabs with game icons, relic checks against the game's roll rules with invalid relics marked and removed by the Save Inspector, Daybreak mod saves, battle records, event flags, Murk and Sovereign Sigils, character management
+- [Nightreign](user-guide/nightreign.md) - Relics and Loadouts tabs with game icons, relic checks against the game's roll rules, Daybreak saves, battle records, event flags, Murk and Sovereign Sigils, character management
 - [Dark Souls III](user-guide/dark-souls-3.md) - Stats, equipment and attunement, appearance, character management, boss and NPC revival, quest progress, item spawning, world state, bonfire teleport, event flags, PS4 saves
 - [Dark Souls Remastered](user-guide/dark-souls-remastered.md) - Stats, covenants, equipment and attunement, appearance, character management, event flags, doors, shortcuts, item pickup respawn, bonfire kindling and teleport, boss and NPC revival, quest progress, item spawning, PS4 saves
 - [Dark Souls II SotFS](user-guide/dark-souls-2.md) - Stats, equipment and attunement, appearance, item spawning, character management, bonfire editing and teleport, doors, item pickup respawn, event flags, boss and NPC editing, quest progress, PS4 saves
@@ -153,7 +153,7 @@ The Save File Fixer can detect and repair:
 - [souls_givifier](https://github.com/jtesta/souls_givifier) - DS2 AES encryption key
 - [Smithbox](https://github.com/vawser/Smithbox) - Param CSV exports, used to derive the DS2 param field layout
 - Elden Ring event flag, boss, gesture and summoning pool data from the Cheat Engine scripts by Dasaav and Sayuri
-- The Daybreak team (Gladius) - Daybreak relic and effect icons, used with permission
+- [Daybreak](https://www.nexusmods.com/eldenringnightreign/mods/578) mod team - Daybreak relic and effect icons
 
 ### Community
 
