@@ -1116,9 +1116,14 @@ class SaveManagerGUI:
         title_frame = ctk.CTkFrame(self.root, corner_radius=12)
         title_frame.grid(row=0, column=0, padx=12, pady=(12, 6), sticky="ew")
 
+        from er_save_manager.ui import symbols
+
+        heart = symbols.image(symbols.HEART, 11, "white")
         support_btn = ctk.CTkButton(
             title_frame,
-            text="☕ Support me",
+            text="Support me" if heart else "\u2665 Support me",
+            image=heart,
+            compound="left",
             command=self._open_kofi,
             width=100,
             height=32,
@@ -3206,9 +3211,13 @@ class SaveManagerGUI:
         ds.button_row(main_frame, [{"text": "Close", "command": dialog.destroy}])
         header = ctk.CTkFrame(main_frame, fg_color="transparent")
         header.pack(fill=ctk.X)
+        from er_save_manager.ui import symbols
+
+        info = symbols.image(symbols.INFO, 28, palette.PURPLE_TEXT)
         ctk.CTkLabel(
             header,
-            text="ℹ",
+            text="" if info else "ℹ",
+            image=info,
             font=("Inter", 30, "bold"),
             text_color=palette.PURPLE_TEXT,
         ).pack(side=ctk.LEFT, padx=(0, 10))

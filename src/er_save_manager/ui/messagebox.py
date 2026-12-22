@@ -77,11 +77,17 @@ class CTkMessageBox:
         button_frame.pack(side=tk.BOTTOM, fill=tk.X, pady=(16, 0))
 
         def build_content(container):
+            from er_save_manager.ui import symbols
+
+            symbol = icon_symbols.get(icon_type, "ℹ")
+            color = icon_colors.get(icon_type, icon_colors["info"])
+            img = symbols.image(symbol, 24, color) if symbol in symbols.DRAWN else None
             ctk.CTkLabel(
                 container,
-                text=icon_symbols.get(icon_type, "ℹ"),
+                text="" if img else symbol,
+                image=img,
                 font=("Inter SemiBold", 24),
-                text_color=icon_colors.get(icon_type, icon_colors["info"]),
+                text_color=color,
             ).pack(side=tk.LEFT, anchor="n", padx=(0, 12))
             ctk.CTkLabel(
                 container,
