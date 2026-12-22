@@ -27,8 +27,8 @@ Checked per game:
   NR        no bytes past the last BND4 entry (left by old relic spawns);
             entries zeroed out (only a copy of the file restores them);
             in a mod save (.db2 Daybreak), relics neither the mod's nor the
-            vanilla roll rules allow (the fix removes those breaking a rule
-            no version allows; pool and fixed-effect issues are only shown)
+            vanilla roll rules allow (the fix removes those with impossible
+            effect combinations; pool and fixed-effect issues are kept)
 """
 
 from __future__ import annotations
@@ -501,15 +501,16 @@ def _repair_ds2(path: Path, slot: int | None) -> None:
 # --- Nightreign --------------------------------------------------------------
 
 
-# Rule breaks no game or mod version allows. Pool, pairing and fixed-effect
-# issues and unknown effects depend on the version that rolled the relic.
+# Effect combinations no rule set allows. Pool, pairing and fixed-effect issues
+# and unknown effects depend on mod tables that change between releases, so
+# relics with only those are kept.
 _NR_HARD_ISSUES = frozenset({"compat", "duplicate", "count", "curse", "unobtainable"})
 
 
 def _nr_relic_problems(save, path: Path) -> dict[int, tuple[list[int], list[int]]]:
-    """Per slot of a mod save, (removable, version) relic handles: relics
+    """Per slot of a mod save, (removable, kept) relic handles: relics
     that neither the mod's nor the vanilla rules allow, split by whether a
-    rule no version allows is broken. Empty for a vanilla save. A relic the
+    hard rule is broken. Empty for a vanilla save. A relic the
     vanilla game can roll is fine: saves are copied from vanilla to the mod,
     and the mod keeps relics whose effects it no longer rolls."""
     from er_save_manager.games.NR import mod_data
@@ -535,21 +536,21 @@ def _nr_relic_problems(save, path: Path) -> dict[int, tuple[list[int], list[int]
                     relic_kind(rs.real_item_id) == "unknown"
                     or any(i.code in _NR_HARD_ISSUES for i in issues)
                 )
-        return "removable" if all(hard) else "version"
+        return "removable" if all(hard) else "kept"
 
     out = {}
     for i, slot in enumerate(save.slots):
         if slot.is_empty() or slot.is_unreadable:
             continue
-        removable, version = [], []
+        removable, kept = [], []
         for ga, rs in slot.relic_states.items():
             kind = verdict(rs)
             if kind == "removable":
                 removable.append(ga)
-            elif kind == "version":
-                version.append(ga)
-        if removable or version:
-            out[i] = (removable, version)
+            elif kind == "kept":
+                kept.append(ga)
+        if removable or kept:
+            out[i] = (removable, kept)
     return out
 
 
@@ -564,23 +565,13 @@ def _check_nr(path: Path) -> list[Issue]:
     save = NightreignSave.from_file(path)
     issues = []
     mod_name = mod_data.display_name(mod_data.mod_for_path(path))
-    for i, (removable, version) in _nr_relic_problems(save, path).items():
+    for i, (removable, _kept) in _nr_relic_problems(save, path).items():
         if removable:
             issues.append(
                 Issue(
-                    f"{_relics(len(removable))} break roll rules no version of "
-                    f"{mod_name} or the base game allows; the fix removes them",
+                    f"{_relics(len(removable))} with effect combinations "
+                    f"neither {mod_name} nor the base game can roll",
                     True,
-                    i,
-                )
-            )
-        if version:
-            issues.append(
-                Issue(
-                    f"{_relics(len(version))} that {mod_name} and the base game "
-                    "cannot roll now; an older version may have rolled them, "
-                    "so they are kept",
-                    False,
                     i,
                 )
             )
@@ -621,7 +612,7 @@ def _repair_nr(path: Path, slot: int | None) -> None:
     from er_save_manager.games.NR.relic_ops import remove_relic
 
     save = NightreignSave.from_file(path)
-    for i, (removable, _version) in _nr_relic_problems(save, path).items():
+    for i, (removable, _kept) in _nr_relic_problems(save, path).items():
         if _picked(i, slot):
             for ga in removable:
                 remove_relic(save.slots[i], ga)

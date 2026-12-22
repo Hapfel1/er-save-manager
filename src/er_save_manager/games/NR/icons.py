@@ -62,8 +62,8 @@ def _blob(blob_id: int | None) -> PILImage.Image | None:
 
 def _blob_id(kind: str, item_id: int, keys: dict[int, int]) -> int | None:
     """Blob of item_id under the active mod: a vanilla row sharing its art
-    ({kind}_icons) or vanilla art no vanilla row uses ({kind}_blobs). Icons
-    the mod draws itself are not shipped, so those rows show the placeholder."""
+    ({kind}_icons), or art no vanilla row uses ({kind}_blobs: vanilla atlas
+    icons and icons the mod adds). Rows with neither show the placeholder."""
     from er_save_manager.games.NR import mod_data
 
     overlay = mod_data.data()
