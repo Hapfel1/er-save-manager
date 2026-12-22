@@ -66,8 +66,15 @@ def header(parent, text, icon=None, icon_color=WARNING, font=TITLE):
     row = ctk.CTkFrame(parent, fg_color="transparent")
     row.pack(fill=tk.X)
     if icon:
+        from er_save_manager.ui import symbols
+
+        img = symbols.image(icon, 24, icon_color) if icon in symbols.DRAWN else None
         ctk.CTkLabel(
-            row, text=icon, font=("Inter SemiBold", 24), text_color=icon_color
+            row,
+            text="" if img else icon,
+            image=img,
+            font=("Inter SemiBold", 24),
+            text_color=icon_color,
         ).pack(side=tk.LEFT, padx=(0, 10))
     ctk.CTkLabel(row, text=text, font=font, anchor="w", justify=tk.LEFT).pack(
         side=tk.LEFT, fill=tk.X
