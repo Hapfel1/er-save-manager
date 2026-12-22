@@ -1239,19 +1239,23 @@ class NREditorTab:
         self, title: str, items: list[tuple[int, str]], current: int
     ) -> _PickerDialog:
         """Effect or curse picker with the effect icons, wide enough for the
-        longest effect names. Effects that share a name with another entry
-        (separate AttachEffectParam rows with the same text) get their ID
-        appended."""
-        from collections import Counter
-
+        longest effect names. Ids of one effect (relic_rules.same_effects)
+        are listed once, as current when it is one of them."""
         from er_save_manager.games.NR.icons import effect_icon
+        from er_save_manager.games.NR.relic_rules import same_effects
 
-        counts = Counter(name for _, name in items)
-        items = [
-            (e, f"{name} ({e})" if counts[name] > 1 else name) for e, name in items
-        ]
+        listed = {e for e, _ in items}
+        shown, kept = set(), []
+        for e, name in items:
+            group = same_effects(e)
+            if group[0] in shown:
+                continue
+            if current in group and current in listed and e != current:
+                continue
+            shown.add(group[0])
+            kept.append((e, name))
         return _PickerDialog(
-            self.parent, title, items, current, icon=effect_icon, width=780
+            self.parent, title, kept, current, icon=effect_icon, width=780
         )
 
     # Edit panel pickers

@@ -175,6 +175,15 @@ def _effect_info(effect_id: int) -> list[int] | None:
     return _load()["effects"].get(str(effect_id))
 
 
+def same_effects(effect_id: int) -> tuple[int, ...]:
+    """Ids the game treats as this one effect (same name, same rows, same
+    roll weights), effect_id included; a mod can give one effect several ids."""
+    for group in _load().get("same_effects", []):
+        if effect_id in group:
+            return tuple(group)
+    return (effect_id,)
+
+
 def canonical(effects: list[int], curses: list[int]) -> tuple[list[int], list[int]]:
     """Effects in the game's stored order, curses moved with their rows,
     empty rows last. Both lists come back with 3 entries."""

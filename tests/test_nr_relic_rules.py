@@ -152,4 +152,7 @@ def test_daybreak_rules_follow_the_save_extension():
         assert rr.check(rid, own, curse) == []
         outside = min(rr._deep_pools()[0] - rr._pool(2020000))
         assert "pool" in codes((rid, [outside, *own[1:]], curse))
+        # One effect under two ids (sorceries and incantations merged)
+        assert rr.same_effects(6611300) == (6611200, 6611300)
     assert rr.relic_kind(2005200) == "unknown"
+    assert rr.same_effects(6611300) == (6611300,)
