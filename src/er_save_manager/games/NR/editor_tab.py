@@ -992,7 +992,8 @@ class NREditorTab:
         the relic header, effect texts and icons from the panel's values."""
         from er_save_manager.games.NR.item_db import get_relic
         from er_save_manager.games.NR.relic_rules import (
-            matches_fixed,
+            canonical,
+            fixed_rows,
             needs_curse,
             relic_kind,
             slot_count,
@@ -1040,7 +1041,9 @@ class NREditorTab:
         )
         # A fixed relic's effects are set for it; the buttons only open when
         # the stored effects differ, so wrong ones can be cleared.
-        locked = kind == "fixed" and matches_fixed(relic_id, effects, curses)
+        locked = kind == "fixed" and sorted(
+            zip(*canonical(effects, curses), strict=True)
+        ) == sorted(zip(*fixed_rows(relic_id), strict=True))
         for j in range(3):
             elabels[j].configure(text=_fmt_effect(effects[j]))
             _set_icon(

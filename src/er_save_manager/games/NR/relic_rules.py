@@ -14,9 +14,10 @@ can roll:
   relics name their own slot tables (subsets of the deep pools); their
   effects must also be assignable one-to-one to those slots. A fixed deep
   relic (mod data) carries the single curse of each slot's curse table.
-  A fixed relic whose rows match the fixed ones by effect and curse name
-  also passes: other game or mod versions gave it the same effect under
-  another id.
+  Under a mod's rules a fixed relic whose rows match the fixed ones only by
+  effect and curse name gets a "fixed" issue that is not hard: older mod
+  versions (the Daybreak beta) gave it effects of the same name under
+  other ids, some with other values, so it is marked but never removed.
   All relics: no effect twice, and no two effects that share a
   compatibilityId (AttachEffectParam). Hero-specific effects all share one,
   so a relic holds at most one of them.
@@ -302,10 +303,19 @@ def _assignable(effects: list[int], pools: list[frozenset[int]]) -> bool:
     )
 
 
-def matches_fixed(real_item_id: int, effects: list[int], curses: list[int]) -> bool:
-    """Whether the (effect, curse) rows of a fixed relic carry the names of
-    its fixed rows (same ids included)."""
+def _matches_fixed(real_item_id: int, effects: list[int], curses: list[int]) -> bool:
+    """Whether the (effect, curse) rows of a fixed relic are its fixed rows;
+    under a mod's rules, rows with the same names also count."""
+    from er_save_manager.games.NR import mod_data
     from er_save_manager.games.NR.item_db import _display_name, get_effect
+
+    effects, curses = canonical(effects, curses)
+    fixed = fixed_rows(real_item_id)
+    rows = sorted(zip(effects, curses, strict=True))
+    if rows == sorted(zip(*fixed, strict=True)):
+        return True
+    if mod_data.active() is None:
+        return False
 
     def name(e: int) -> str:
         """Display name; the id for an effect without one, which then only
@@ -315,9 +325,8 @@ def matches_fixed(real_item_id: int, effects: list[int], curses: list[int]) -> b
         row = get_effect(e)
         return _display_name(row["name"]) if row and row["name"] else str(e)
 
-    effects, curses = canonical(effects, curses)
-    have = [(name(e), name(c)) for e, c in zip(effects, curses, strict=True)]
-    want = [(name(e), name(c)) for e, c in zip(*fixed_rows(real_item_id), strict=True)]
+    have = [(name(e), name(c)) for e, c in rows]
+    want = [(name(e), name(c)) for e, c in zip(*fixed, strict=True)]
     return sorted(have) == sorted(want)
 
 
@@ -338,8 +347,22 @@ def check(real_item_id: int, effects: list[int], curses: list[int]) -> list[Issu
         ]
 
     effects, curses = canonical(effects, curses)
-    if kind == "fixed" and matches_fixed(real_item_id, effects, curses):
-        return []
+    if (
+        kind == "fixed"
+        and sorted(zip(effects, curses, strict=True))
+        != sorted(zip(*fixed_rows(real_item_id), strict=True))
+        and _matches_fixed(real_item_id, effects, curses)
+    ):
+        from er_save_manager.games.NR import mod_data
+
+        return [
+            Issue(
+                "fixed",
+                f"{relic_name(real_item_id)} holds its effects under other ids "
+                f"of the same name, as older {mod_data.display_name(mod_data.active())} "
+                "versions gave it.",
+            )
+        ]
     filled = [e for e in effects if e != _EMPTY]
     cursed = [c for c in curses if c != _EMPTY]
     unknown = [e for e in filled + cursed if _effect_info(e) is None]
