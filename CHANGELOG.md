@@ -3,6 +3,25 @@
 > A comprehensive changelog for the Elden Ring Save Manager application.
 > All notable changes to this project are documented here.
 
+## 📦 Release 2.9.0
+**Released:** December 2026
+
+
+### ✨ New Features
+
+- Nightreign: Support for Daybreak saves (.db2), with the mod's relics, effects and icons (#552)
+
+- Nightreign: Invalid relics are marked in the Relics tab, and hovering one shows what is wrong. The Save Inspector removes relics the game cannot roll, and an edit has to leave the relic valid (#552)
+
+
+### 🔧 Bug Fixes
+
+- DS3, ER: Max HP, FP and stamina include bonuses from equipped items such as Prisoner's Chain or Radagon's Soreseal. The DS3 Inspector flagged these characters as wrong (#551)
+
+- DS3: Saves from another Steam account get the SteamID patch offer again; their folder names were not read (#547)
+
+
+---
 ## 📦 Release 2.8.0
 **Released:** December 2026
 

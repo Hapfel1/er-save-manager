@@ -19,6 +19,10 @@ Nightreign support uses these tabs:
 
 Nightreign saves are AES-encrypted BND4 containers; the parser decrypts each slot before reading and re-encrypts on write, using the original IV. Decrypted PlayStation `memory.dat` saves are supported as well.
 
+### Daybreak
+
+Saves of the [Daybreak](https://www.nexusmods.com/eldenringnightreign/mods/578) mod use the `.db2` extension; Auto-Find lists them with a **Daybreak** tag. For these saves the Relics tab uses Daybreak's relics, effects and icons. A relic counts as valid if Daybreak or the base game can roll it.
+
 ---
 
 ## Selecting a Character and Applying Changes
@@ -32,6 +36,8 @@ Character Editor, Records, Event Flags and loadout slot edits are staged until t
 ## Save Inspector
 
 Lists every character as a card with slot, Murk, play time, Sovereign Sigils and relic count, and a status on the right: **OK**, or the number of issues detected (hover for the list). Select a character and click **View All Issues** to list its issues and those of the save file; **Fix All Issues** repairs the fixable ones for that character and the save file after a backup, and leaves the other characters as stored. **Edit Character** opens the selected character in the editor tabs.
+
+**Relics the game cannot roll** are listed as an issue. In a Daybreak save, that means neither Daybreak nor the base game can roll them. **Fix All Issues** removes them.
 
 A slot whose data is all zero bytes is listed as **Wiped slot** (and as **(wiped)** in the Character bar). Its data is not in the file, so it is reported as not fixable and kept as stored on every write; only an older copy of the save restores it.
 
@@ -58,7 +64,9 @@ The character's relics as an icon grid, with a color and **Deep** filter and a s
 - **Item Gib** (top bar) opens Relics in new-relic mode.
 - **JSON** exports the character's relics or imports a list of relics.
 
-**Roll rules**: relics are checked against the game's own roll tables. Each effect slot has its own effect pool, no effect appears twice, a relic holds at most one hero-specific effect, and on deep relics an effect from the curse pool carries a curse while other effects carry none. The pickers mark which effects and curses fit each slot. Spawning or importing a relic the game cannot roll is refused. Editing a relic into an unrollable one is refused as well; issues the relic already had before the edit, or unknown effects from mod data, only ask for confirmation, since the relic may come from an older game version. Effects are stored in the game's own order.
+**Roll rules**: relics are checked against the game's own roll tables. Each effect slot has its own effect pool, no effect appears twice, a relic holds at most one hero-specific effect, and on deep relics an effect from the curse pool carries a curse while other effects carry none. The pickers mark which effects and curses fit each slot. You can't spawn or import a relic the game can't roll, and an edit has to leave the relic valid.
+
+**Invalid relics** get a colored outline and corner flag in the grid. Red means the game can't roll the relic, and the Inspector fix removes it. Orange means a smaller rule is broken, such as an effect outside its slot's pool; the Inspector keeps these. Hover a marked relic to see what is wrong. Select it to see the broken rules and the effects they apply to; **Fix in Inspector** opens the Save Inspector for red relics. Effects are stored in the game's own order.
 
 ---
 
