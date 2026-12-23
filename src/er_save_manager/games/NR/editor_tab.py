@@ -793,6 +793,9 @@ class NREditorTab:
             primary=False,
             width=120,
         ).pack(side="right", padx=(0, 8))
+        ds.button(
+            top, "Check Roll...", self._open_roll_check, primary=False, width=110
+        ).pack(side="right", padx=(0, 8))
         # No textvariable: CTkEntry hides the placeholder while one is set
         self._relic_search = ctk.CTkEntry(
             top, placeholder_text="Search name or effect", width=240
@@ -1319,7 +1322,11 @@ class NREditorTab:
             curse_vars[j].set(str(curses[j]))
 
     def _effect_picker(
-        self, title: str, items: list[tuple[int, str]], current: int
+        self,
+        title: str,
+        items: list[tuple[int, str]],
+        current: int,
+        parent=None,
     ) -> _PickerDialog:
         """Effect or curse picker with the effect icons, wide enough for the
         longest effect names. Ids of one effect (relic_rules.same_effects)
@@ -1338,8 +1345,49 @@ class NREditorTab:
             shown.add(group[0])
             kept.append((e, name))
         return _PickerDialog(
-            self.parent, title, kept, current, icon=effect_icon, width=780
+            parent or self.parent, title, kept, current, icon=effect_icon, width=780
         )
+
+    # Check Roll
+
+    def _open_roll_check(self) -> None:
+        from er_save_manager.games.NR.roll_check_dialog import RollCheckDialog
+
+        def pick_relic(parent, current: int) -> int | None:
+            return _RelicTypePicker(parent, self._relic_picker_items(), current).result
+
+        def pick_effect(parent, title: str, deep: bool, current: int) -> int | None:
+            opts = self._deep_effect_opts if deep else self._normal_effect_opts
+            items = [(_EMPTY_EFFECT, "(empty)"), *opts]
+            return self._effect_picker(title, items, current, parent).result
+
+        def pick_curse(parent, title: str, current: int) -> int | None:
+            items = [(_EMPTY_EFFECT, "(empty)"), *self._curse_opts]
+            return self._effect_picker(title, items, current, parent).result
+
+        RollCheckDialog(
+            self.parent,
+            pick_relic,
+            pick_effect,
+            pick_curse,
+            self._spawn_from_check,
+            self._icon_image,
+        )
+
+    def _spawn_from_check(
+        self, relic_id: int, effects: list[int], curses: list[int]
+    ) -> None:
+        """New Relic pane filled with a relic type and rows from Check Roll."""
+        from er_save_manager.games.NR.item_db import relic_name
+
+        self._show_relic_pane("spawn")
+        self._spawn_relic_id.set(relic_id)
+        self._spawn_relic_label.configure(text=relic_name(relic_id))
+        for j in range(3):
+            self._spawn_effect_vars[j].set(str(effects[j]))
+            self._spawn_effect_labels[j].configure(text=_fmt_effect(effects[j]))
+            self._spawn_curse_vars[j].set(str(curses[j]))
+        self._refresh_rows("spawn")
 
     # Edit panel pickers
 
