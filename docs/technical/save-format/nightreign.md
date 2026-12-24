@@ -59,6 +59,7 @@ Everything after the item states is relative to where they end (call it S):
 - S + 0x94: name, UTF-16LE, max 16 chars
 - name - 64: Sigs (Marks of Night), u32
 - name + 52: Murk, u32
+- name + 0x50: online character id, u32. The server keeps one Deep of Night rank per id and account. 0 until the first online login, then the server writes the next free id; it also replaces an id the account never had. Two slots with the same id share a rank.
 - name + 0x5B8: u32 count, then 3065 inventory entries of 14 bytes: u32 handle, u32 amount, u32 acquisition id, u8 favorite, u8 new
 - entries end (E) + 0x6A: next acquisition id, always max(acquisition id) + 1
 - E + 0x21A: chalice / relic loadout chunk

@@ -8,6 +8,11 @@ the entry buffer, then the slot is re-parsed so its cached offsets match the
 new content. Each character slot carries its own copy of the owner SteamID
 (the global entry 10 holds the other); PC stores the account SteamID, PS
 stores 0. Transfer and import rewrite it to match the target save.
+
+The online character id travels with the slot data. Two slots with one id
+share a Deep of Night rank, so copy, transfer and import set it to 0 (the
+server hands out a new id at the next online login) or, with keep_rank, to
+the id of the character they overwrite.
 """
 
 from __future__ import annotations
@@ -52,6 +57,21 @@ def _sync_slot_steam_id(save: NightreignSave, slot_index: int) -> None:
         slot.steam_id = save.profile.steam_id
 
 
+def _kept_character_id(save: NightreignSave, slot_index: int) -> int:
+    """Id of the character in slot_index, or 0 when the slot is empty or
+    another slot of the save holds the same id."""
+    slot = save.slots[slot_index]
+    if slot.is_empty():
+        return 0
+    cid = slot.character_id
+    if cid == 0xFFFFFFFF:
+        return 0
+    for i, other in enumerate(save.slots):
+        if i != slot_index and not other.is_empty() and other.character_id == cid:
+            return 0
+    return cid
+
+
 def _global(save: NightreignSave) -> bytearray:
     return save.entries[CHARACTER_SLOTS].decrypted
 
@@ -88,7 +108,9 @@ def sync_summary_play_time(save: NightreignSave, slot_index: int) -> None:
     struct.pack_into("<I", _global(save), start, seconds)
 
 
-def copy_slot(save: NightreignSave, from_slot: int, to_slot: int) -> None:
+def copy_slot(
+    save: NightreignSave, from_slot: int, to_slot: int, keep_rank: bool = False
+) -> None:
     """Copy a character from one slot to another in the same save."""
     _check_bounds(from_slot)
     _check_bounds(to_slot)
@@ -97,6 +119,7 @@ def copy_slot(save: NightreignSave, from_slot: int, to_slot: int) -> None:
 
     if save.slots[from_slot].is_empty():
         raise ValueError(f"Slot {from_slot} is empty")
+    character_id = _kept_character_id(save, to_slot) if keep_rank else 0
 
     src_entry = save.entries[from_slot]
     dst_entry = save.entries[to_slot]
@@ -106,6 +129,7 @@ def copy_slot(save: NightreignSave, from_slot: int, to_slot: int) -> None:
 
     dst_entry.decrypted[:] = data
     save.slots[to_slot] = _parse_slot(dst_entry.decrypted, to_slot)
+    save.slots[to_slot].character_id = character_id
     g = _global(save)
     g[_summary_span(to_slot)] = g[_summary_span(from_slot)]
     _set_in_use(save, to_slot, True)
@@ -160,6 +184,7 @@ def transfer_slot(
     from_slot: int,
     target_save: NightreignSave,
     to_slot: int,
+    keep_rank: bool = False,
 ) -> None:
     """Transfer a character to another save file."""
     _check_bounds(from_slot)
@@ -167,6 +192,7 @@ def transfer_slot(
 
     if source_save.slots[from_slot].is_empty():
         raise ValueError(f"Slot {from_slot} is empty")
+    character_id = _kept_character_id(target_save, to_slot) if keep_rank else 0
 
     src_entry = source_save.entries[from_slot]
     dst_entry = target_save.entries[to_slot]
@@ -176,6 +202,7 @@ def transfer_slot(
 
     dst_entry.decrypted[:] = data
     target_save.slots[to_slot] = _parse_slot(dst_entry.decrypted, to_slot)
+    target_save.slots[to_slot].character_id = character_id
     _sync_slot_steam_id(target_save, to_slot)
     _global(target_save)[_summary_span(to_slot)] = _global(source_save)[
         _summary_span(from_slot)
@@ -241,14 +268,19 @@ def read_character_file(input_path: str | Path, slot_size: int) -> bytes:
 
 
 def import_character(
-    save: NightreignSave, slot_index: int, input_path: str | Path
+    save: NightreignSave,
+    slot_index: int,
+    input_path: str | Path,
+    keep_rank: bool = False,
 ) -> str:
     """Import a character from a .nrc file into a slot. Returns the player name."""
     _check_bounds(slot_index)
     entry = save.entries[slot_index]
     data = read_character_file(input_path, len(entry.decrypted))
+    character_id = _kept_character_id(save, slot_index) if keep_rank else 0
     entry.decrypted[:] = data
     save.slots[slot_index] = _parse_slot(entry.decrypted, slot_index)
+    save.slots[slot_index].character_id = character_id
     _sync_slot_steam_id(save, slot_index)
     _sync_summary_name(save, slot_index)
     _set_in_use(save, slot_index, True)
