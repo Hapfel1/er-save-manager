@@ -46,3 +46,7 @@ def test_daybreak_icons():
         assert relic_icon(11015).size == (128, 128)
         assert effect_icon(320911).size == (80, 80)
         assert relic_icon(10004).size == (128, 128)
+        # Hexer's Sangraal replaces the Sacred Erdtree Grail art
+        sangraal = vessel_icon(19000)
+    assert sangraal.size == (128, 128)
+    assert sangraal is not vessel_icon(19000)

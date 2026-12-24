@@ -72,7 +72,7 @@ def _blob_id(kind: str, item_id: int, keys: dict[int, int]) -> int | None:
     blob = overlay.get(f"{kind}_blobs", {}).get(str(item_id))
     if blob is not None:
         return blob
-    return keys.get(overlay[f"{kind}_icons"].get(str(item_id), item_id))
+    return keys.get(overlay.get(f"{kind}_icons", {}).get(str(item_id), item_id))
 
 
 def relic_icon(real_item_id: int) -> PILImage.Image | None:
@@ -93,4 +93,4 @@ def vessel_icon(vessel_id: int) -> PILImage.Image | None:
     """Icon of a chalice, or None when the game has none for it."""
     if not _ensure_loaded():
         return None
-    return _blob(_vessel_keys.get(vessel_id))
+    return _blob(_blob_id("vessel", vessel_id, _vessel_keys))
