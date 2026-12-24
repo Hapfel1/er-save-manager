@@ -28,6 +28,7 @@ from er_save_manager.ui.pending import (
 )
 from er_save_manager.ui.scrollable_frame import ScrollableFrame
 
+from .parser import LEGACY_HINT
 from .records import (
     DEPTHS_ALL,
     DEPTHS_BEST,
@@ -44,6 +45,10 @@ _PLAY_TIME = "play_time"
 _NO_RECORDS = (
     "The records of this slot could not be located: its data does not match "
     "the layout the editor expects."
+)
+_LEGACY_RECORDS = (
+    "This character uses an older save layout (version {version}). Its records "
+    "are not shown. {hint}"
 )
 _ENTRY_WIDTH = 130
 
@@ -292,6 +297,13 @@ class NRRecordsTab:
             if clear:
                 self._locked.pack_forget()
             else:
+                legacy = slot is not None and slot.is_legacy
+                self._locked.configure(
+                    text=_LEGACY_RECORDS.format(version=slot.version, hint=LEGACY_HINT)
+                    if legacy
+                    else _NO_RECORDS,
+                    text_color=ds.INFO if legacy else ds.ERROR,
+                )
                 self._locked.pack(
                     fill="x", padx=8, pady=(0, 8), before=self._first_card
                 )

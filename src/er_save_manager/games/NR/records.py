@@ -225,8 +225,9 @@ def _read_nightlords(dec: bytearray, table: int) -> list[NightlordRecord]:
 
 
 def read_records(slot: NightreignSlot) -> SlotRecords | None:
-    """Records of a slot, or None for a slot without a parsed loadout chunk."""
-    if slot.loadout is None:
+    """Records of a slot, or None for a slot without a parsed loadout chunk
+    or with an older layout, whose records block is not mapped."""
+    if slot.loadout is None or slot.is_legacy:
         return None
     dec = slot.decrypted
     end = slot.loadout.offset + 8 + slot.loadout.chunk_size

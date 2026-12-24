@@ -32,6 +32,7 @@ def _slot(heroes: int = 10) -> SimpleNamespace:
     return SimpleNamespace(
         decrypted=dec,
         loadout=SimpleNamespace(offset=LOADOUT_OFFSET, chunk_size=CHUNK_SIZE),
+        is_legacy=False,
     )
 
 

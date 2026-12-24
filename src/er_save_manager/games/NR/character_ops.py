@@ -65,6 +65,13 @@ def _set_in_use(save: NightreignSave, slot_index: int, in_use: bool) -> None:
     _global(save)[_E10_SLOT_IN_USE + slot_index] = 1 if in_use else 0
 
 
+def summary_name(save: NightreignSave, slot_index: int) -> str:
+    """Name in the slot's load-screen summary."""
+    start = _summary_span(slot_index).start
+    raw = bytes(_global(save)[start : start + _SUMMARY_NAME_SIZE])
+    return raw.decode("utf-16-le", errors="ignore").split("\x00", 1)[0]
+
+
 def _sync_summary_name(save: NightreignSave, slot_index: int) -> None:
     """Write the slot's player name into its load-screen summary."""
     name = save.slots[slot_index].player_name.encode("utf-16-le")
