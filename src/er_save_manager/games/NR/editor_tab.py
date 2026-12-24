@@ -219,6 +219,80 @@ def _relic_filter_match(real_item_id: int, choice: str) -> bool:
     )
 
 
+# Sort label -> (key, descending)
+_SORTS = {
+    "Name (A-Z)": ("name", False),
+    "Name (Z-A)": ("name", True),
+    "Acquisition (Oldest First)": ("acquired", False),
+    "Acquisition (Newest First)": ("acquired", True),
+    "Color (Burning First)": ("color", False),
+    "Color (Tranquil First)": ("color", True),
+    "Favorites First": ("favorite", False),
+    "Favorites Last": ("favorite", True),
+}
+
+
+def _sorted_relics(relics, sort: str, items: dict) -> list:
+    """relics (RelicState) in the order of a _SORTS label; items maps a relic
+    handle to its inventory entry. Ties stay in A-Z name order."""
+    from er_save_manager.games.NR.item_db import get_relic, relic_name
+
+    def color(rs) -> int:
+        row = get_relic(rs.real_item_id)
+        return row["color"] if row and row["color"] in range(4) else 4
+
+    def entry(rs):
+        return items.get(rs.ga_handle)
+
+    keys = {
+        "acquired": lambda rs: entry(rs).acquisition_id if entry(rs) else 0,
+        "color": color,
+        "favorite": lambda rs: not (entry(rs) and entry(rs).is_favorite),
+    }
+    key, descending = _SORTS.get(sort, ("name", False))
+    by_name = sorted(relics, key=lambda rs: relic_name(rs.real_item_id))
+    if key == "name":
+        return by_name[::-1] if descending else by_name
+    # sort is stable with reverse=True, so ties keep the name order
+    return sorted(by_name, key=keys[key], reverse=descending)
+
+
+def _sort_combo(parent, on_change: Callable[[], None]) -> ctk.CTkComboBox:
+    """Sort label and dropdown, packed from the right of parent."""
+    from er_save_manager.ui.utils import patch_combo_scroll
+
+    combo = ctk.CTkComboBox(
+        parent,
+        values=list(_SORTS),
+        state="readonly",
+        width=220,
+        command=lambda _v: on_change(),
+    )
+    combo.set(next(iter(_SORTS)))
+    combo.pack(side="right")
+    patch_combo_scroll(combo)
+    ctk.CTkLabel(parent, text="Sort:").pack(side="right", padx=(0, 8))
+    return combo
+
+
+def _equipped_by(slot, skip=None) -> dict[int, set[int]]:
+    """Relic handle -> hero types whose chalices or presets hold it, leaving
+    out the chalice or preset skip. Modded hero vessels count as hero 0."""
+    equipped: dict[int, set[int]] = {}
+    holders = [
+        (hero.hero_type, t)
+        for hero in slot.heroes.values()
+        for t in (*hero.vessels, *hero.presets)
+    ] + [(0, v) for v in slot.unassigned_vessels]
+    for hero_type, t in holders:
+        if t is skip:
+            continue
+        for ga in t.relics:
+            if ga:
+                equipped.setdefault(ga, set()).add(hero_type)
+    return equipped
+
+
 class _RelicTypePicker(ctk.CTkToplevel):
     """Modal icon grid for picking a relic type."""
 
@@ -379,6 +453,7 @@ class _SlotRelicPicker(ctk.CTkToplevel):
         equipped: dict[int, set[int]] | None = None,
         hero: int = 0,
         hero_name: str = "",
+        items: dict | None = None,
     ):
         super().__init__(parent)
         from er_save_manager.games.NR.item_db import relic_name
@@ -392,7 +467,9 @@ class _SlotRelicPicker(ctk.CTkToplevel):
 
         self.result: int | None = None
         self._tips: dict[int, str] = {}
-        entries = []
+        self._relics = relics
+        self._items = items or {}
+        entries = {}
         for rs in relics:
             name = relic_name(rs.real_item_id)
             lines = effect_lines(rs)
@@ -400,13 +477,11 @@ class _SlotRelicPicker(ctk.CTkToplevel):
             # Relics of one name differ by effects; the tile lists them, the
             # curses are in the tooltip
             shown = [_clip(ln, 34) for ln in lines if not ln.startswith(" ")]
-            entries.append(
-                GridEntry(
-                    rs.ga_handle,
-                    "\n".join([name, *shown]),
-                    " ".join([name, *lines]).lower(),
-                    lambda r=rs.real_item_id: _relic_grid_icon(r),
-                )
+            entries[rs.ga_handle] = GridEntry(
+                rs.ga_handle,
+                "\n".join([name, *shown]),
+                " ".join([name, *lines]).lower(),
+                lambda r=rs.real_item_id: _relic_grid_icon(r),
             )
 
         main = ctk.CTkFrame(self, fg_color="transparent")
@@ -439,6 +514,24 @@ class _SlotRelicPicker(ctk.CTkToplevel):
         self._entries = entries
         self._equipped = equipped or {}
         self._hero = hero
+        # Universal slots take every color; a color filter only for those
+        colors = [
+            c
+            for c in _RELIC_COLORS
+            if any(_relic_filter_match(rs.real_item_id, c) for rs in relics)
+        ]
+        self._color = None
+        if len(colors) > 1:
+            color_row = ctk.CTkFrame(main, fg_color="transparent")
+            color_row.pack(fill="x", pady=(0, 8))
+            ctk.CTkLabel(color_row, text="Color:").pack(side="left", padx=(0, 8))
+            self._color = ctk.CTkSegmentedButton(
+                color_row,
+                values=["All", *colors],
+                command=self._on_equip_filter,
+            )
+            self._color.set("All")
+            self._color.pack(side="left")
         equip_row = ctk.CTkFrame(main, fg_color="transparent")
         equip_row.pack(fill="x", pady=(0, 8))
         ctk.CTkLabel(equip_row, text="Equipped:").pack(side="left", padx=(0, 8))
@@ -453,6 +546,14 @@ class _SlotRelicPicker(ctk.CTkToplevel):
         )
         self._equip.set(self._equip_labels[_EQUIP_ALL])
         self._equip.pack(side="left")
+        self._sort = _sort_combo(equip_row, lambda: self._on_equip_filter(""))
+        self._fav_only = tk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            equip_row,
+            text="Favorites only",
+            variable=self._fav_only,
+            command=lambda: self._on_equip_filter(""),
+        ).pack(side="right", padx=(0, 16))
 
         self._grid = VirtualIconGrid(
             main,
@@ -467,7 +568,7 @@ class _SlotRelicPicker(ctk.CTkToplevel):
         )
         if entries:
             self._grid.pack(fill="both", expand=True)
-            self._grid.set_entries(entries)
+            self._grid.set_entries(list(entries.values()))
             if current in self._tips:
                 self._grid.set_selection([current], notify=False)
                 # The grid has its size once the window is shown
@@ -500,9 +601,24 @@ class _SlotRelicPicker(ctk.CTkToplevel):
             return bool(heroes) and self._hero not in heroes
         return True
 
+    def _shown_by_color(self, rs) -> bool:
+        if self._color is None:
+            return True
+        return _relic_filter_match(rs.real_item_id, self._color.get())
+
+    def _shown_by_favorite(self, ga: int) -> bool:
+        item = self._items.get(ga)
+        return not self._fav_only.get() or bool(item and item.is_favorite)
+
     def _on_equip_filter(self, _value: str) -> None:
         self._grid.set_entries(
-            [e for e in self._entries if self._shown_by_equip(e.key)],
+            [
+                self._entries[rs.ga_handle]
+                for rs in _sorted_relics(self._relics, self._sort.get(), self._items)
+                if self._shown_by_equip(rs.ga_handle)
+                and self._shown_by_favorite(rs.ga_handle)
+                and self._shown_by_color(rs)
+            ],
             keep_selection=True,
         )
 
@@ -803,13 +919,46 @@ class NREditorTab:
         self._relic_search.pack(side="right", padx=(0, 8))
         self._relic_search.bind("<KeyRelease>", lambda _e: self._filter_relics())
 
+        from er_save_manager.games.NR.parser import HERO_NAMES
+        from er_save_manager.ui.utils import patch_combo_scroll
+
+        def refilter(_v=None):
+            self._populate_relic_grid(keep_selection=True)
+
+        filter_row = ctk.CTkFrame(body, fg_color="transparent")
+        filter_row.pack(fill="x", pady=(0, 6))
         self._relic_filter = ctk.CTkSegmentedButton(
-            body,
+            filter_row,
             values=["All", *_RELIC_COLORS, "Deep"],
-            command=lambda _v: self._populate_relic_grid(keep_selection=True),
+            command=refilter,
         )
         self._relic_filter.set("All")
-        self._relic_filter.pack(anchor="w", pady=(0, 6))
+        self._relic_filter.pack(side="left")
+        ctk.CTkLabel(filter_row, text="Equipped:").pack(side="left", padx=(16, 8))
+        self._relic_equip_values = [
+            "All",
+            "Not Equipped",
+            "Any Nightfarer",
+            *HERO_NAMES,
+        ]
+        self._relic_equip = ctk.CTkComboBox(
+            filter_row,
+            values=self._relic_equip_values,
+            state="readonly",
+            width=150,
+            command=refilter,
+        )
+        self._relic_equip.set("All")
+        self._relic_equip.pack(side="left")
+        patch_combo_scroll(self._relic_equip)
+        self._relic_fav_only = tk.BooleanVar(value=False)
+        ctk.CTkCheckBox(
+            filter_row,
+            text="Favorites only",
+            variable=self._relic_fav_only,
+            command=refilter,
+        ).pack(side="left", padx=(16, 0))
+        self._relic_sort = _sort_combo(filter_row, refilter)
 
         split = ctk.CTkFrame(body, fg_color="transparent")
         split.pack(fill="both", expand=True)
@@ -1511,17 +1660,38 @@ class NREditorTab:
             self._clear_edit_pane()
         self._populate_relic_grid(keep_selection=self._selected_relic_ga is not None)
 
+    def _shown_by_relic_filters(self, slot, ga: int, equipped: dict) -> bool:
+        """Whether relic ga passes the equipped and favorites filters."""
+        item = slot.relics.get(ga)
+        if self._relic_fav_only.get() and not (item and item.is_favorite):
+            return False
+        heroes = equipped.get(ga, set())
+        choice = self._relic_equip.get()
+        if choice == "Not Equipped":
+            return not heroes
+        if choice == "Any Nightfarer":
+            return bool(heroes)
+        if choice in self._relic_equip_values[3:]:
+            return self._relic_equip_values.index(choice) - 2 in heroes
+        return True
+
     def _populate_relic_grid(self, keep_selection: bool) -> None:
-        """Grid entries of the relics passing the color / Deep filter."""
+        """Grid entries of the relics passing the color / Deep, equipped and
+        favorites filters, in the chosen order."""
         from er_save_manager.games.NR.item_db import effect_name, relic_name
         from er_save_manager.ui.virtual_grid import GridEntry
 
         choice = self._relic_filter.get()
+        slot = self._current_nr_slot()
+        items = slot.relics if slot is not None else {}
+        equipped = _equipped_by(slot) if slot is not None else {}
         entries = []
-        for rs in sorted(
-            self._all_relic_data, key=lambda r: relic_name(r.real_item_id)
-        ):
+        for rs in _sorted_relics(self._all_relic_data, self._relic_sort.get(), items):
             if not _relic_filter_match(rs.real_item_id, choice):
+                continue
+            if slot is not None and not self._shown_by_relic_filters(
+                slot, rs.ga_handle, equipped
+            ):
                 continue
             name = relic_name(rs.real_item_id)
             texts = [effect_name(e) for e in rs.effects_list() if e != _EMPTY_EFFECT]
@@ -2601,28 +2771,16 @@ class NREditorTab:
             ),
             key=lambda rs: relic_name(rs.real_item_id),
         )
-        # Heroes whose other chalices and presets hold each relic
-        equipped: dict[int, set[int]] = {}
-        holders = [
-            (hero.hero_type, t)
-            for hero in slot.heroes.values()
-            for t in (*hero.vessels, *hero.presets)
-        ] + [(0, v) for v in slot.unassigned_vessels]
-        for hero_type, t in holders:
-            if t is self._lo_target:
-                continue
-            for ga in t.relics:
-                if ga:
-                    equipped.setdefault(ga, set()).add(hero_type)
         picker = _SlotRelicPicker(
             self.parent,
             f"Select Relic for Slot {idx + 1}",
             relics,
             self._lo_relics[idx],
             self._relic_effect_lines,
-            equipped,
+            _equipped_by(slot, skip=self._lo_target),
             self._selected_hero_type(),
             self._lo_hero_var.get(),
+            slot.relics,
         )
         if picker.result is not None:
             self._set_loadout_slot(idx, picker.result)
