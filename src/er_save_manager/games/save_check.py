@@ -511,7 +511,8 @@ def _nr_relic_problems(save, path: Path) -> dict[int, tuple[list[int], list[int]
     out = {}
     with mod_data.using(mod_data.mod_for_path(path)):
         for i, slot in enumerate(save.slots):
-            if slot.is_empty() or slot.is_unreadable:
+            # Fixes rewrite the slot; legacy slots are read-only
+            if slot.is_empty() or slot.is_unreadable or slot.is_legacy:
                 continue
             found = {"removable": [], "kept": []}
             for ga, rs in slot.relic_states.items():
@@ -533,7 +534,11 @@ def _relics(n: int) -> str:
 
 def _check_nr(path: Path) -> list[Issue]:
     from er_save_manager.games.NR import mod_data
-    from er_save_manager.games.NR.parser import _CHECKSUM_TAIL, NightreignSave
+    from er_save_manager.games.NR.parser import (
+        _CHECKSUM_TAIL,
+        LEGACY_HINT,
+        NightreignSave,
+    )
 
     save = NightreignSave.from_file(path)
     issues = []
@@ -549,6 +554,16 @@ def _check_nr(path: Path) -> list[Issue]:
                 Issue(
                     f"{_relics(len(removable))} with effect combinations {who} roll",
                     True,
+                    i,
+                )
+            )
+    for i, slot in enumerate(save.slots):
+        if slot.is_legacy:
+            issues.append(
+                Issue(
+                    f"Older save layout (version {slot.version}), read-only in "
+                    f"the editor. {LEGACY_HINT}",
+                    False,
                     i,
                 )
             )

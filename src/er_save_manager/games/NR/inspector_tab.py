@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import customtkinter as ctk
 
+from er_save_manager.games.NR.character_ops import summary_name
 from er_save_manager.ui import palette
 from er_save_manager.ui.character_list import (
     CharacterList,
@@ -111,6 +112,19 @@ class NRInspectorTab:
                 rows.append(
                     CharacterRow(
                         slot_idx, "Wiped slot", values, slot_issues(issues, slot_idx)
+                    )
+                )
+            elif slot.is_unreadable:
+                # Unknown layout: the parsed offsets miss its fields; the play
+                # time at the slot start and the load-screen name still hold
+                values = dict.fromkeys(("currency", "sigils", "relics"), "-")
+                values["playtime"] = format_playtime(slot.play_time_ms / 1000)
+                rows.append(
+                    CharacterRow(
+                        slot_idx,
+                        summary_name(save, slot_idx) or "Unreadable slot",
+                        values,
+                        slot_issues(issues, slot_idx),
                     )
                 )
             elif slot.entry_count > 0 or slot.player_name:

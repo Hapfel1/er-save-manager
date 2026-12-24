@@ -15,7 +15,7 @@ from er_save_manager.games.game_profiles import PROFILES_BY_KEY
 from er_save_manager.ui.messagebox import CTkMessageBox
 
 from . import character_ops
-from .character_ops import CHARACTER_SLOTS
+from .character_ops import CHARACTER_SLOTS, summary_name
 from .parser import NightreignSave
 
 
@@ -49,10 +49,14 @@ class NRCharacterManagementTab(CharacterManagementTabBase):
 
     def _char_name(self, save, slot):
         entry = save.slots[slot]
-        return None if entry.is_empty() else entry.player_name
+        if entry.is_empty():
+            return None
+        if entry.is_unreadable:
+            return summary_name(save, slot) or entry.player_name
+        return entry.player_name
 
     def _slot_label(self, save, slot):
-        return save.slots[slot].player_name or "Empty"
+        return self._char_name(save, slot) or "Empty"
 
     def _write(self, save, path):
         save.write_file(path)

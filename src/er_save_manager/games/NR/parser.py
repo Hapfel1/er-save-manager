@@ -258,6 +258,12 @@ _LOADOUT_CHUNK_ID = 0x00C2
 _LOADOUT_HEADER_SZ = 0x14  # chunk header (8) + count fields (12)
 _VESSEL_SZ = 28  # vessel_id + 6 relic handles
 _PRESET_SZ = 80
+# Loadout chunk version 1 (slot version 104): vessels hold 3 relic handles,
+# presets are 32 bytes without a name
+_V1_CHUNK_VERSION = 1
+_V1_VESSEL_SZ = 16
+_V1_VESSEL_RELICS = 3
+_V1_PRESET_SZ = 32
 _NO_PRESET = 0xFF  # cur_preset_idx value for no selected preset
 # Empty preset slot as the game writes it: zeros except vessel_id 0xFFFFFFFF
 _EMPTY_PRESET = bytes(44) + b"\xff\xff\xff\xff" + bytes(32)
@@ -279,6 +285,40 @@ _STATE_SIZE = {
     ITEM_TYPE_GOODS: 8,
     ITEM_TYPE_RELIC: 80,
 }
+
+# Older slot versions (slot header +0x4) store weapon and relic states 8
+# bytes shorter: the relic state lacks the trailing end_padding[8].
+_LEGACY_STATE_SIZE = {
+    **_STATE_SIZE,
+    ITEM_TYPE_WEAPON: 80,
+    ITEM_TYPE_RELIC: 72,
+}
+
+
+@dataclass(frozen=True)
+class SlotLayout:
+    """Section sizes of one slot version family."""
+
+    name: str
+    state_sizes: dict
+    # Player name to the ItemEntry count field
+    entries_gap: int
+
+    @property
+    def is_current(self) -> bool:
+        return self.name == "current"
+
+
+CURRENT_LAYOUT = SlotLayout("current", _STATE_SIZE, 0x5B8)
+# Shown with every message about an older layout: the game saves a loaded
+# character in the current layout
+LEGACY_HINT = "Load the character in game once to update it to the current layout."
+# Slot versions 208/209: short states, loadout chunk version 3
+LEGACY_V2_LAYOUT = SlotLayout("legacy-v2", _LEGACY_STATE_SIZE, 0x5B8)
+# Slot version 104: short states, 0x24 bytes less before the item entries,
+# loadout chunk version 1
+LEGACY_V1_LAYOUT = SlotLayout("legacy-v1", _LEGACY_STATE_SIZE, 0x594)
+_LAYOUTS = (CURRENT_LAYOUT, LEGACY_V2_LAYOUT, LEGACY_V1_LAYOUT)
 
 STATE_SLOT_COUNT = 5120
 ENTRY_SLOT_COUNT = 3065
@@ -345,6 +385,13 @@ def _encode_name(value: str, units: int, field: str) -> bytes:
 # ---------------------------------------------------------------------------
 # Low-level crypto
 # ---------------------------------------------------------------------------
+
+
+def _decode_name(raw: bytes) -> str:
+    """UTF-16LE name up to its first NUL. The game writes a shorter name over
+    the old one without clearing the rest, so bytes past the NUL can hold
+    the end of an earlier name."""
+    return raw.decode("utf-16-le", errors="ignore").split("\x00", 1)[0]
 
 
 def _decrypt_entry(raw: bytes, offset: int, size: int) -> bytearray:
@@ -607,10 +654,13 @@ class VesselLoadout:
     relics: list[int] = field(default_factory=lambda: [0] * 6)  # 6 ga_handles
     vessel_offset: int = -1  # abs offset of vessel_id field
     relics_offset: int = -1  # abs offset of relics[0]
+    # Relic handles the slot stores; relics past it are padding (0)
+    relic_count: int = 6
 
     def write_to(self, data: bytearray) -> None:
+        n = self.relic_count
         struct.pack_into("<I", data, self.vessel_offset, self.vessel_id)
-        struct.pack_into("<6I", data, self.relics_offset, *self.relics)
+        struct.pack_into(f"<{n}I", data, self.relics_offset, *self.relics[:n])
 
 
 @dataclass
@@ -653,6 +703,20 @@ class LoadoutInfo:
     universal_count: int = 0
     hero_vessel_count: int = 0
     preset_count: int = 0
+    chunk_version: int = 3
+
+    @property
+    def vessel_size(self) -> int:
+        return _V1_VESSEL_SZ if self.chunk_version == _V1_CHUNK_VERSION else _VESSEL_SZ
+
+    @property
+    def vessel_relics(self) -> int:
+        """Relic handles per vessel."""
+        return (self.vessel_size - 4) // 4
+
+    @property
+    def preset_size(self) -> int:
+        return _V1_PRESET_SZ if self.chunk_version == _V1_CHUNK_VERSION else _PRESET_SZ
 
     @property
     def presets_rel(self) -> int:
@@ -664,8 +728,8 @@ class LoadoutInfo:
         rel = (
             _LOADOUT_HEADER_SZ
             - 8
-            + self.hero_count * (8 + self.universal_count * _VESSEL_SZ)
-            + self.hero_vessel_count * _VESSEL_SZ
+            + self.hero_count * (8 + self.universal_count * self.vessel_size)
+            + self.hero_vessel_count * self.vessel_size
         )
         return rel + (-rel) % 8
 
@@ -678,12 +742,12 @@ class LoadoutInfo:
     def presets_that_fit(self) -> int:
         """Preset slots inside the chunk; fewer than preset_count on overflow."""
         room = max(0, self.chunk_size - self.presets_rel)
-        return min(self.preset_count, room // _PRESET_SZ)
+        return min(self.preset_count, room // self.preset_size)
 
     @property
     def used_bytes(self) -> int:
         """Payload bytes required by the current counts (excludes the 8-byte chunk header)."""
-        return self.presets_rel + self.preset_count * _PRESET_SZ
+        return self.presets_rel + self.preset_count * self.preset_size
 
     @property
     def spare_bytes(self) -> int:
@@ -743,6 +807,8 @@ class NightreignSlot:
     steam_id_offset: int = -1  # -1 when the slot tail cannot be located
     flags_offset: int = -1  # event flag buffer; -1 when not located
 
+    layout: SlotLayout = CURRENT_LAYOUT
+
     # Vessel/loadout
     loadout: LoadoutInfo | None = None
     heroes: dict = field(default_factory=dict)  # hero_type -> HeroLoadout
@@ -776,10 +842,22 @@ class NightreignSlot:
         return self.loadout is None and not self.is_empty()
 
     @property
+    def version(self) -> int:
+        """Slot version from the slot header."""
+        return struct.unpack_from("<I", self.decrypted, _SLOT_VERSION)[0]
+
+    @property
+    def is_legacy(self) -> bool:
+        """Slot parsed with an older version's layout."""
+        return not self.layout.is_current and self.loadout is not None
+
+    @property
     def flags_error(self) -> str | None:
         """None when event flags can be read and written, else why not."""
         if self.flags_offset >= 0:
             return None
+        if self.is_legacy:
+            return f"the slot uses an older save layout. {LEGACY_HINT[:-1]}"
         if self.loadout is None:
             return "the slot has no relic loadout chunk to locate the flags from"
         return "the event flag data is not where the slot layout puts it"
@@ -808,7 +886,7 @@ class NightreignSlot:
         if self.name_offset < 0:
             return ""
         raw = self.decrypted[self.name_offset : self.name_offset + 32]
-        return raw.decode("utf-16-le", errors="ignore").rstrip("\x00")
+        return _decode_name(raw)
 
     @player_name.setter
     def player_name(self, value: str) -> None:
@@ -943,7 +1021,7 @@ class HeroProfile:
         raw_name = data[
             abs_offset + _HERO_NAME_OFFSET : abs_offset + _HERO_NAME_OFFSET + 30
         ]
-        obj.hero_name = raw_name.decode("utf-16-le", errors="ignore").rstrip("\x00")
+        obj.hero_name = _decode_name(raw_name)
         obj.total_runs = struct.unpack_from("<I", data, abs_offset + _HERO_TOTAL_RUNS)[
             0
         ]
@@ -1057,8 +1135,28 @@ def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
     """
     Parse a decrypted character slot into a NightreignSlot.
     All offsets stored as absolute positions within dec.
+
+    The layout is the first one in _LAYOUTS whose sections end at a loadout
+    chunk header; a slot that fits none is returned with the current layout
+    and no loadout.
     """
-    slot = NightreignSlot(slot_index=slot_index, decrypted=dec)
+    slot = _parse_slot_layout(dec, slot_index, CURRENT_LAYOUT)
+    # An empty slot is its header and zeros; is_empty() reads fields at
+    # current-layout offsets, which miss in an older layout
+    if slot.loadout is not None or dec.count(0, 4) == len(dec) - 4:
+        return slot
+    for layout in _LAYOUTS[1:]:
+        legacy = _parse_slot_layout(dec, slot_index, layout)
+        if legacy.loadout is not None:
+            return legacy
+    return slot
+
+
+def _parse_slot_layout(
+    dec: bytearray, slot_index: int, layout: SlotLayout
+) -> NightreignSlot:
+    slot = NightreignSlot(slot_index=slot_index, decrypted=dec, layout=layout)
+    state_sizes = layout.state_sizes
 
     # --- Item state section ---
     cursor = 0x14  # START_OFFSET
@@ -1067,7 +1165,7 @@ def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
     for i in range(STATE_SLOT_COUNT):
         ga_handle = struct.unpack_from("<I", dec, cursor)[0]
         type_bits = ga_handle & 0xF0000000
-        size = _STATE_SIZE.get(type_bits, 8)
+        size = state_sizes.get(type_bits, 8)
 
         slot.item_states.append((ga_handle, size, cursor))
 
@@ -1086,7 +1184,7 @@ def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
     slot.murk_offset = cursor + 52
 
     # --- Item entry section ---
-    cursor += 0x5B8
+    cursor += layout.entries_gap
     slot.entry_count_offset = cursor
     cursor += 4
     slot.entry_offset = cursor
@@ -1097,6 +1195,11 @@ def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
         if entry.is_relic and not entry.is_empty:
             slot.relics[entry.ga_handle] = entry
         cursor += 14
+    # A relic state without an inventory entry is a leftover the game deletes
+    # when it loads the character; it is not an owned relic.
+    slot.relic_states = {
+        ga: rs for ga, rs in slot.relic_states.items() if ga in slot.relics
+    }
 
     # --- Next acquisition counter, relic loadout chunk ---
     entries_end = cursor
@@ -1104,19 +1207,27 @@ def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
     info = _parse_loadout_header(dec, entries_end + _LOADOUT_REL)
     if info is None:
         return slot  # empty slot or unknown chunk layout
+    if (info.chunk_version == _V1_CHUNK_VERSION) != (layout is LEGACY_V1_LAYOUT):
+        return slot  # chunk version does not belong to this layout
     slot.loadout = info
-    slot.flags_offset = _find_flags_offset(dec, info)
+    if layout.is_current:
+        slot.flags_offset = _find_flags_offset(dec, info)
     slot.steam_id_offset = _find_steam_id_offset(dec, info.offset + 8 + info.chunk_size)
     if info.presets_rel > info.chunk_size:
         return slot  # vessel data alone exceeds the chunk; layout unknown
     cursor = info.offset + _LOADOUT_HEADER_SZ
 
+    vessel_size = info.vessel_size
+    n_relics = info.vessel_relics
+
     def read_vessel(off: int) -> VesselLoadout:
+        relics = list(struct.unpack_from(f"<{n_relics}I", dec, off + 4))
         return VesselLoadout(
             vessel_id=struct.unpack_from("<I", dec, off)[0],
-            relics=list(struct.unpack_from("<6I", dec, off + 4)),
+            relics=relics + [0] * (6 - n_relics),
             vessel_offset=off,
             relics_offset=off + 4,
+            relic_count=n_relics,
         )
 
     for _ in range(info.hero_count):
@@ -1128,7 +1239,7 @@ def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
         vessels = []
         for _ in range(info.universal_count):
             vessels.append(read_vessel(cursor))
-            cursor += _VESSEL_SZ
+            cursor += vessel_size
         slot.heroes[hero_type] = HeroLoadout(
             hero_type=hero_type,
             cur_preset_idx=preset_idx,
@@ -1140,12 +1251,15 @@ def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
     # Hero-specific vessels; the thousands digit of the ID is the hero_type
     for _ in range(info.hero_vessel_count):
         v = read_vessel(cursor)
-        cursor += _VESSEL_SZ
+        cursor += vessel_size
         hero = slot.heroes.get(v.vessel_id // 1000)
         if hero is not None:
             hero.vessels.append(v)
         else:
             slot.unassigned_vessels.append(v)
+    if info.chunk_version == _V1_CHUNK_VERSION:
+        # Version 1 preset fields are not mapped; the slot is read-only
+        return slot
     # On overflow the game writes only the presets that fit in the chunk
     cursor = info.presets_offset
     for i in range(info.presets_that_fit):
@@ -1158,9 +1272,7 @@ def _parse_slot(dec: bytearray, slot_index: int) -> NightreignSlot:
         preset = CustomPreset(
             hero_id=hero_id,
             counter=dec[p_base + 3],
-            name=dec[p_base + 4 : p_base + 40]
-            .decode("utf-16-le", errors="ignore")
-            .rstrip("\x00"),
+            name=_decode_name(dec[p_base + 4 : p_base + 40]),
             vessel_id=struct.unpack_from("<I", dec, p_base + 44)[0],
             relics=list(struct.unpack_from("<6I", dec, p_base + 48)),
             timestamp=struct.unpack_from("<Q", dec, p_base + 72)[0],
@@ -1177,7 +1289,7 @@ def _parse_loadout_header(dec: bytearray, offset: int) -> LoadoutInfo | None:
     """Read the loadout chunk header at offset, or None if it is not there."""
     if offset + _LOADOUT_HEADER_SZ > len(dec):
         return None
-    chunk_id, _ver, size = struct.unpack_from("<HHI", dec, offset)
+    chunk_id, version, size = struct.unpack_from("<HHI", dec, offset)
     if chunk_id != _LOADOUT_CHUNK_ID:
         return None
     _unk, heroes, universal, hero_vessels, presets = struct.unpack_from(
@@ -1190,6 +1302,7 @@ def _parse_loadout_header(dec: bytearray, offset: int) -> LoadoutInfo | None:
         universal_count=universal,
         hero_vessel_count=hero_vessels,
         preset_count=presets,
+        chunk_version=version,
     )
     if offset + 8 + size > len(dec):
         return None

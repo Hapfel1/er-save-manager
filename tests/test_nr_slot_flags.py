@@ -63,3 +63,11 @@ def test_swap_moves_flags_and_summaries(save):
     assert save.entries[10].decrypted[co._E10_SLOT_IN_USE + 4] == 1
     assert save.entries[10].decrypted[co._E10_SLOT_IN_USE] == 0
     assert _summary(save, 4) == first
+
+
+def test_names_end_at_first_nul():
+    from er_save_manager.games.NR.parser import _decode_name
+
+    # A shorter name written over a longer one leaves its tail past the NUL
+    raw = "Einstein\x00ngler\x00a".encode("utf-16-le").ljust(32, b"\x00")
+    assert _decode_name(raw) == "Einstein"

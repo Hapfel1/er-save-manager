@@ -26,7 +26,6 @@ from er_save_manager.ui.pending import (
     PendingPage,
     StageCancelled,
     StageError,
-    guard_before_write,
     save_writable,
     var_state,
     write_failed,
@@ -54,6 +53,21 @@ _LOCKED_TEXT = (
     "This slot could not be read: its data does not match the layout the "
     "editor expects. It is shown locked and cannot be edited."
 )
+_LEGACY_TEXT = (
+    "This character uses an older save layout (version {version}). It is "
+    "shown read-only. {hint}"
+)
+
+
+def _lock_text(slot) -> str | None:
+    """Why slot cannot be edited, or None when it can."""
+    if slot.is_unreadable:
+        return _LOCKED_TEXT
+    if slot.is_legacy:
+        from er_save_manager.games.NR.parser import LEGACY_HINT
+
+        return _LEGACY_TEXT.format(version=slot.version, hint=LEGACY_HINT)
+    return None
 
 
 def _backup_and_save(nr_save, save_path: Path, op: str) -> None:
@@ -344,10 +358,28 @@ def _vessel_grid_icon(vessel_id: int):
     return vessel_icon(vessel_id) or no_image_icon()
 
 
-class _SlotRelicPicker(ctk.CTkToplevel):
-    """Modal icon grid of the character's relics for one loadout slot."""
+_EQUIP_ALL, _EQUIP_NONE, _EQUIP_THIS, _EQUIP_OTHER = range(4)
 
-    def __init__(self, parent, title: str, relics: list, current: int, effect_lines):
+
+class _SlotRelicPicker(ctk.CTkToplevel):
+    """Modal icon grid of the character's relics for one loadout slot.
+
+    equipped maps a relic handle to the hero types whose other chalices or
+    presets hold it; hero is the hero being edited. The equip filter keeps
+    relics no chalice or preset holds, ones this hero holds elsewhere, or
+    ones only other heroes hold."""
+
+    def __init__(
+        self,
+        parent,
+        title: str,
+        relics: list,
+        current: int,
+        effect_lines,
+        equipped: dict[int, set[int]] | None = None,
+        hero: int = 0,
+        hero_name: str = "",
+    ):
         super().__init__(parent)
         from er_save_manager.games.NR.item_db import relic_name
         from er_save_manager.ui.virtual_grid import GridEntry, VirtualIconGrid
@@ -404,6 +436,24 @@ class _SlotRelicPicker(ctk.CTkToplevel):
         )
         search.pack(fill="x", pady=(10, 8))
 
+        self._entries = entries
+        self._equipped = equipped or {}
+        self._hero = hero
+        equip_row = ctk.CTkFrame(main, fg_color="transparent")
+        equip_row.pack(fill="x", pady=(0, 8))
+        ctk.CTkLabel(equip_row, text="Equipped:").pack(side="left", padx=(0, 8))
+        self._equip_labels = [
+            "All",
+            "Not Equipped",
+            f"This Nightfarer ({hero_name})",
+            "Other Nightfarers",
+        ]
+        self._equip = ctk.CTkSegmentedButton(
+            equip_row, values=self._equip_labels, command=self._on_equip_filter
+        )
+        self._equip.set(self._equip_labels[_EQUIP_ALL])
+        self._equip.pack(side="left")
+
         self._grid = VirtualIconGrid(
             main,
             lambda _keys: None,
@@ -434,9 +484,27 @@ class _SlotRelicPicker(ctk.CTkToplevel):
         ds.button(btn_row, "Select", self._on_confirm).pack(side="right", padx=(0, 8))
         self.bind("<Escape>", lambda _e: self.destroy())
 
-        ds.finish(self, parent, width=1000, height=760)
+        # Four 230 px cells with padding and the scrollbar
+        ds.finish(self, parent, width=1040, height=760)
         search.focus_set()
         self.wait_window()
+
+    def _shown_by_equip(self, ga: int) -> bool:
+        heroes = self._equipped.get(ga, set())
+        mode = self._equip_labels.index(self._equip.get())
+        if mode == _EQUIP_NONE:
+            return not heroes
+        if mode == _EQUIP_THIS:
+            return self._hero in heroes
+        if mode == _EQUIP_OTHER:
+            return bool(heroes) and self._hero not in heroes
+        return True
+
+    def _on_equip_filter(self, _value: str) -> None:
+        self._grid.set_entries(
+            [e for e in self._entries if self._shown_by_equip(e.key)],
+            keep_selection=True,
+        )
 
     def _on_confirm(self) -> None:
         if self._grid.selected:
@@ -642,8 +710,12 @@ class NREditorTab:
         )
 
     def _populate_overview(self, slot) -> None:
+        lock = _lock_text(slot)
         locked = slot.is_unreadable
-        if locked:
+        if lock:
+            self._overview_locked.configure(
+                text=lock, text_color=ds.ERROR if slot.is_unreadable else ds.INFO
+            )
             self._overview_locked.pack(
                 fill="x", padx=14, pady=(0, 6), before=self._overview_grid
             )
@@ -655,7 +727,7 @@ class NREditorTab:
         self._murk_var.set("" if locked else str(slot.murk))
         self._mon_var.set("" if locked else str(slot.marks_of_night))
         for entry in self._overview_entries:
-            entry.configure(state="disabled" if locked else "normal")
+            entry.configure(state="disabled" if lock else "normal")
         self._overview_tracker.mark_clean()
 
     def _refill_overview(self) -> None:
@@ -680,8 +752,8 @@ class NREditorTab:
         if save is None or self._current_slot < 0:
             raise StageError("No character loaded.")
         slot = save.slots[self._current_slot]
-        if slot.is_unreadable:
-            raise StageError(_LOCKED_TEXT)
+        if _lock_text(slot):
+            raise StageError(_lock_text(slot))
         murk = self._currency(self._murk_var, "Murk")
         mon = self._currency(self._mon_var, "Sovereign Sigils")
         name = self._name_var.get().strip()
@@ -766,9 +838,12 @@ class NREditorTab:
         self._refresh_rows("edit")
         self._refresh_rows("spawn")
 
-    def _build_relic_pane(self, parent, which: str) -> ctk.CTkFrame:
+    def _build_relic_pane(
+        self, parent, which: str, on_close: Callable[[], None] | None = None
+    ) -> ctk.CTkFrame:
         """Detail pane of the selected relic (edit) or a new relic (spawn):
-        relic type, one card per effect slot with its curse below."""
+        relic type, one card per effect slot with its curse below. With
+        on_close the edit pane is built for a dialog: Apply Edit and Close."""
         edit = which == "edit"
         pane = ctk.CTkFrame(
             parent, width=500, corner_radius=10, fg_color=("gray84", "gray24")
@@ -802,7 +877,14 @@ class NREditorTab:
 
         btns = ctk.CTkFrame(pane, fg_color="transparent")
         btns.pack(side="bottom", fill="x", padx=14, pady=14)
-        if edit:
+        if on_close is not None:
+            ds.button(btns, "Apply Edit", self._apply_relic_edit, width=110).pack(
+                side="right"
+            )
+            ds.button(btns, "Close", on_close, primary=False, width=90).pack(
+                side="right", padx=(0, 8)
+            )
+        elif edit:
             ds.button(btns, "Apply Edit", self._apply_relic_edit, width=110).pack(
                 side="right"
             )
@@ -1421,6 +1503,12 @@ class NREditorTab:
         if slot is not None and slot.is_unreadable:
             self._relic_count_label.configure(text="Slot could not be read, locked")
             return
+        if slot is not None and slot.is_legacy:
+            self._relic_count_label.configure(
+                text=f"{len(self._all_relic_data)}, read-only: older save layout. "
+                "Load the character in game once to update it."
+            )
+            return
         shown = len(self._relic_grid.visible_keys())
         total = len(self._all_relic_data)
         self._relic_count_label.configure(
@@ -1464,37 +1552,18 @@ class NREditorTab:
         self._refresh_rows("edit")
 
     def _on_relic_select(self, keys: list) -> None:
-        from er_save_manager.games.NR.item_db import effect_name, relic_name
-
         if not keys:
             return
         ga = keys[0]
-        save = self._get_nr_save()
-        if save is None or self._current_slot < 0:
-            return
-        rs = save.slots[self._current_slot].relic_states.get(ga)
-        if rs is None:
+        slot = self._current_nr_slot()
+        if slot is None or ga not in slot.relic_states:
             return
         self._show_relic_pane("edit")
-        self._selected_relic_ga = ga
-        self._re_item_var.set(str(rs.real_item_id))
-        self._re_item_label.configure(text=relic_name(rs.real_item_id))
-        effects = rs.effects_list()
-        for j in range(3):
-            self._re_effect_vars[j].set(str(effects[j]))
-            self._re_effect_labels[j].configure(text=effect_name(effects[j]))
-            self._re_curse_vars[j].set(str(effects[j + 3]))
-        self._refresh_rows("edit")
+        self._on_relic_select_in(slot, ga)
 
     # ------------------------------------------------------------------
     # Immediate writes
     # ------------------------------------------------------------------
-
-    def _loadout_edit_kept(self, action: str) -> bool:
-        """Ask Apply / Discard / Cancel when the Loadouts tab holds an
-        unapplied edit, which the reload after a relic write would drop.
-        False when the user cancelled or applying failed."""
-        return not self._loadout_changes() or guard_before_write(action)
 
     def _writable_slot(self):
         """Current slot when it may be changed and written now, else None
@@ -1503,8 +1572,8 @@ class NREditorTab:
         if slot is None:
             notify(self.parent, "Load a slot first.", "warning")
             return None
-        if slot.is_unreadable:
-            CTkMessageBox.showerror("Slot Locked", _LOCKED_TEXT, parent=self.parent)
+        if _lock_text(slot):
+            CTkMessageBox.showerror("Slot Locked", _lock_text(slot), parent=self.parent)
             return None
         if not save_writable():
             return None
@@ -1572,11 +1641,7 @@ class NREditorTab:
                 "Invalid Input", "Could not parse IDs.", parent=self.parent
             )
             return
-        # Applying the Loadouts edit reloads the tabs and clears the selection
         ga = self._selected_relic_ga
-        if not self._loadout_edit_kept("edit the relic"):
-            return
-        self._selected_relic_ga = ga
         slot = self._writable_slot()
         if slot is None:
             return
@@ -1640,8 +1705,11 @@ class NREditorTab:
         if not written:
             return
         self._populate_relics(slot, keep_selection=True)
-        self._on_relic_select([ga])
-        self._populate_loadouts(slot)
+        self._on_relic_select_in(slot, ga)
+        # Chalices and presets hold the relic by handle: redraw them without
+        # dropping the selected target or its unapplied changes
+        self._populate_loadout_grid()
+        self._refresh_loadout_slots()
         self._show_toast("Relic saved.")
 
     def _remove_selected_relic(self) -> None:
@@ -1656,8 +1724,6 @@ class NREditorTab:
         ):
             return
         ga = self._selected_relic_ga
-        if not self._loadout_edit_kept("remove the relic"):
-            return
         slot = self._writable_slot()
         if slot is None:
             return
@@ -1670,7 +1736,7 @@ class NREditorTab:
             return
         self._selected_relic_ga = None
         self._populate_relics(slot)
-        self._populate_loadouts(slot)
+        self._populate_loadouts(slot, keep_target=True)
         self._show_toast(
             f"Relic removed and unequipped from {cleared} loadout slot(s)."
             if cleared
@@ -1688,8 +1754,6 @@ class NREditorTab:
         rid = self._spawn_relic_id.get()
         if self._current_nr_slot() is not None and rid < 0:
             notify(self.parent, "Select a relic type first.", "warning")
-            return
-        if not self._loadout_edit_kept("spawn the relic"):
             return
         slot = self._writable_slot()
         if slot is None:
@@ -1713,7 +1777,7 @@ class NREditorTab:
         if not written:
             return
         self._populate_relics(slot, keep_selection=True)
-        self._populate_loadouts(slot)
+        self._populate_loadouts(slot, keep_target=True)
         self._show_toast("Relic spawned.")
 
     # ------------------------------------------------------------------
@@ -1785,8 +1849,6 @@ class NREditorTab:
 
         if _game_blocks_write(self.parent):
             return
-        if not self._loadout_edit_kept("import relics"):
-            return
         slot = self._writable_slot()
         if slot is None:
             return
@@ -1842,7 +1904,7 @@ class NREditorTab:
         if not written:
             return
         self._populate_relics(slot, keep_selection=True)
-        self._populate_loadouts(slot)
+        self._populate_loadouts(slot, keep_target=True)
         self._show_toast(f"Imported {len(handles)} relics.")
 
     # ------------------------------------------------------------------
@@ -1863,6 +1925,13 @@ class NREditorTab:
         )
         self._lo_view.set("Chalices")
         self._lo_view.pack(side="right")
+        ds.button(
+            header,
+            "Copy Loadouts...",
+            self._open_loadout_copy,
+            primary=False,
+            width=130,
+        ).pack(side="right", padx=(0, 12))
         self._lo_hero_var = tk.StringVar(value=HERO_NAMES[0])
         self._lo_hero_combo = ctk.CTkComboBox(
             header,
@@ -1988,6 +2057,16 @@ class NREditorTab:
                 height=28,
             )
             clear.pack(pady=(4, 0))
+            edit = ds.button(
+                side,
+                "Edit...",
+                lambda ii=i: self._edit_loadout_relic(ii),
+                primary=False,
+                width=84,
+                height=28,
+            )
+            edit.pack(pady=(4, 0))
+            add_tooltip(edit, "Edit this relic's type and effects")
             col = ctk.CTkFrame(card, fg_color="transparent")
             col.pack(side="left", fill="x", expand=True, padx=8, pady=6, anchor="n")
             title = ctk.CTkLabel(
@@ -2012,6 +2091,7 @@ class NREditorTab:
                     "effects": effects,
                     "problem": problem,
                     "buttons": (change, clear),
+                    "edit": edit,
                 }
             )
 
@@ -2039,13 +2119,30 @@ class NREditorTab:
                 lines.append(f"    Curse: {effect_name(effects[j + 3])}")
         return lines
 
-    def _populate_loadouts(self, slot) -> None:
+    def _populate_loadouts(self, slot, keep_target: bool = False) -> None:
+        """Fill the Loadouts tab from slot. keep_target keeps the selected
+        chalice or preset selected with its unapplied changes, after a write
+        that re-parsed the slot; relics no longer in the slot are cleared
+        from those changes."""
+        kept = None
+        if keep_target and self._lo_target is not None:
+            # Offsets move when the relic states grow or shrink; the grid
+            # position of a chalice and the array index of a preset do not
+            key = next(k for k, t in self._lo_map.items() if t is self._lo_target)
+            kept = (
+                key,
+                self._lo_target.index
+                if self._lo_kind == "preset"
+                else self._lo_target.vessel_id,
+                list(self._lo_relics),
+                self._lo_name_var.get(),
+            )
         info = slot.loadout
         lines = []
         color = ds.WARNING
-        if slot.is_unreadable:
-            lines.append(_LOCKED_TEXT)
-            color = ds.ERROR
+        if _lock_text(slot):
+            lines.append(_lock_text(slot))
+            color = ds.ERROR if slot.is_unreadable else ds.INFO
         elif info is None:
             lines.append("No relic loadout section found in this slot.")
         else:
@@ -2073,6 +2170,23 @@ class NREditorTab:
             self._lo_hero_var.set(HERO_NAMES[0])
         self._clear_loadout_edit()
         self._populate_loadout_grid()
+        if kept is not None:
+            self._restore_loadout_target(slot, *kept)
+
+    def _restore_loadout_target(
+        self, slot, key: tuple, ident: int, relics: list[int], name: str
+    ) -> None:
+        """Select the grid entry key again with the edit state it had, when it
+        still shows the same chalice (ident = vessel ID) or preset (ident =
+        preset index)."""
+        t = self._lo_map.get(key)
+        if t is None or (t.index if key[0] == "preset" else t.vessel_id) != ident:
+            return
+        self._on_loadout_select([key])
+        self._lo_relics = [ga if ga in slot.relic_states else 0 for ga in relics]
+        self._lo_name_var.set(name)
+        self._reselect_loadout_target()
+        self._refresh_loadout_slots()
 
     def _selected_hero_type(self) -> int:
         from er_save_manager.games.NR.parser import HERO_NAMES
@@ -2223,6 +2337,12 @@ class NREditorTab:
         slot = self._current_nr_slot()
         vid = self._target_vessel_id()
         active = self._lo_target is not None
+        # Read-only slots show their loadouts without edit controls
+        writable = active and slot is not None and not _lock_text(slot)
+        if active:
+            self._lo_new_btn.configure(state="normal" if writable else "disabled")
+            if not writable:
+                self._lo_delete_btn.configure(state="disabled")
         for i, w in enumerate(self._lo_slot_widgets):
             color = vessel_slot_color(vid, i) if active else None
             w["stripe"].configure(fg_color=_SLOT_COLORS.get(color, ds.SECONDARY))
@@ -2230,9 +2350,12 @@ class NREditorTab:
                 text=_slot_title(vid, i) if active else f"Slot {i + 1}"
             )
             for btn in w["buttons"]:
-                btn.configure(state="normal" if active else "disabled")
+                btn.configure(state="normal" if writable else "disabled")
             ga = self._lo_relics[i]
             rs = slot.relic_states.get(ga) if slot is not None and ga else None
+            w["edit"].configure(
+                state="normal" if writable and rs is not None else "disabled"
+            )
             problem = ""
             if not ga:
                 _set_icon(w["icon"], None)
@@ -2258,6 +2381,154 @@ class NREditorTab:
             else:
                 w["problem"].pack_forget()
 
+    # Relics tab edit pane state, swapped out while the relic dialog is open
+    _EDIT_STATE = (
+        "parent",
+        "_re_item_var",
+        "_re_item_label",
+        "_re_effect_vars",
+        "_re_curse_vars",
+        "_re_effect_labels",
+        "_re_curse_widgets",
+        "_re_curse_tips",
+        "_re_effect_btns",
+        "_re_rows",
+        "_selected_relic_ga",
+    )
+
+    def _edit_loadout_relic(self, idx: int) -> None:
+        """Edit the relic in loadout slot idx in a dialog holding the Relics
+        tab's edit pane. Applying writes the save and redraws the Relics tab
+        and every chalice and preset that holds the relic."""
+        from er_save_manager.games.NR.item_db import relic_name
+
+        slot = self._current_nr_slot()
+        ga = self._lo_relics[idx]
+        rs = slot.relic_states.get(ga) if slot is not None and ga else None
+        if rs is None:
+            return
+        dialog = ctk.CTkToplevel(self.parent)
+        dialog.withdraw()
+        dialog.attributes("-alpha", 0)
+        dialog.title(f"Edit Relic - {relic_name(rs.real_item_id)}")
+        dialog.transient(self.parent.winfo_toplevel())
+
+        saved = {name: getattr(self, name) for name in self._EDIT_STATE}
+        saved_pane = self._panes["edit"]
+
+        def close() -> None:
+            for name, value in saved.items():
+                setattr(self, name, value)
+            self._panes["edit"] = saved_pane
+            dialog.destroy()
+            # Back to the Relics tab's own selection, redrawn with the edit
+            selected = self._selected_relic_ga
+            slot = self._current_nr_slot()
+            if slot is not None and selected in slot.relic_states:
+                self._relic_grid.set_selection([selected], notify=False)
+                self._on_relic_select_in(slot, selected)
+            else:
+                self._relic_grid.set_selection([], notify=False)
+            self._refresh_loadout_slots()
+
+        self.parent = dialog
+        self._re_item_var = tk.StringVar(value="-1")
+        pane = self._build_relic_pane(dialog, "edit", on_close=close)
+        pane.configure(width=520, height=640)
+        pane.pack(fill="both", expand=True, padx=12, pady=12)
+        dialog.protocol("WM_DELETE_WINDOW", close)
+        dialog.bind("<Escape>", lambda _e: close())
+        self._on_relic_select_in(slot, ga)
+        ds.finish(dialog, saved["parent"], width=544, height=664)
+
+    def _on_relic_select_in(self, slot, ga: int) -> None:
+        """Fill the active edit pane with relic ga without touching the
+        Relics tab grid or pane visibility."""
+        from er_save_manager.games.NR.item_db import effect_name, relic_name
+
+        rs = slot.relic_states[ga]
+        self._selected_relic_ga = ga
+        self._re_item_var.set(str(rs.real_item_id))
+        self._re_item_label.configure(text=relic_name(rs.real_item_id))
+        effects = rs.effects_list()
+        for j in range(3):
+            self._re_effect_vars[j].set(str(effects[j]))
+            self._re_effect_labels[j].configure(text=effect_name(effects[j]))
+            self._re_curse_vars[j].set(str(effects[j + 3]))
+        self._refresh_rows("edit")
+
+    def _open_loadout_copy(self) -> None:
+        from er_save_manager.games.NR.loadout_copy_dialog import LoadoutCopyDialog
+
+        save = self._get_nr_save()
+        slot = self._current_nr_slot()
+        if save is None or slot is None:
+            notify(self.parent, "Load a slot first.", "warning")
+            return
+        if slot.loadout is None or slot.is_unreadable:
+            CTkMessageBox.showerror("Slot Locked", _LOCKED_TEXT, parent=self.parent)
+            return
+        preselected = [self._lo_target] if self._lo_target is not None else []
+        LoadoutCopyDialog(
+            self.parent,
+            save,
+            self._current_slot,
+            preselected,
+            self._copy_loadouts_here,
+            self._copy_loadouts_other,
+            self._show_toast,
+        )
+
+    def _copy_loadouts_here(self, slot_index: int, loadouts: list):
+        """Copy loadouts into a character of the loaded save and write it.
+        Returns the CopyReport, None when nothing was written."""
+        from er_save_manager.games.NR import loadout_copy
+
+        if _game_blocks_write(self.parent):
+            return None
+        current = slot_index == self._current_slot
+        save = self._get_nr_save()
+        if not save_writable():
+            return None
+        written, report = self._change_and_write(
+            save.slots[slot_index],
+            lambda: loadout_copy.apply(save, slot_index, loadouts),
+            "nr_loadout_copy",
+            "Copy Failed",
+        )
+        if not written:
+            return None
+        if current:
+            slot = save.slots[slot_index]
+            self._populate_relics(slot, keep_selection=True)
+            self._populate_loadouts(slot, keep_target=True)
+        return report
+
+    def _copy_loadouts_other(self, path: Path, slot_index: int, loadouts: list):
+        """Copy loadouts into a character of the save at path, with that
+        save's mod rules, and write it with a backup. Returns the
+        CopyReport, None when nothing was written."""
+        from er_save_manager.games.NR import loadout_copy, mod_data
+        from er_save_manager.games.NR.parser import NightreignSave
+
+        current_path = self._get_save_path()
+        if (
+            current_path is not None
+            and Path(path).resolve() == Path(current_path).resolve()
+        ):
+            return self._copy_loadouts_here(slot_index, loadouts)
+        if _game_blocks_write(self.parent):
+            return None
+        try:
+            other = NightreignSave.from_file(path)
+            with mod_data.using(mod_data.mod_for_path(path)):
+                report = loadout_copy.apply(other, slot_index, loadouts)
+            _backup_and_save(other, Path(path), "nr_loadout_copy")
+        except Exception as e:
+            CTkMessageBox.showerror("Copy Failed", str(e), parent=self.parent)
+            return None
+        return report
+
     def _set_loadout_slot(self, idx: int, ga: int) -> None:
         if self._lo_target is None:
             return
@@ -2282,12 +2553,28 @@ class NREditorTab:
             ),
             key=lambda rs: relic_name(rs.real_item_id),
         )
+        # Heroes whose other chalices and presets hold each relic
+        equipped: dict[int, set[int]] = {}
+        holders = [
+            (hero.hero_type, t)
+            for hero in slot.heroes.values()
+            for t in (*hero.vessels, *hero.presets)
+        ] + [(0, v) for v in slot.unassigned_vessels]
+        for hero_type, t in holders:
+            if t is self._lo_target:
+                continue
+            for ga in t.relics:
+                if ga:
+                    equipped.setdefault(ga, set()).add(hero_type)
         picker = _SlotRelicPicker(
             self.parent,
             f"Select Relic for Slot {idx + 1}",
             relics,
             self._lo_relics[idx],
             self._relic_effect_lines,
+            equipped,
+            self._selected_hero_type(),
+            self._lo_hero_var.get(),
         )
         if picker.result is not None:
             self._set_loadout_slot(idx, picker.result)
@@ -2390,8 +2677,8 @@ class NREditorTab:
         slot = self._current_nr_slot()
         if self._lo_target is None or save is None or slot is None:
             raise StageError("Select a chalice or preset first.")
-        if slot.is_unreadable:
-            raise StageError(_LOCKED_TEXT)
+        if _lock_text(slot):
+            raise StageError(_lock_text(slot))
         kind, target, slot_index = self._lo_kind, self._lo_target, self._current_slot
         name = self._preset_name() if kind == "preset" else ""
         if not self._loadout_issues_confirmed(slot, "Apply"):
