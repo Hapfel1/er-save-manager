@@ -150,6 +150,10 @@ class CharacterManagementTabBase:
         """Hook: copy a slot of save into to_slot of target_save."""
         raise NotImplementedError
 
+    def _confirm_overwrite(self, message: str) -> bool:
+        """True when the user accepts replacing the character message names."""
+        return CTkMessageBox.askyesno("Overwrite?", message, parent=self.parent)
+
     # UI
 
     def setup_ui(self) -> None:
@@ -496,12 +500,9 @@ class CharacterManagementTabBase:
 
         to_name = self._char_name(save, to_slot)
         if to_name is not None:
-            response = CTkMessageBox.askyesno(
-                "Overwrite?",
-                f"Slot {to_slot + 1} contains '{to_name}'.\n\nOverwrite with '{from_name}'?",
-                parent=self.parent,
-            )
-            if not response:
+            if not self._confirm_overwrite(
+                f"Slot {to_slot + 1} contains '{to_name}'.\n\nOverwrite with '{from_name}'?"
+            ):
                 return
         elif not self._confirm_empty_target(to_slot):
             return
@@ -674,12 +675,9 @@ class CharacterManagementTabBase:
 
         to_name = self._char_name(save, to_slot)
         if to_name is not None:
-            response = CTkMessageBox.askyesno(
-                "Overwrite?",
-                f"Slot {to_slot + 1} contains '{to_name}'.\n\nOverwrite?",
-                parent=self.parent,
-            )
-            if not response:
+            if not self._confirm_overwrite(
+                f"Slot {to_slot + 1} contains '{to_name}'.\n\nOverwrite?"
+            ):
                 return False
         elif not self._confirm_empty_target(to_slot):
             return False

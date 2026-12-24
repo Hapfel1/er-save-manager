@@ -237,6 +237,10 @@ _PS_FILE_SIZE = _PS_HEADER_SZ + sum(size for _, size in _PS_ENTRIES)
 
 # Slot header: u32 play time in milliseconds
 _SLOT_PLAY_TIME_OFFSET = 0x0C
+# Online character id, relative to the player name. The server keeps one Deep
+# of Night rank per id and account; 0 makes it hand out a new id at the next
+# online login.
+_CHARACTER_ID_REL = 0x50
 
 # Offsets relative to the end of the ItemEntry array
 _ACQ_COUNTER_REL = 0x6A  # next acquisition_id (u32)
@@ -825,6 +829,18 @@ class NightreignSlot:
     @play_time_ms.setter
     def play_time_ms(self, value: int) -> None:
         struct.pack_into("<I", self.decrypted, _SLOT_PLAY_TIME_OFFSET, value)
+
+    @property
+    def character_id(self) -> int:
+        return struct.unpack_from(
+            "<I", self.decrypted, self.name_offset + _CHARACTER_ID_REL
+        )[0]
+
+    @character_id.setter
+    def character_id(self, value: int) -> None:
+        struct.pack_into(
+            "<I", self.decrypted, self.name_offset + _CHARACTER_ID_REL, value
+        )
 
     def is_empty(self) -> bool:
         """Slot has no character data.
