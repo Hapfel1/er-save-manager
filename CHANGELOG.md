@@ -3,6 +3,23 @@
 > A comprehensive changelog for the Elden Ring Save Manager application.
 > All notable changes to this project are documented here.
 
+## 📦 Release 2.9.2
+**Released:** December 24, 2026
+
+
+### 🔧 Bug Fixes
+
+- NR: Show the Daybreak art for Hexer's Sangraal (#563) ([c8b67b3](https://github.com/Hapfel1/er-save-manager/commit/c8b67b34e4a1814e8853a43ce9906fd1d8cac4bb))
+
+
+### 📖 Documentation
+
+- General: Restructure README like the Nexus description (#559) [skip ci] ([299c9ec](https://github.com/Hapfel1/er-save-manager/commit/299c9ec5f28f857a82cf6d74a2d8e9315bc28bcb))
+
+- General: Refactor README to match the Nexus description (#561) [skip ci] ([7293618](https://github.com/Hapfel1/er-save-manager/commit/7293618e0d1b5461f842f9d46f78b20863968fd6))
+
+
+---
 ## 📦 Release 2.9.1
 **Released:** December 22, 2026
 
