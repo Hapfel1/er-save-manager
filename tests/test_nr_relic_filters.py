@@ -46,3 +46,13 @@ def test_sort_orders_and_equipped_map():
     assert places[0][0].startswith("Wylder: ") and places[0][0].endswith(", slot 1")
     assert places[1][0].startswith("Duchess: preset Bleed (")
     assert places[1][3] is slot.heroes[4].presets[0]
+
+
+def test_deep_filters_use_the_relic_deep_flag(monkeypatch):
+    from er_save_manager.games.NR import item_db
+
+    rows = {100: {"deep": False}, 10004: {"deep": True}, 2000100: {"deep": True}}
+    monkeypatch.setattr(item_db, "get_relic", rows.get)
+    deep = [i for i in rows if et._relic_filter_match(i, "Deep")]
+    assert deep == [10004, 2000100]
+    assert [i for i in rows if et._relic_filter_match(i, "Not Deep")] == [100]

@@ -203,17 +203,19 @@ def _relic_grid_icon(real_item_id: int):
 
 
 def _relic_filter_match(real_item_id: int, choice: str) -> bool:
-    """Whether a relic type passes the color / Deep / Fixed filter."""
+    """Whether a relic type passes the color / Deep / Not Deep / Fixed filter."""
     from er_save_manager.games.NR.item_db import get_relic
     from er_save_manager.games.NR.relic_rules import relic_kind
 
     if choice == "All":
         return True
-    if choice == "Deep":
-        return real_item_id >= 2000000
+    row = get_relic(real_item_id)
+    if choice in ("Deep", "Not Deep"):
+        # Daybreak has deep relics below id 2000000
+        deep = bool(row["deep"]) if row else real_item_id >= 2000000
+        return deep == (choice == "Deep")
     if choice == "Fixed":
         return relic_kind(real_item_id) == "fixed"
-    row = get_relic(real_item_id)
     return (
         bool(row) and row["color"] in range(4) and _RELIC_COLORS[row["color"]] == choice
     )
@@ -973,7 +975,7 @@ class NREditorTab:
         filter_row.pack(fill="x", pady=(0, 6))
         self._relic_filter = ctk.CTkSegmentedButton(
             filter_row,
-            values=["All", *_RELIC_COLORS, "Deep"],
+            values=["All", *_RELIC_COLORS, "Deep", "Not Deep"],
             command=refilter,
         )
         self._relic_filter.set("All")
