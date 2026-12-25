@@ -72,6 +72,8 @@ class GridEntry(NamedTuple):
     icon: Callable[[], object]
     # Color of a frame and corner flag marking the cell, e.g. an invalid entry
     mark: str | None = None
+    # Short text in the top-left corner, e.g. a favorite star
+    badge: str = ""
 
 
 class _Cell:
@@ -82,7 +84,7 @@ class _Cell:
         self.rect = rect
         self.image = image
         self.text = text
-        # Frame, corner flag and its "!" (GridEntry.mark)
+        # Frame, corner flag, its "!" (GridEntry.mark) and the badge
         self.marks = marks
         # Top-left corner on the canvas
         self.x = 0.0
@@ -327,7 +329,7 @@ class VirtualIconGrid(ctk.CTkFrame):
                 entry = self._entries[pos]
                 self._canvas.itemconfigure(cell.text, text=self._fit(entry.text))
                 self._canvas.itemconfigure(cell.image, image=self._image(pos) or "")
-                self._set_mark(cell, entry.mark)
+                self._set_mark(cell, entry.mark, entry.badge)
                 cell.pos = pos
             self._paint(cell, self._entries[pos].key in chosen)
             row, col = divmod(idx, self._cols)
@@ -430,8 +432,9 @@ class VirtualIconGrid(ctk.CTkFrame):
         self._recolor_text(cell)
         return cell
 
-    def _new_marks(self, tag: str, w: float, h: float) -> tuple[int, int, int]:
-        """Hidden frame, flag in the top-right corner and its "!"."""
+    def _new_marks(self, tag: str, w: float, h: float) -> tuple[int, int, int, int]:
+        """Hidden frame, flag in the top-right corner and its "!", badge in
+        the top-left corner."""
         cv = self._canvas
         line = self._apply_widget_scaling(2)
         r = self._apply_widget_scaling(6)
@@ -463,13 +466,22 @@ class VirtualIconGrid(ctk.CTkFrame):
             font=("Inter", -round(k * 0.5), "bold"),
             tags=(tag,),
         )
-        return frame, flag, bang
+        badge = cv.create_text(
+            k * 0.3,
+            k * 0.32,
+            text="",
+            fill=self._apply_appearance_mode(palette.PURPLE_TEXT),
+            font=("Inter", -round(k * 0.55), "bold"),
+            tags=(tag,),
+        )
+        return frame, flag, bang, badge
 
-    def _set_mark(self, cell: _Cell, color: str | None) -> None:
-        frame, flag, bang = cell.marks
+    def _set_mark(self, cell: _Cell, color: str | None, badge: str = "") -> None:
+        frame, flag, bang, badge_text = cell.marks
         self._canvas.itemconfigure(frame, outline=color or "")
         self._canvas.itemconfigure(flag, fill=color or "")
         self._canvas.itemconfigure(bang, text="!" if color else "")
+        self._canvas.itemconfigure(badge_text, text=badge)
 
     def _recolor_text(self, cell: _Cell) -> None:
         self._canvas.itemconfigure(cell.text, fill=self._apply_appearance_mode(_TEXT))
@@ -485,6 +497,10 @@ class VirtualIconGrid(ctk.CTkFrame):
         else:
             color = CELL_COLOR
         self._canvas.itemconfigure(cell.rect, fill=self._apply_appearance_mode(color))
+        badge = palette.ON_PURPLE if selected else palette.PURPLE_TEXT
+        self._canvas.itemconfigure(
+            cell.marks[3], fill=self._apply_appearance_mode(badge)
+        )
 
     def _set_hover(self, cell: _Cell) -> None:
         self._hover = cell
