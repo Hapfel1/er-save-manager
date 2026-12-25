@@ -101,3 +101,20 @@ def test_play_time_sync_writes_seconds_into_the_summary():
     co.sync_summary_play_time(save, 0)
     start = co._summary_span(0).start + co._SUMMARY_PLAY_TIME
     assert struct.unpack_from("<I", glob, start)[0] == 1_066_078
+
+
+def test_records_json_round_trip_keeps_values_and_reports_unknown_entries():
+    from er_save_manager.games.NR import records_tab as rt
+
+    texts = {f.key: str(i) for i, f in enumerate(r.ALL_FIELDS)}
+    texts["expedition_time"] = "1:02:03"
+    texts |= {rt._PLAY_TIME: "296:09:34", "farer0_exp": "39", "farer0_wins": "18"}
+    texts["lord0"] = "10"
+    data = rt.page_to_json(texts, ["Wylder"], ["Gladius"])
+    assert data["Battle Record - Summary"]["Expedition time"] == "1:02:03"
+    assert data["Nightfarers"]["Wylder"] == {"Expeditions": 39, "Wins": 18}
+
+    data["Nightlords"]["Unknown"] = 3
+    back, skipped = rt.json_to_page(data, ["Wylder"], ["Gladius"])
+    assert back == texts
+    assert skipped == ["Nightlords: Unknown"]

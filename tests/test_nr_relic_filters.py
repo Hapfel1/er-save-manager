@@ -1,4 +1,5 @@
-"""Nightreign relic grid sort orders and the equipped-by map."""
+"""Nightreign relic grid sort orders, the equipped-by map and the Equipped in
+places of the relic pane."""
 
 from __future__ import annotations
 
@@ -23,12 +24,25 @@ def test_sort_orders_and_equipped_map():
     assert order("Favorites First")[0] == 3
     assert order("Favorites Last")[-1] == 3
 
-    skipped = NS(relics=[3, 0])
+    skipped = NS(vessel_id=0, relics=[3, 0])
     slot = NS(
         heroes={
-            1: NS(hero_type=1, vessels=[NS(relics=[1, 0]), skipped], presets=[]),
-            4: NS(hero_type=4, vessels=[], presets=[NS(relics=[1, 2])]),
+            1: NS(
+                hero_type=1,
+                vessels=[NS(vessel_id=0, relics=[1, 0]), skipped],
+                presets=[],
+            ),
+            4: NS(
+                hero_type=4,
+                vessels=[],
+                presets=[NS(name="Bleed", vessel_id=0, relics=[1, 2])],
+            ),
         },
-        unassigned_vessels=[NS(relics=[2])],
+        unassigned_vessels=[NS(vessel_id=0, relics=[2])],
     )
     assert et._equipped_by(slot, skip=skipped) == {1: {1, 4}, 2: {4, 0}}
+    places = et._equipped_places(slot, 1)
+    assert [(h, k) for _, h, k, _ in places] == [(1, "vessel"), (4, "preset")]
+    assert places[0][0].startswith("Wylder: ") and places[0][0].endswith(", slot 1")
+    assert places[1][0].startswith("Duchess: preset Bleed (")
+    assert places[1][3] is slot.heroes[4].presets[0]

@@ -275,6 +275,45 @@ def _sort_combo(parent, on_change: Callable[[], None]) -> ctk.CTkComboBox:
     return combo
 
 
+# Equipped in lines shown before "Show more"
+_EQUIPPED_SHOWN = 8
+# Expanded Equipped in lists longer than this scroll
+_EQUIPPED_SCROLL = 16
+_EQUIPPED_LINE_HEIGHT = 22
+
+
+def _equipped_places(slot, ga: int) -> list[tuple[str, int, str, object]]:
+    """Chalices and presets holding relic ga as (line, hero type, "vessel" or
+    "preset", the chalice or preset); hero type 0 is a modded hero vessel."""
+    from er_save_manager.games.NR.item_db import vessel_name
+    from er_save_manager.games.NR.parser import HERO_NAMES
+
+    def chalice(t) -> str:
+        return _short_vessel_name(vessel_name(t.vessel_id))
+
+    def where(t, hero: str, label: str) -> list[str]:
+        return [
+            f"{hero}: {label}, slot {i + 1}" for i, r in enumerate(t.relics) if r == ga
+        ]
+
+    places = []
+    for h in slot.heroes.values():
+        hero = (
+            HERO_NAMES[h.hero_type - 1] if 0 < h.hero_type <= len(HERO_NAMES) else "?"
+        )
+        for v in h.vessels:
+            for line in where(v, hero, chalice(v)):
+                places.append((line, h.hero_type, "vessel", v))
+        for p in h.presets:
+            label = f"preset {p.name or '(unnamed)'} ({chalice(p)})"
+            for line in where(p, hero, label):
+                places.append((line, h.hero_type, "preset", p))
+    for v in slot.unassigned_vessels:
+        for line in where(v, _MODDED_HERO_LABEL, chalice(v)):
+            places.append((line, 0, "vessel", v))
+    return places
+
+
 def _equipped_by(slot, skip=None) -> dict[int, set[int]]:
     """Relic handle -> hero types whose chalices or presets hold it, leaving
     out the chalice or preset skip. Modded hero vessels count as hero 0."""
@@ -643,8 +682,11 @@ class NREditorTab:
         relics_parent=None,
         loadouts_parent=None,
         check_save: Callable[[int], None] | None = None,
+        show_tab: Callable[[str], None] | None = None,
     ) -> None:
         self.parent = parent
+        # show_tab(tab name) brings a tab of the window to the front
+        self._show_tab = show_tab
         # check_save(slot index) opens the Inspector issue view of a character
         self._check_save = check_save
         self._relics_parent = relics_parent if relics_parent is not None else parent
@@ -1059,6 +1101,15 @@ class NREditorTab:
                 primary=False,
                 width=120,
             ).pack(side="left")
+
+        if edit:
+            equipped = ctk.CTkFrame(pane, fg_color="transparent")
+            equipped.pack(side="bottom", fill="x", padx=14)
+            ctk.CTkLabel(equipped, text="Equipped in", font=ds.BOLD, anchor="w").pack(
+                fill="x"
+            )
+            self._re_equipped_box = ctk.CTkFrame(equipped, fg_color="transparent")
+            self._re_equipped_box.pack(fill="x")
 
         effects_title = ctk.CTkLabel(pane, text="Effects", font=ds.BOLD, anchor="w")
         effects_title.pack(fill="x", padx=14, pady=(10, 2))
@@ -1767,6 +1818,8 @@ class NREditorTab:
         self._re_item_var.set("-1")
         for var in (*self._re_effect_vars, *self._re_curse_vars):
             var.set(str(_EMPTY_EFFECT))
+        for child in self._re_equipped_box.winfo_children():
+            child.destroy()
         self._refresh_rows("edit")
 
     def _on_relic_select(self, keys: list) -> None:
@@ -2673,7 +2726,81 @@ class NREditorTab:
             self._re_effect_vars[j].set(str(effects[j]))
             self._re_effect_labels[j].configure(text=effect_name(effects[j]))
             self._re_curse_vars[j].set(str(effects[j + 3]))
+        self._fill_equipped(slot, ga, expanded=False)
         self._refresh_rows("edit")
+
+    def _fill_equipped(self, slot, ga: int, expanded: bool) -> None:
+        """Equipped in lines of relic ga; each opens its chalice or preset in
+        the Loadouts tab."""
+        from er_save_manager.ui import palette
+
+        box = self._re_equipped_box
+        for child in box.winfo_children():
+            child.destroy()
+        places = _equipped_places(slot, ga)
+        if not places:
+            ctk.CTkLabel(
+                box, text="Not equipped", font=ds.SMALL, text_color=ds.MUTED, anchor="w"
+            ).pack(fill="x")
+            return
+
+        shown = places if expanded else places[:_EQUIPPED_SHOWN]
+        lines = box
+        if len(shown) > _EQUIPPED_SCROLL:
+            lines = ctk.CTkScrollableFrame(
+                box,
+                fg_color="transparent",
+                corner_radius=0,
+                height=_EQUIPPED_SCROLL * _EQUIPPED_LINE_HEIGHT,
+            )
+            lines.pack(fill="x")
+
+        def link(parent, text: str, command) -> None:
+            label = ctk.CTkLabel(
+                parent,
+                text=text,
+                font=ds.SMALL,
+                text_color=palette.PURPLE_TEXT,
+                cursor="hand2",
+                anchor="w",
+                height=_EQUIPPED_LINE_HEIGHT,
+            )
+            label.pack(fill="x")
+            label.bind("<Button-1>", lambda _e: command())
+
+        for line, hero_type, kind, target in shown:
+            link(
+                lines,
+                line,
+                lambda h=hero_type, k=kind, t=target: self._open_loadout(h, k, t),
+            )
+        if len(places) > _EQUIPPED_SHOWN:
+            more = len(places) - _EQUIPPED_SHOWN
+            link(
+                box,
+                "Show less" if expanded else f"Show {more} more",
+                lambda: self._fill_equipped(slot, ga, not expanded),
+            )
+
+    def _open_loadout(self, hero_type: int, kind: str, target) -> None:
+        """Show the Loadouts tab with target (a chalice or preset of
+        hero_type) selected for editing."""
+        from er_save_manager.games.NR.parser import HERO_NAMES
+
+        if self._show_tab is not None:
+            self._show_tab("Loadouts")
+        self._lo_hero_var.set(
+            HERO_NAMES[hero_type - 1] if hero_type else _MODDED_HERO_LABEL
+        )
+        self._lo_view.set("Presets" if kind == "preset" else "Chalices")
+        self._populate_loadout_grid()
+        key = next((k for k, t in self._lo_map.items() if t is target), None)
+        if key is None:
+            return
+        self._lo_grid.set_selection([key], notify=False)
+        self._on_loadout_select([key])
+        self._lo_grid.update_idletasks()
+        self._lo_grid.see(key)
 
     def _open_loadout_copy(self) -> None:
         from er_save_manager.games.NR.loadout_copy_dialog import LoadoutCopyDialog
