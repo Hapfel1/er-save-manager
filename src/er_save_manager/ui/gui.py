@@ -2895,6 +2895,7 @@ class SaveManagerGUI:
             relics_parent=self.notebook.tab("Relics"),
             loadouts_parent=self.notebook.tab("Loadouts"),
             check_save=self._check_game_save,
+            show_tab=self._show_tab,
         )
         self._build_tab("Character Editor", self.nr_editor_tab.setup_steps)
         self._build_tab("Relics", self.nr_editor_tab.setup_relics)
@@ -3521,6 +3522,13 @@ class SaveManagerGUI:
     def is_game_running(self, process_name: str = "eldenring.exe") -> bool:
         """Check if a game process is running."""
         return PlatformUtils.is_game_running(process_name)
+
+    def _show_tab(self, name: str) -> None:
+        """Bring tab name to the front, built."""
+        self._flush_pending_tabs()
+        if self.notebook.get() != name:
+            self.notebook.set(name)
+            self._on_tab_changed()
 
     def _open_inventory_editor(self):
         """Show Character Editor > Inventory for the active game; for

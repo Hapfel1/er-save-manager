@@ -52,6 +52,92 @@ _LEGACY_RECORDS = (
 )
 _ENTRY_WIDTH = 130
 
+_SUMMARY_TITLE = "Battle Record - Summary"
+_SECTIONS = (
+    ("Battle Record - All", NORMAL_ALL),
+    ("Battle Record - Personal Bests", NORMAL_BEST),
+    ("Battle Record (Depths) - All", DEPTHS_ALL),
+    ("Battle Record (Depths) - Personal Bests", DEPTHS_BEST),
+)
+_FARERS_TITLE = "Nightfarers"
+_LORDS_TITLE = "Nightlords"
+_JSON_FORMAT = "Nightreign records"
+
+
+def _json_value(text: str):
+    """int for a count, the text itself for a time or an unparsed value."""
+    return int(text) if text.isdigit() else text
+
+
+def page_to_json(texts: dict[str, str], farers: list[str], lords: list[str]) -> dict:
+    """Records page as JSON, keyed by the card titles and field labels.
+    texts maps each field key to its entry text; farers and lords are the
+    table names in row order."""
+    summary = {"Play time": texts[_PLAY_TIME]}
+    summary |= {f.label: _json_value(texts[f.key]) for f in SUMMARY_FIELDS}
+    data = {"format": _JSON_FORMAT, _SUMMARY_TITLE: summary}
+    for title, fields in _SECTIONS:
+        data[title] = {f.label: _json_value(texts[f.key]) for f in fields}
+    data[_FARERS_TITLE] = {
+        name: {
+            "Expeditions": _json_value(texts[f"farer{i}_exp"]),
+            "Wins": _json_value(texts[f"farer{i}_wins"]),
+        }
+        for i, name in enumerate(farers)
+    }
+    data[_LORDS_TITLE] = {
+        name: _json_value(texts[f"lord{i}"]) for i, name in enumerate(lords)
+    }
+    return data
+
+
+def json_to_page(
+    data, farers: list[str], lords: list[str]
+) -> tuple[dict[str, str], list[str]]:
+    """Field key -> entry text for the values in a page_to_json file, and the
+    entries of the file that match no field of this character. ValueError
+    when data is not such a file."""
+    if not isinstance(data, dict) or data.get("format") != _JSON_FORMAT:
+        raise ValueError("The file is not a Nightreign records export.")
+    texts: dict[str, str] = {}
+    skipped: list[str] = []
+
+    def section(title: str) -> dict:
+        part = data.get(title, {})
+        return part if isinstance(part, dict) else {}
+
+    def take(key: str, value, where: str) -> None:
+        if isinstance(value, bool) or not isinstance(value, int | str):
+            skipped.append(where)
+        else:
+            texts[key] = str(value)
+
+    fields = [(_SUMMARY_TITLE, [(_PLAY_TIME, "Play time")])]
+    fields[0][1].extend((f.key, f.label) for f in SUMMARY_FIELDS)
+    fields += [(t, [(f.key, f.label) for f in fs]) for t, fs in _SECTIONS]
+    for title, pairs in fields:
+        part = section(title)
+        by_label = {label: key for key, label in pairs}
+        for label, value in part.items():
+            if label in by_label:
+                take(by_label[label], value, f"{title}: {label}")
+            else:
+                skipped.append(f"{title}: {label}")
+    for name, row in section(_FARERS_TITLE).items():
+        if name not in farers or not isinstance(row, dict):
+            skipped.append(f"{_FARERS_TITLE}: {name}")
+            continue
+        i = farers.index(name)
+        for what, key in (("Expeditions", f"farer{i}_exp"), ("Wins", f"farer{i}_wins")):
+            if what in row:
+                take(key, row[what], f"{_FARERS_TITLE}: {name} {what}")
+    for name, value in section(_LORDS_TITLE).items():
+        if name in lords:
+            take(f"lord{lords.index(name)}", value, f"{_LORDS_TITLE}: {name}")
+        else:
+            skipped.append(f"{_LORDS_TITLE}: {name}")
+    return texts, skipped
+
 
 def _fmt_time(ms: int) -> str:
     seconds = ms // 1000
@@ -124,6 +210,14 @@ class NRRecordsTab:
             header, "Match Totals", self._match_totals, primary=False, width=130
         )
         self._match_btn.pack(side="right")
+        self._import_btn = ds.button(
+            header, "Import JSON...", self._import_json, primary=False, width=120
+        )
+        self._import_btn.pack(side="right", padx=(0, 8))
+        self._export_btn = ds.button(
+            header, "Export JSON...", self._export_json, primary=False, width=120
+        )
+        self._export_btn.pack(side="right", padx=(0, 8))
         self._totals_label = ctk.CTkLabel(
             header, text="", font=ds.SMALL, text_color=ds.MUTED
         )
@@ -141,17 +235,11 @@ class NRRecordsTab:
             )
         )
 
-        title = "Battle Record - Summary"
         self._first_card = self._field_grid(
-            title,
+            _SUMMARY_TITLE,
             [(_PLAY_TIME, "Play time")] + [(f.key, f.label) for f in SUMMARY_FIELDS],
         )
-        for title, fields in (
-            ("Battle Record - All", NORMAL_ALL),
-            ("Battle Record - Personal Bests", NORMAL_BEST),
-            ("Battle Record (Depths) - All", DEPTHS_ALL),
-            ("Battle Record (Depths) - Personal Bests", DEPTHS_BEST),
-        ):
+        for title, fields in _SECTIONS:
             self._field_grid(title, [(f.key, f.label) for f in fields])
 
         self._tables = self._card("Battle Record - Character Usage and Victories")[1]
@@ -341,6 +429,78 @@ class NRRecordsTab:
         self._match_btn.configure(
             state="normal" if on and self._farer_keys else "disabled"
         )
+        for btn in (self._export_btn, self._import_btn):
+            btn.configure(state="normal" if on else "disabled")
+
+    # ------------------------------------------------------------------
+    # JSON
+    # ------------------------------------------------------------------
+
+    def _table_names(self) -> tuple[list[str], list[str]]:
+        rec = self._records
+        if rec is None:
+            return [], []
+        return [f.name for f in rec.nightfarers], [lord.name for lord in rec.nightlords]
+
+    def _export_json(self) -> None:
+        import json
+        from pathlib import Path
+
+        from er_save_manager.ui.toast import notify
+        from er_save_manager.ui.utils import pick_file
+
+        save = self._get_nr_save()
+        if save is None or self._records is None:
+            return
+        name = save.slots[self._current_slot].player_name or "slot"
+        data = page_to_json(
+            {key: var.get() for key, var in self._vars.items()}, *self._table_names()
+        )
+        path = pick_file(
+            "Export Records",
+            filetypes=[("JSON", "*.json")],
+            save=True,
+            defaultextension=".json",
+            initialfile=f"nr_records_{name}.json",
+        )
+        if not path:
+            return
+        try:
+            Path(path).write_text(json.dumps(data, indent=2), encoding="utf-8")
+        except OSError as e:
+            CTkMessageBox.showerror("Export Failed", str(e), parent=self.parent)
+            return
+        notify(self.parent, f"Records of {name} exported.")
+
+    def _import_json(self) -> None:
+        """Fill the fields from a records export; Apply All writes them."""
+        import json
+        from pathlib import Path
+
+        from er_save_manager.ui.toast import notify
+        from er_save_manager.ui.utils import pick_file
+
+        if self._records is None:
+            return
+        path = pick_file("Import Records", filetypes=[("JSON", "*.json")])
+        if not path:
+            return
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            texts, skipped = json_to_page(data, *self._table_names())
+        except (OSError, ValueError) as e:
+            CTkMessageBox.showerror("Import Failed", str(e), parent=self.parent)
+            return
+        for key, text in texts.items():
+            self._vars[key].set(text)
+        if skipped:
+            CTkMessageBox.showinfo(
+                "Records Partly Imported",
+                "These entries match no field of this character and are left "
+                "out:\n" + "\n".join(skipped),
+                parent=self.parent,
+            )
+        notify(self.parent, "Records imported. Apply All writes them to the save.")
 
     # ------------------------------------------------------------------
     # Totals
