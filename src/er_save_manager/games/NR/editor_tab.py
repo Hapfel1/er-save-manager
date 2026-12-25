@@ -687,6 +687,8 @@ class NREditorTab:
         self.parent = parent
         # show_tab(tab name) brings a tab of the window to the front
         self._show_tab = show_tab
+        # Closes the Edit Relic dialog while its pane is the active edit pane
+        self._edit_close: Callable[[], None] | None = None
         # check_save(slot index) opens the Inspector issue view of a character
         self._check_save = check_save
         self._relics_parent = relics_parent if relics_parent is not None else parent
@@ -2664,6 +2666,8 @@ class NREditorTab:
         "_re_curse_tips",
         "_re_effect_btns",
         "_re_rows",
+        "_re_equipped_box",
+        "_edit_close",
         "_selected_relic_ga",
     )
 
@@ -2703,6 +2707,7 @@ class NREditorTab:
             self._refresh_loadout_slots()
 
         self.parent = dialog
+        self._edit_close = close
         self._re_item_var = tk.StringVar(value="-1")
         pane = self._build_relic_pane(dialog, "edit", on_close=close)
         pane.configure(width=520, height=640)
@@ -2787,6 +2792,8 @@ class NREditorTab:
         hero_type) selected for editing."""
         from er_save_manager.games.NR.parser import HERO_NAMES
 
+        if self._edit_close is not None:
+            self._edit_close()
         if self._show_tab is not None:
             self._show_tab("Loadouts")
         self._lo_hero_var.set(
