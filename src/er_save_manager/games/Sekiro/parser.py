@@ -25,7 +25,7 @@ import hashlib
 import struct
 from pathlib import Path
 
-from er_save_manager.own_writes import record_write
+from er_save_manager.own_writes import atomic_write
 
 _BND4_MAGIC = b"BND4"
 _ENTRY_COUNT_OFFSET = 0x0C
@@ -102,9 +102,6 @@ class SekiroParser:
         return bytes(out)
 
     def save_to_file(self, path: str | Path) -> None:
-        """Write every entry with a fresh MD5 (atomic replace)."""
-        target = Path(path)
-        tmp_path = target.with_suffix(target.suffix + ".tmp")
-        tmp_path.write_bytes(self.to_bytes())
-        tmp_path.replace(target)
-        record_write(target)
+        """Write every entry with a fresh MD5. Refuses a file that changed
+        on disk since it was loaded."""
+        atomic_write(Path(path), self.to_bytes(), loaded=True)

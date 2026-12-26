@@ -171,7 +171,9 @@ _ITEM_GIB_GAMES = (
 )
 
 # Games with editor tabs; the rest only get SteamID patching and backups
-_EDITOR_GAMES = (*_ITEM_GIB_GAMES, "sekiro")
+_EDITOR_GAMES = (*_ITEM_GIB_GAMES, "sekiro", "armored_core_6")
+# Games whose save holds one player, not character slots
+_SLOTLESS_GAMES = ("armored_core_6",)
 
 # Games the app only patches the SteamID of and backs up (no editor tabs)
 _STEAMID_ONLY_NOTE = (
@@ -400,6 +402,8 @@ class SaveManagerGUI:
         # DSR-specific parsed save (separate from ER save_file)
         self.dsr_save = None
         self.sekiro_save = None
+        self.ac6_save = None
+        self.ac6_tabs: list = []
         self.ds3_save = None
         self.ds2_save = None
         self._nr_save: NightreignSave | None = None
@@ -1331,7 +1335,7 @@ class SaveManagerGUI:
         )
         self.pending_bar = PendingBar(
             self.root,
-            get_slot=lambda: self.character_bar.index,
+            get_slot=self._pending_slot,
             backup=self._pending_backup,
             write=self._pending_write,
             blocks_write=self._pending_blocks_write,
@@ -1773,15 +1777,23 @@ class SaveManagerGUI:
             "dark_souls_2": self.ds2_save,
             "nightreign": self._nr_save,
             "sekiro": self.sekiro_save,
+            "armored_core_6": self.ac6_save,
         }.get(self.active_game)
 
-    def _pending_backup(self, slot: int, changes: str) -> None:
+    def _pending_slot(self) -> int | None:
+        """Slot the unapplied edits belong to; None for games whose save has
+        no character slots."""
+        if self.active_game in _SLOTLESS_GAMES:
+            return None
+        return self.character_bar.index
+
+    def _pending_backup(self, slot: int | None, changes: str) -> None:
         from er_save_manager.backup.manager import BackupManager
 
         if self.save_path is None or self._active_save() is None:
             raise RuntimeError("No save file loaded")
         BackupManager(Path(self.save_path)).create_backup(
-            description=f"Slot {slot + 1}: {changes}",
+            description=changes if slot is None else f"Slot {slot + 1}: {changes}",
             operation="apply_changes",
             save=self.save_file if self.active_game == "elden_ring" else None,
         )
@@ -1862,6 +1874,9 @@ class SaveManagerGUI:
         """Reload the character into every tab after Apply All; names and
         levels in the bar may have changed."""
         self._refresh_character_bar()
+        if self.active_game == "armored_core_6":
+            for tab in self.ac6_tabs:
+                tab.refresh_if_built()
 
     def _reload_after_failed_apply(self) -> None:
         """Re-read the save from disk; the in-memory one holds partial
@@ -1956,6 +1971,8 @@ class SaveManagerGUI:
         # on widgets that are about to be destroyed.
         self.dsr_save = None
         self.sekiro_save = None
+        self.ac6_save = None
+        self.ac6_tabs = []
         self.ds3_save = None
         self.ds2_save = None
         self._nr_save = None
@@ -2689,6 +2706,36 @@ class SaveManagerGUI:
             self._character_tabs = {
                 "Character Editor": self.sekiro_editor_tab.load_slot,
             }
+
+        if profile.key == "armored_core_6":
+            from er_save_manager.games.AC6.tabs import LAYOUT, AC6Context
+
+            ctx = AC6Context(
+                get_save=lambda: self.ac6_save,
+                get_save_path=lambda: self.save_path,
+                reload=self.reload_save,
+                show_toast=self.show_toast,
+                register_pending=self._pending_register,
+            )
+            self.ac6_tabs = []
+
+            def ac6_page(cls, top, sub):
+                def build(parent):
+                    page = cls(parent, ctx, top, sub)
+                    self.ac6_tabs.append(page)
+                    return page
+
+                return sub, build
+
+            for top, pages in LAYOUT:
+                self.notebook.add(top)
+                holder = CharacterPagesTab(
+                    self.notebook.tab(top),
+                    top,
+                    [ac6_page(cls, top, sub) for sub, cls in pages],
+                )
+                ctx.holders[top] = holder
+                self._build_tab(top, holder.setup_steps)
 
         # DSR has no embedded SteamID - SteamID Patcher tab is not shown.
         # All other non-ER games get: SteamID Patcher + Settings.
@@ -3762,25 +3809,43 @@ class SaveManagerGUI:
         if not self._confirm_backup_file(save_path):
             return
 
+        ac6_save = None
+        signature = None
+        if self.active_game == "armored_core_6":
+            from er_save_manager.games.AC6.save import AC6Save
+
+            signature = own_writes.file_signature(save_path)
+            try:
+                ac6_save = AC6Save.from_file(save_path)
+            except Exception as e:
+                self._parse_failed(save_path, e)
+                return
+            if not self._confirm_vanilla_save(save_path):
+                return
+
         sekiro_save = None
         if self.active_game == "sekiro":
             from er_save_manager.games.Sekiro.save import SekiroSave
 
+            signature = own_writes.file_signature(save_path)
             try:
                 sekiro_save = SekiroSave.from_file(save_path)
             except Exception as e:
-                CTkMessageBox.showerror(
-                    "Load Failed",
-                    f"Failed to load Sekiro save:\n{e}",
-                    parent=self.root,
-                )
+                self._parse_failed(save_path, e)
                 return
 
         self.save_path = Path(save_path)
         self.save_file = None
-        own_writes.record_load(None, None)
+        # Edited games record the loaded file for the shared write checks
+        own_writes.record_load(
+            save_path if ac6_save or sekiro_save else None, signature
+        )
         self._update_watched_mtime()
         self._start_file_watcher()
+        if self.active_game == "armored_core_6":
+            self.ac6_save = ac6_save
+            for tab in self.ac6_tabs:
+                tab.refresh_if_built()
         if self.active_game == "sekiro":
             self.sekiro_save = sekiro_save
             for attr in ("sekiro_inspector_tab", "sekiro_char_mgmt_tab"):

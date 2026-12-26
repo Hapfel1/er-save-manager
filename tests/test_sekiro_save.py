@@ -151,11 +151,13 @@ def test_add_goods_stacks_and_caps(save):
     before = next(
         (e.quantity for e in char.held_items() if e.item_id == pellet["id"]), 0
     )
-    assert spawn_item(char, pellet, 999, False) == ""
+    capped = before >= pellet["max_quantity"]
+    assert (spawn_item(char, pellet, 999, False) == "") is not capped
     char = _reparse(save)
     stack = [e for e in char.held_items() if e.item_id == pellet["id"]]
     assert len(stack) == 1
     assert stack[0].quantity == max(before, pellet["max_quantity"])
+    assert spawn_item(char, pellet, 1, False).endswith("already at its limit")
 
 
 def test_add_new_goods_entry_index_and_registry(save):
