@@ -3,6 +3,42 @@
 > A comprehensive changelog for the Elden Ring Save Manager application.
 > All notable changes to this project are documented here.
 
+## 📦 Release 2.10.0
+**Released:** December 26, 2026
+
+
+### ✨ New Features
+
+- NR: Copy loadouts, edit their relics in place, read old slots (#562) ([317f444](https://github.com/Hapfel1/er-save-manager/commit/317f44485faf4f1c4e4f04cfeb3c63f6ecd8dc77))
+
+- NR: Add a Check Roll dialog to the Relics tab (#566) ([e66f557](https://github.com/Hapfel1/er-save-manager/commit/e66f557fe755379bdaa4d4149256a2e3c40517dc))
+
+- NR: Filter relics by equipped, color and favorite, sort them (#568) ([f4b8a5b](https://github.com/Hapfel1/er-save-manager/commit/f4b8a5b83b7e178b3deadd13fa5f20765f0cb70a))
+
+- NR: Show where a relic is equipped, export and import records (#569) ([a518a91](https://github.com/Hapfel1/er-save-manager/commit/a518a918a270958044cff5cbcf3feb0dcde7a3fc))
+
+- NR: Filter relics to non-deep ones (#571) ([2646b67](https://github.com/Hapfel1/er-save-manager/commit/2646b67f61c73989eeed11e6dbeccefcf40a52eb))
+
+- NR: Favorite relics in the editor, filter relics by effects (#572) ([2b31628](https://github.com/Hapfel1/er-save-manager/commit/2b316280800d92fb674b4bab67689bae8cf90592))
+
+
+### 🔧 Bug Fixes
+
+- NR: Show the Daybreak art for Hexer's Sangraal (#563) ([c8b67b3](https://github.com/Hapfel1/er-save-manager/commit/c8b67b34e4a1814e8853a43ce9906fd1d8cac4bb))
+
+- NR: Give copied characters their own Deep of Night rank (#567) ([30ee273](https://github.com/Hapfel1/er-save-manager/commit/30ee2738f838a72a7ed82d621a26a302eb76e77e))
+
+- NR: Keep the Equipped in list after closing Edit Relic (#570) ([4275fbd](https://github.com/Hapfel1/er-save-manager/commit/4275fbda9a9dd49a4a712e4988c19a0ca699a9d0))
+
+
+### 📖 Documentation
+
+- General: Restructure README like the Nexus description (#559) [skip ci] ([299c9ec](https://github.com/Hapfel1/er-save-manager/commit/299c9ec5f28f857a82cf6d74a2d8e9315bc28bcb))
+
+- General: Refactor README to match the Nexus description (#561) [skip ci] ([7293618](https://github.com/Hapfel1/er-save-manager/commit/7293618e0d1b5461f842f9d46f78b20863968fd6))
+
+
+---
 ## 📦 Release 2.9.1
 **Released:** December 22, 2026
 
