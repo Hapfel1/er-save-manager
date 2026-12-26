@@ -13,6 +13,7 @@ Nightreign character tabs.
 
 from __future__ import annotations
 
+import collections
 import tkinter as tk
 from collections.abc import Callable
 from pathlib import Path
@@ -183,6 +184,173 @@ class _PickerDialog(ctk.CTkToplevel):
 
     def _on_clear(self) -> None:
         self.result = _EMPTY_EFFECT
+        self.destroy()
+
+
+_STAR_ON = "\u2605"
+_STAR_OFF = "\u2606"
+
+
+def _effect_set(rs) -> set[str]:
+    """Display names of the effects and curses on relic state rs."""
+    from er_save_manager.games.NR.item_db import effect_name
+
+    return {effect_name(e) for e in rs.effects_list() if e != _EMPTY_EFFECT}
+
+
+def _has_effects(rs, names: set[str]) -> bool:
+    """Whether relic state rs has every effect or curse in names."""
+    return not names or names <= _effect_set(rs)
+
+
+class _EffectFilterDialog(ctk.CTkToplevel):
+    """Modal picker of the effects and curses the Relics tab shows relics
+    by. relics holds the effect names of each relic; only effects found on a
+    relic with every chosen effect are offered. result is the chosen names,
+    or None when cancelled."""
+
+    def __init__(self, parent, chosen: list[str], relics: list[set[str]]):
+        super().__init__(parent)
+        from er_save_manager.games.NR.icons import effect_icon
+        from er_save_manager.games.NR.item_db import effect_names
+        from er_save_manager.ui import dialog_style as ds
+
+        self.withdraw()
+        self.attributes("-alpha", 0)
+        self.title("Filter by Effects")
+        self.transient(parent)
+        self.resizable(True, True)
+
+        self.result: list[str] | None = None
+        self._icon = effect_icon
+        self._names = {
+            "Effects": effect_names(curses=False),
+            "Curses": effect_names(curses=True),
+        }
+        self._relics = relics
+        self._chosen = list(chosen)
+        self._shown: list[str] = []
+
+        main = ctk.CTkFrame(self, fg_color="transparent")
+        main.pack(fill="both", expand=True, padx=20, pady=16)
+        btn_row = ctk.CTkFrame(main, fg_color="transparent")
+        btn_row.pack(side="bottom", fill="x", pady=(12, 0))
+        ds.header(main, "Filter by Effects", font=ds.TITLE_LARGE)
+        ctk.CTkLabel(
+            main,
+            text="The Relics tab shows relics that have all chosen effects. The "
+            "list holds the effects those relics also have, with their count.",
+            font=ds.SMALL,
+            text_color=ds.MUTED,
+            anchor="w",
+        ).pack(fill="x", pady=(4, 10))
+
+        cols = ctk.CTkFrame(main, fg_color="transparent")
+        cols.pack(fill="both", expand=True)
+        # Left list as wide as the effect picker, for the longest names
+        cols.grid_columnconfigure(0, weight=2, uniform="col")
+        cols.grid_columnconfigure(1, weight=1, uniform="col")
+        cols.grid_rowconfigure(0, weight=1)
+        left = ctk.CTkFrame(cols, fg_color="transparent")
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+        right = ctk.CTkFrame(cols, fg_color="transparent")
+        right.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
+
+        self._kind = ctk.CTkSegmentedButton(
+            left, values=list(self._names), command=lambda _v: self._filter()
+        )
+        self._kind.set("Effects")
+        self._kind.pack(anchor="w")
+        self._search_var = tk.StringVar()
+        self._search_var.trace_add("write", lambda *_: self._filter())
+        search = ctk.CTkEntry(
+            left,
+            textvariable=self._search_var,
+            placeholder_text="Search effects",
+            height=32,
+            font=ds.FONT,
+        )
+        search.pack(fill="x", pady=8)
+        add_row = ctk.CTkFrame(left, fg_color="transparent")
+        add_row.pack(side="bottom", fill="x", pady=(8, 0))
+        ds.button(add_row, "Add", self._add, primary=False, width=90).pack(side="right")
+        self._list = ds.RowList(left, icon_space=30, on_activate=lambda _i: self._add())
+        self._list.pack(fill="both", expand=True)
+
+        ctk.CTkLabel(right, text="Chosen", font=ds.BOLD, anchor="w").pack(
+            fill="x", pady=(4, 8)
+        )
+        edit_row = ctk.CTkFrame(right, fg_color="transparent")
+        edit_row.pack(side="bottom", fill="x", pady=(8, 0))
+        ds.button(edit_row, "Clear All", self._clear, primary=False, width=90).pack(
+            side="right"
+        )
+        ds.button(edit_row, "Remove", self._remove, primary=False, width=90).pack(
+            side="right", padx=(0, 8)
+        )
+        self._chosen_list = ds.RowList(
+            right, icon_space=30, on_activate=lambda _i: self._remove()
+        )
+        self._chosen_list.pack(fill="both", expand=True)
+
+        ds.button(btn_row, "Cancel", self.destroy, primary=False).pack(side="right")
+        ds.button(btn_row, "Apply", self._apply).pack(side="right", padx=(0, 8))
+        self.bind("<Escape>", lambda _e: self.destroy())
+
+        self._render_chosen()
+        ds.finish(self, parent, width=1200, height=580)
+        search.focus_set()
+        self.wait_window()
+
+    def _ids(self, name: str) -> list[int]:
+        return self._names["Effects"].get(name) or self._names["Curses"].get(name, [])
+
+    def _show(self, rows: ds.RowList, names: list[str]) -> None:
+        rows.set_rows(names)
+        rows.load_icons(lambda i: self._icon(self._ids(names[i])[0]))
+
+    def _counts(self) -> collections.Counter:
+        """Relics per effect name among the relics with every chosen effect,
+        the chosen ones left out."""
+        chosen = set(self._chosen)
+        counts = collections.Counter()
+        for names in self._relics:
+            if chosen <= names:
+                counts.update(names - chosen)
+        return counts
+
+    def _filter(self) -> None:
+        q = self._search_var.get().lower()
+        counts = self._counts()
+        names = self._names[self._kind.get()]
+        self._shown = [n for n in names if counts[n] and q in n.lower()]
+        self._list.set_rows([f"{n} ({counts[n]})" for n in self._shown])
+        self._list.load_icons(lambda i: self._icon(self._ids(self._shown[i])[0]))
+
+    def _render_chosen(self) -> None:
+        self._show(self._chosen_list, list(self._chosen))
+        self._filter()
+
+    def _add(self) -> None:
+        sel = self._list.selected
+        if sel is not None and sel < len(self._shown):
+            name = self._shown[sel]
+            if name not in self._chosen:
+                self._chosen.append(name)
+                self._render_chosen()
+
+    def _remove(self) -> None:
+        sel = self._chosen_list.selected
+        if sel is not None and sel < len(self._chosen):
+            del self._chosen[sel]
+            self._render_chosen()
+
+    def _clear(self) -> None:
+        self._chosen.clear()
+        self._render_chosen()
+
+    def _apply(self) -> None:
+        self.result = list(self._chosen)
         self.destroy()
 
 
@@ -1004,6 +1172,15 @@ class NREditorTab:
             variable=self._relic_fav_only,
             command=refilter,
         ).pack(side="left", padx=(16, 0))
+        self._relic_effect_names: list[str] = []
+        self._relic_effects_btn = ds.button(
+            filter_row,
+            "Effects...",
+            self._pick_relic_effects,
+            primary=False,
+            width=110,
+        )
+        self._relic_effects_btn.pack(side="left", padx=(16, 0))
         self._relic_sort = _sort_combo(filter_row, refilter)
 
         split = ctk.CTkFrame(body, fg_color="transparent")
@@ -1060,6 +1237,14 @@ class NREditorTab:
             primary=False,
             width=90,
         ).pack(side="right", anchor="n")
+        if edit:
+            star = ctk.CTkLabel(
+                head, text="", font=(ds.BOLD[0], 22), width=32, cursor="hand2"
+            )
+            star.pack(side="right", anchor="n", padx=(0, 8))
+            star.bind("<Button-1>", lambda _e: self._toggle_favorite())
+            add_tooltip(star, "")
+            self._re_fav_star = star
         text = ctk.CTkFrame(head, fg_color="transparent")
         text.pack(side="left", fill="x", expand=True)
         if not edit:
@@ -1716,9 +1901,12 @@ class NREditorTab:
         self._populate_relic_grid(keep_selection=self._selected_relic_ga is not None)
 
     def _shown_by_relic_filters(self, slot, ga: int, equipped: dict) -> bool:
-        """Whether relic ga passes the equipped and favorites filters."""
+        """Whether relic ga passes the equipped, favorites and effect filters."""
         item = slot.relics.get(ga)
         if self._relic_fav_only.get() and not (item and item.is_favorite):
+            return False
+        rs = slot.relic_states.get(ga)
+        if rs is not None and not _has_effects(rs, set(self._relic_effect_names)):
             return False
         heroes = equipped.get(ga, set())
         choice = self._relic_equip.get()
@@ -1758,6 +1946,9 @@ class NREditorTab:
                     " ".join([name, *texts]).lower(),
                     lambda r=rs.real_item_id: _relic_grid_icon(r),
                     _STATUS_MARK.get(status),
+                    _STAR_ON
+                    if (e := items.get(rs.ga_handle)) and e.is_favorite
+                    else "",
                 )
             )
         self._relic_grid.set_entries(entries, keep_selection=keep_selection)
@@ -1819,6 +2010,7 @@ class NREditorTab:
         return "\n".join(lines)
 
     def _clear_edit_pane(self) -> None:
+        self._set_star(None)
         self._re_item_var.set("-1")
         for var in (*self._re_effect_vars, *self._re_curse_vars):
             var.set(str(_EMPTY_EFFECT))
@@ -2669,6 +2861,7 @@ class NREditorTab:
         "_re_effect_btns",
         "_re_rows",
         "_re_equipped_box",
+        "_re_fav_star",
         "_edit_close",
         "_selected_relic_ga",
     )
@@ -2734,6 +2927,8 @@ class NREditorTab:
             self._re_effect_labels[j].configure(text=effect_name(effects[j]))
             self._re_curse_vars[j].set(str(effects[j + 3]))
         self._fill_equipped(slot, ga, expanded=False)
+        item = slot.relics.get(ga)
+        self._set_star(item.is_favorite if item else None)
         self._refresh_rows("edit")
 
     def _fill_equipped(self, slot, ga: int, expanded: bool) -> None:
@@ -2788,6 +2983,52 @@ class NREditorTab:
                 "Show less" if expanded else f"Show {more} more",
                 lambda: self._fill_equipped(slot, ga, not expanded),
             )
+
+    def _set_star(self, on: bool | None) -> None:
+        """Favorite star of the edit pane; None hides it (no relic shown, or
+        one without an inventory entry)."""
+        from er_save_manager.ui import palette
+
+        star = self._re_fav_star
+        star.configure(
+            text="" if on is None else _STAR_ON if on else _STAR_OFF,
+            text_color=palette.PURPLE_TEXT if on else ds.MUTED,
+        )
+        star._tooltip.text = (
+            "" if on is None else "Remove from favorites" if on else "Favorite"
+        )
+
+    def _toggle_favorite(self) -> None:
+        """Flip the shown relic's favorite flag and write the save."""
+        from er_save_manager.games.NR.relic_ops import set_favorite
+
+        ga = self._selected_relic_ga
+        slot = self._writable_slot()
+        if slot is None or ga is None or ga not in slot.relics:
+            return
+        on = not slot.relics[ga].is_favorite
+        written, _ = self._change_and_write(
+            slot,
+            lambda: set_favorite(slot, ga, on),
+            "Favorite relic" if on else "Unfavorite relic",
+            "Favorite Failed",
+        )
+        if not written:
+            return
+        self._set_star(on)
+        self._populate_relic_grid(keep_selection=True)
+
+    def _pick_relic_effects(self) -> None:
+        relics = [_effect_set(rs) for rs in self._all_relic_data]
+        dlg = _EffectFilterDialog(self.parent, self._relic_effect_names, relics)
+        if dlg.result is None:
+            return
+        self._relic_effect_names = dlg.result
+        n = len(dlg.result)
+        self._relic_effects_btn.configure(
+            text=f"Effects ({n})..." if n else "Effects..."
+        )
+        self._populate_relic_grid(keep_selection=True)
 
     def _open_loadout(self, hero_type: int, kind: str, target) -> None:
         """Show the Loadouts tab with target (a chalice or preset of

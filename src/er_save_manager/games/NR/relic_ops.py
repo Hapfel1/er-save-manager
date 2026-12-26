@@ -328,6 +328,16 @@ def _spawn(
     return ga_handle
 
 
+def set_favorite(slot: NightreignSlot, ga_handle: int, favorite: bool) -> None:
+    """Set the inventory entry's favorite byte (+0x0C) of relic ga_handle.
+    Raises KeyError if the relic has no inventory entry."""
+    entry = slot.relics.get(ga_handle)
+    if entry is None:
+        raise KeyError(f"Relic 0x{ga_handle:08X} has no inventory entry")
+    entry.is_favorite = favorite
+    entry.write_to(slot.decrypted)
+
+
 def remove_relic(slot: NightreignSlot, ga_handle: int) -> int:
     """
     Remove a relic. Reverses the 72-byte insert made during spawn.

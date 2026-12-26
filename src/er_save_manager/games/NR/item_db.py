@@ -119,6 +119,16 @@ def effects_for_curse_slot() -> list[tuple[int, str]]:
     )
 
 
+def effect_names(curses: bool) -> dict[str, list[int]]:
+    """Display name -> effect ids, sorted by name: curses, or every other
+    effect. Tiers of one name (normal and deep) share an entry."""
+    names: dict[str, list[int]] = {}
+    for sid, e in _load()["effects"].items():
+        if (e["tier"] == "curse") == curses and e["name"]:
+            names.setdefault(_display_name(e["name"]), []).append(int(sid))
+    return dict(sorted(names.items()))
+
+
 # ---------------------------------------------------------------------------
 # Vessels
 # ---------------------------------------------------------------------------
