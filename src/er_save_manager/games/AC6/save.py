@@ -60,10 +60,29 @@ class AC6Save:
         (n,) = struct.unpack_from("<I", data, 0)
         return dict(_MISSION.unpack_from(data, 4 + i * _MISSION.size) for i in range(n))
 
+    def training_missions(self) -> list[int]:
+        """Training mission ids, held in their own list after the cleared
+        missions: u32, u32 count, then (u32 id, u8) rows."""
+        data = self._find("GameDataMan/MissionAchieve").data
+        (n,) = struct.unpack_from("<I", data, 0)
+        tail = 4 + n * _MISSION.size
+        if len(data) < tail + 8:
+            return []
+        (count,) = struct.unpack_from("<I", data, tail + 4)
+        return [
+            _MISSION.unpack_from(data, tail + 8 + i * _MISSION.size)[0]
+            for i in range(count)
+        ]
+
     def set_mission_rank(self, mission_id: int, rank: int) -> None:
+        """Set the best rank; a mission missing from the cleared list is
+        added to it."""
         if rank != NO_RANK and rank not in RANK_LABELS:
             raise ValueError(f"rank {rank} out of range")
-        data = self._find("GameDataMan/MissionAchieve").data
+        if mission_id in self.training_missions():
+            raise ValueError(f"mission {mission_id} is a training mission")
+        sec = self._find("GameDataMan/MissionAchieve")
+        data = sec.data
         (n,) = struct.unpack_from("<I", data, 0)
         for i in range(n):
             off = 4 + i * _MISSION.size
@@ -71,7 +90,14 @@ class AC6Save:
                 data[off + 4] = rank
                 self._changed()
                 return
-        raise KeyError(f"mission {mission_id} is not in the save")
+        # The game adds a row, kept sorted by id, the first time a mission is
+        # cleared; the training list after the rows stays as it is
+        ranks = self.mission_ranks()
+        ranks[mission_id] = rank
+        rows = b"".join(_MISSION.pack(m, ranks[m]) for m in sorted(ranks))
+        tail = bytes(data[4 + n * _MISSION.size :])
+        sec.data = bytearray(struct.pack("<I", len(ranks)) + rows + tail)
+        self._changed()
 
     @property
     def clear_count(self) -> int:

@@ -197,7 +197,7 @@ def test_arena_cleared_written_sorted():
     assert catalog.arena_unlock_flags(209)[0] in catalog.ARENA_UNLOCK_RESET
 
 
-def test_clear_count_and_flag_bounds():
+def test_clear_count_flags_and_mission_clear():
     from er_save_manager.games.AC6.save import AC6Save
 
     entry = _fixture_entry(0)
@@ -209,5 +209,12 @@ def test_clear_count_and_flag_bounds():
     again = AC6Save.__new__(AC6Save)
     again._find = decrypt_entry(0, encrypt_entry(entry)).find
     assert again.clear_count == 2 and again.get_flag(3150)
+    # A first clear adds a sorted row and keeps the training list after it
+    tail = bytes(entry.find("GameDataMan/MissionAchieve").data[4:])
+    save.set_mission_rank(2060, 4)
+    save.set_mission_rank(2050, 0xFF)
+    data = bytes(entry.find("GameDataMan/MissionAchieve").data)
+    assert list(save.mission_ranks().items()) == [(2050, 0xFF), (2060, 4)]
+    assert data.endswith(tail) and len(data) == 4 + 2 * 5 + len(tail)
     with pytest.raises(ValueError):
         again.get_flag(again.flag_count())

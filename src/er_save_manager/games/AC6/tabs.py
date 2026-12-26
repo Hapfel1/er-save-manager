@@ -35,6 +35,8 @@ from er_save_manager.validation.numbers import parse_whole
 
 _HINT = ds.MUTED
 _NO_RANK_LABEL = "-"
+# Staged and saved value of a mission missing from the cleared list
+_NOT_CLEARED = -1
 _COAM_MAX = 999_999_999
 _CYCLES_MAX = 99
 _AC_FILES = [("AC6 AC data", "*.ac6design"), ("All files", "*.*")]
@@ -382,8 +384,10 @@ class MissionsTab(_Tab):
     def _build(self) -> None:
         outer = _page(
             self.parent,
-            "Missions the save lists. Select one or more and set their rank; "
-            "changes wait for Apply All.",
+            "Every mission and its best rank. Setting a rank or Mark Cleared on "
+            "a mission not cleared yet adds it to the cleared missions, as the "
+            "game does at a first clear; story progress of the playthrough is "
+            "not changed and no reward is paid. Changes wait for Apply All.",
         )
         bar = ctk.CTkFrame(outer, fg_color="transparent")
         bar.pack(fill="x", padx=10, pady=(0, 6))
@@ -396,9 +400,17 @@ class MissionsTab(_Tab):
         ds.button(bar, "Set All to S", self._set_all, primary=False, width=120).pack(
             side="left"
         )
+        ds.button(
+            bar, "Mark Cleared", self._mark_cleared, primary=False, width=120
+        ).pack(side="left", padx=8)
         self.tree = _tree(
             outer,
-            [("id", "ID", 70), ("name", "Mission", 360), ("rank", "Rank", 60)],
+            [
+                ("id", "ID", 70),
+                ("name", "Mission", 360),
+                ("cleared", "Cleared", 80),
+                ("rank", "Rank", 60),
+            ],
         )
         self.staged = _StagedRows()
         self._register(
@@ -414,33 +426,71 @@ class MissionsTab(_Tab):
     def _name(self, mid: int) -> str:
         return catalog.missions().get(mid, {}).get("name", f"Mission {mid}")
 
+    @staticmethod
+    def _saved(save: AC6Save) -> dict[int, int]:
+        """Rank per mission; _NOT_CLEARED for missions missing from the
+        cleared list. Training missions have their own list and are left out."""
+        ranks = save.mission_ranks()
+        training = set(save.training_missions())
+        return {
+            mid: ranks.get(mid, _NOT_CLEARED)
+            for mid in sorted({*catalog.missions(), *ranks})
+            if mid not in training
+            and not catalog.missions().get(mid, {}).get("training")
+        }
+
     def refresh(self) -> None:
         self.tree.delete(*self.tree.get_children())
         save = self.ctx.get_save()
-        self.staged.sync(save, save.mission_ranks() if save else {})
+        self.staged.sync(save, self._saved(save) if save else {})
         if save is None:
             return
-        for mid, rank in sorted(save.mission_ranks().items()):
+        for mid, rank in self._saved(save).items():
             self.tree.insert(
                 "",
                 "end",
                 iid=str(mid),
-                values=(mid, self._name(mid), self._label(mid, rank)),
+                values=(mid, self._name(mid), *self._cells(mid, rank)),
             )
 
-    def _label(self, mid: int, saved: int) -> str:
-        if mid in self.staged.rows:
-            return RANK_LABELS.get(self.staged.rows[mid], _NO_RANK_LABEL) + " *"
-        return RANK_LABELS.get(saved, _NO_RANK_LABEL)
+    def _cells(self, mid: int, saved: int) -> tuple[str, str]:
+        """Cleared and Rank column text, with the staged value when there is one."""
+        staged = mid in self.staged.rows
+        rank = self.staged.rows[mid] if staged else saved
+        mark = " *" if staged else ""
+        if rank == _NOT_CLEARED:
+            return "No", ""
+        cleared = "Yes" + (mark if saved == _NOT_CLEARED else "")
+        return cleared, RANK_LABELS.get(rank, _NO_RANK_LABEL) + mark
 
     def _stage(self, mission_ids: list[int], rank: int) -> None:
         save = self.ctx.loaded(self.parent)
         if save is None:
             return
-        ranks = save.mission_ranks()
+        saved = self._saved(save)
         for mid in mission_ids:
-            self.staged.stage(mid, rank, ranks[mid])
-            self.tree.set(str(mid), "rank", self._label(mid, ranks[mid]))
+            self.staged.stage(mid, rank, saved[mid])
+            self.tree.item(
+                str(mid), values=(mid, self._name(mid), *self._cells(mid, saved[mid]))
+            )
+
+    def _mark_cleared(self) -> None:
+        save = self.ctx.loaded(self.parent)
+        if save is None:
+            return
+        saved = self._saved(save)
+        selected = [int(i) for i in self.tree.selection()]
+        if not selected:
+            CTkMessageBox.showwarning(
+                "No Mission Selected",
+                "Select one or more missions.",
+                parent=self.parent,
+            )
+            return
+        self._stage(
+            [m for m in selected if self.staged.rows.get(m, saved[m]) == _NOT_CLEARED],
+            NO_RANK,
+        )
 
     def _set_selected(self) -> None:
         choice = self.rank.get()
@@ -456,18 +506,25 @@ class MissionsTab(_Tab):
         self._stage(selected, rank)
 
     def _set_all(self) -> None:
+        """S on every cleared mission."""
         save = self.ctx.get_save()
         if save is not None:
             self._stage(list(save.mission_ranks()), 4)
 
+    @staticmethod
+    def _text(rank: int) -> str:
+        if rank == _NOT_CLEARED:
+            return "Not cleared"
+        return RANK_LABELS.get(rank, "Cleared, no rank")
+
     def _details(self):
         save = self.ctx.get_save()
-        ranks = save.mission_ranks() if save else {}
+        saved = self._saved(save) if save else {}
         return [
             (
                 f"{self._name(mid)} ({mid})",
-                RANK_LABELS.get(ranks.get(mid, NO_RANK), _NO_RANK_LABEL),
-                RANK_LABELS.get(rank, _NO_RANK_LABEL),
+                self._text(saved.get(mid, _NOT_CLEARED)),
+                self._text(rank),
             )
             for mid, rank in sorted(self.staged.rows.items())
         ]

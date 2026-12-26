@@ -2037,25 +2037,32 @@
    "name": "Eliminate the Enforcement Squads"
   },
   "9200": {
-   "name": "Beginner Training 1: Basic Controls"
+   "name": "Beginner Training 1: Basic Controls",
+   "training": true
   },
   "9201": {
-   "name": "Beginner Training 2: Combat Fundamentals"
+   "name": "Beginner Training 2: Combat Fundamentals",
+   "training": true
   },
   "9202": {
-   "name": "Intermediate Support 1: Assembling an AC"
+   "name": "Intermediate Support 1: Assembling an AC",
+   "training": true
   },
   "9203": {
-   "name": "Intermediate Support 2: Reverse-Jointed ACs"
+   "name": "Intermediate Support 2: Reverse-Jointed ACs",
+   "training": true
   },
   "9204": {
-   "name": "Intermediate Support 3: Tetrapod ACs"
+   "name": "Intermediate Support 3: Tetrapod ACs",
+   "training": true
   },
   "9205": {
-   "name": "Intermediate Support 4: Tank ACs"
+   "name": "Intermediate Support 4: Tank ACs",
+   "training": true
   },
   "9206": {
-   "name": "Advanced Mercenary Certification"
+   "name": "Advanced Mercenary Certification",
+   "training": true
   }
  },
  "arena": {

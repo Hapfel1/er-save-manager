@@ -36,7 +36,7 @@ FIELDS = {
         "equip_type": (12, "h"),
         "reward_condition": (16, "i"),
     },
-    "MissionParam": {},
+    "MissionParam": {"type": (20, "b")},
     "ArenaParam": {"account": (16, "i"), "first_cash": (32, "i")},
     "AccountParam": {"name_text": (0, "i")},
     "OsReinforce": {
@@ -85,6 +85,8 @@ PART_PARAMS = {
 }
 SIMPLE_SLOTS = {0x5: "generator", 0x6: "booster", 0x7: "fcs"}
 UNLOCK_EVENT_FLAG = 2
+# MissionParam.missionType of the training missions
+MISSION_TRAINING = 3
 
 
 def read_param(path: Path) -> dict[int, bytes]:
@@ -151,11 +153,12 @@ def build(param_dir: Path, msg_dir: Path) -> dict:
             parts[str(item_id)] = entry
 
     mission_names = fmg["ミッション名"]
-    missions = {
-        str(mid): {"name": mission_names[mid]}
-        for mid in load_params(param_dir, "MissionParam")
-        if mid in mission_names
-    }
+    missions = {}
+    for mid, row in load_params(param_dir, "MissionParam").items():
+        if mid in mission_names:
+            missions[str(mid)] = {"name": mission_names[mid]}
+            if row["type"] == MISSION_TRAINING:
+                missions[str(mid)]["training"] = True
 
     accounts = load_params(param_dir, "AccountParam")
     npc_names = fmg["NPC名"]
