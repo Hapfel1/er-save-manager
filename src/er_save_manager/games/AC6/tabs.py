@@ -315,7 +315,7 @@ class StatsTab(_Tab):
         outer = _page(
             self.parent,
             "Cleared cycles counts finished playthroughs; the garage script "
-            "checks it for NG+ content. Changes wait for Apply All.",
+            "checks it for NG+ content.",
         )
         self.values, fields = _value_grid(
             outer, ("Pilot", "COAM", self._CYCLES), entries=("COAM", self._CYCLES)
@@ -385,9 +385,8 @@ class MissionsTab(_Tab):
         outer = _page(
             self.parent,
             "Every mission and its best rank. Setting a rank or Mark Cleared on "
-            "a mission not cleared yet adds it to the cleared missions, as the "
-            "game does at a first clear; story progress of the playthrough is "
-            "not changed and no reward is paid. Changes wait for Apply All.",
+            "a mission not cleared yet adds it to the cleared missions; story "
+            "progress of the playthrough is not changed and no reward is paid.",
         )
         bar = ctk.CTkFrame(outer, fg_color="transparent")
         bar.pack(fill="x", padx=10, pady=(0, 6))
@@ -553,8 +552,7 @@ class PartsTab(_Tab):
     def _build(self) -> None:
         outer = _page(
             self.parent,
-            "Add parts, archives and combat logs the way the game records them. "
-            "Each part is added once per click.",
+            "Add parts, archives and combat logs. Each part is added once per click.",
         )
         bar = ctk.CTkFrame(outer, fg_color="transparent")
         bar.pack(fill="x", padx=10, pady=(0, 6))
@@ -659,9 +657,8 @@ class TuningTab(_Tab):
     def _build(self) -> None:
         outer = _page(
             self.parent,
-            "Levels cost OST chips as in the game. Chips come from arena wins, so "
-            "levels cannot exceed the chips the save has earned. Changes wait for "
-            "Apply All.",
+            "Levels cost OST chips. Chips come from arena wins, so levels cannot "
+            "exceed the chips the save has earned.",
         )
         self.chips = tk.StringVar(value="")
         ctk.CTkLabel(outer, textvariable=self.chips, font=ds.BOLD).pack(
@@ -1303,9 +1300,8 @@ class ArenaTab(_Tab):
             "fight counts its chips and its part unlocks, and newly won fights "
             "can pay the game's first-win COAM. Only unlocked fights can be "
             "marked won, and NIGHTFALL only after every other fight. Unlock "
-            "sets the rank's unlock flag the way the garage does, without its "
-            "announcement; the first rank opens OS tuning with it, as in the game. "
-            "Changes wait for Apply All.",
+            "opens the fight's rank without its announcement; the first rank "
+            "opens OS tuning with it.",
         )
         bar = ctk.CTkFrame(outer, fg_color="transparent")
         bar.pack(fill="x", padx=10, pady=(0, 6))
@@ -1651,8 +1647,7 @@ class FlagsTab(_Tab):
             self.parent,
             "Flags the game data names, plus set flags it does not name (story, "
             "garage talk and other script flags) and any flag by id. Set and Clear change one flag alone: a pickup flag without "
-            "its item hides the map pickup, a shop flag stocks the shop. Changes "
-            "wait for Apply All.",
+            "its item hides the map pickup, a shop flag stocks the shop.",
         )
         bar = ctk.CTkFrame(outer, fg_color="transparent")
         bar.pack(fill="x", padx=10, pady=(0, 6))
