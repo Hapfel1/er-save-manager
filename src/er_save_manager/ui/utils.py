@@ -1392,3 +1392,40 @@ def icon_image(name: str, size: int):
     from PIL import Image
 
     return ctk.CTkImage(Image.open(light), Image.open(dark), size=(size, size))
+
+
+def number_entry(entry, var, low: int, high: int, *, grouping: bool = False):
+    """Limit entry to whole numbers from low to high.
+
+    Keys that are not digits (or "," with grouping) are refused, as is text
+    longer than high allows. The border turns red while the text is out of
+    range; empty text keeps the normal border. Returns read(), the value or
+    None when the text is empty or invalid.
+    """
+    from er_save_manager.ui import dialog_style as ds
+    from er_save_manager.validation.numbers import parse_whole
+
+    allowed = set("0123456789" + ("," if grouping else ""))
+    width = len(str(high))
+    border = entry.cget("border_color")
+
+    def read() -> int | None:
+        text = var.get()
+        try:
+            value = parse_whole(text.replace(",", "") if grouping else text)
+        except ValueError:
+            return None
+        return value if low <= value <= high else None
+
+    def allow(text: str) -> bool:
+        return set(text) <= allowed and len(text.replace(",", "")) <= width
+
+    def mark(*_args) -> None:
+        with contextlib.suppress(tkinter.TclError):
+            valid = not var.get() or read() is not None
+            entry.configure(border_color=border if valid else ds.ERROR)
+
+    entry.configure(validate="key", validatecommand=(entry.register(allow), "%P"))
+    trace_variable(var, "w", mark)
+    mark()
+    return read

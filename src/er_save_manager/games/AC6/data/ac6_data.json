@@ -1,0 +1,4258 @@
+{
+ "parts": {
+  "10000000": {
+   "name": "MA-J-200 RANSETSU-RF",
+   "slot": "r_arm",
+   "price": 105000,
+   "shop_flag": 6200
+  },
+  "15000000": {
+   "name": "MA-J-200 RANSETSU-RF",
+   "slot": "l_arm",
+   "price": 105000,
+   "shop_flag": 6200
+  },
+  "10000100": {
+   "name": "LR-036 CURTIS",
+   "slot": "r_arm",
+   "price": 65000,
+   "shop_flag": 6432
+  },
+  "15000100": {
+   "name": "LR-036 CURTIS",
+   "slot": "l_arm",
+   "price": 65000,
+   "shop_flag": 6432
+  },
+  "10000200": {
+   "name": "LR-037 HARRIS",
+   "slot": "r_arm",
+   "price": 135000,
+   "shop_flag": 6250
+  },
+  "15000200": {
+   "name": "LR-037 HARRIS",
+   "slot": "l_arm",
+   "price": 135000,
+   "shop_flag": 6250
+  },
+  "10010000": {
+   "name": "MA-J-201 RANSETSU-AR",
+   "slot": "r_arm",
+   "price": 111000,
+   "shop_flag": 6230
+  },
+  "15010000": {
+   "name": "MA-J-201 RANSETSU-AR",
+   "slot": "l_arm",
+   "price": 111000,
+   "shop_flag": 6230
+  },
+  "10010100": {
+   "name": "RF-024 TURNER",
+   "slot": "r_arm",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "15010100": {
+   "name": "RF-024 TURNER",
+   "slot": "l_arm",
+   "price": 55000,
+   "shop_flag": 6200
+  },
+  "10010200": {
+   "name": "RF-025 SCUDDER",
+   "slot": "r_arm",
+   "price": 205000,
+   "shop_flag": 6240
+  },
+  "15010200": {
+   "name": "RF-025 SCUDDER",
+   "slot": "l_arm",
+   "price": 205000,
+   "shop_flag": 6240
+  },
+  "10020000": {
+   "name": "MA-E-210 ETSUJIN",
+   "slot": "r_arm",
+   "price": 74000,
+   "shop_flag": 6240
+  },
+  "15020000": {
+   "name": "MA-E-210 ETSUJIN",
+   "slot": "l_arm",
+   "price": 74000,
+   "shop_flag": 6240
+  },
+  "10020100": {
+   "name": "MG-014 LUDLOW",
+   "slot": "r_arm",
+   "price": 45000,
+   "shop_flag": 6431
+  },
+  "15020100": {
+   "name": "MG-014 LUDLOW",
+   "slot": "l_arm",
+   "price": 45000,
+   "shop_flag": 6431
+  },
+  "10020200": {
+   "name": "DF-MG-02 CHANG-CHEN",
+   "slot": "r_arm",
+   "price": 120000,
+   "shop_flag": 6250
+  },
+  "15020200": {
+   "name": "DF-MG-02 CHANG-CHEN",
+   "slot": "l_arm",
+   "price": 120000,
+   "shop_flag": 6250
+  },
+  "10020300": {
+   "name": "WR-0555 ATTACHE",
+   "slot": "r_arm",
+   "price": 169000,
+   "shop_flag": 6260
+  },
+  "15020300": {
+   "name": "WR-0555 ATTACHE",
+   "slot": "l_arm",
+   "price": 169000,
+   "shop_flag": 6260
+  },
+  "10030000": {
+   "name": "DF-GA-08 HU-BEN",
+   "slot": "r_arm",
+   "price": 170000,
+   "shop_flag": 6230
+  },
+  "15030000": {
+   "name": "DF-GA-08 HU-BEN",
+   "slot": "l_arm",
+   "price": 170000,
+   "shop_flag": 6230
+  },
+  "10040000": {
+   "name": "LITTLE GEM",
+   "slot": "r_arm",
+   "price": 163000,
+   "shop_flag": 6250
+  },
+  "15040000": {
+   "name": "LITTLE GEM",
+   "slot": "l_arm",
+   "price": 163000,
+   "shop_flag": 6250
+  },
+  "10040100": {
+   "name": "MAJESTIC",
+   "slot": "r_arm",
+   "price": 121000,
+   "shop_flag": 6240
+  },
+  "15040100": {
+   "name": "MAJESTIC",
+   "slot": "l_arm",
+   "price": 121000,
+   "shop_flag": 6240
+  },
+  "10040200": {
+   "name": "DF-BA-06 XUAN-GE",
+   "slot": "r_arm",
+   "price": 70000,
+   "shop_flag": 6200
+  },
+  "15040200": {
+   "name": "DF-BA-06 XUAN-GE",
+   "slot": "l_arm",
+   "price": 70000,
+   "shop_flag": 6200
+  },
+  "10050000": {
+   "name": "WR-0777 SWEET SIXTEEN",
+   "slot": "r_arm",
+   "price": 49000,
+   "shop_flag": 6240
+  },
+  "15050000": {
+   "name": "WR-0777 SWEET SIXTEEN",
+   "slot": "l_arm",
+   "price": 49000,
+   "shop_flag": 6240
+  },
+  "10050100": {
+   "name": "SG-026 HALDEMAN",
+   "slot": "r_arm",
+   "price": 75000,
+   "shop_flag": 6210
+  },
+  "15050100": {
+   "name": "SG-026 HALDEMAN",
+   "slot": "l_arm",
+   "price": 75000,
+   "shop_flag": 6210
+  },
+  "10050200": {
+   "name": "SG-027 ZIMMERMAN",
+   "slot": "r_arm",
+   "price": 115000,
+   "shop_flag": 6240
+  },
+  "15050200": {
+   "name": "SG-027 ZIMMERMAN",
+   "slot": "l_arm",
+   "price": 115000,
+   "shop_flag": 6240
+  },
+  "10060000": {
+   "name": "DF-GR-07 GOU-CHEN",
+   "slot": "r_arm",
+   "price": 140000,
+   "shop_flag": 6435
+  },
+  "15060000": {
+   "name": "DF-GR-07 GOU-CHEN",
+   "slot": "l_arm",
+   "price": 140000,
+   "shop_flag": 6435
+  },
+  "10060100": {
+   "name": "DIZZY",
+   "slot": "r_arm",
+   "price": 260000,
+   "shop_flag": 6260
+  },
+  "15060100": {
+   "name": "DIZZY",
+   "slot": "l_arm",
+   "price": 260000,
+   "shop_flag": 6260
+  },
+  "10070000": {
+   "name": "EL-PW-00 VIENTO",
+   "slot": "r_arm",
+   "price": 148000,
+   "shop_flag": 6260
+  },
+  "15070000": {
+   "name": "EL-PW-00 VIENTO",
+   "slot": "l_arm",
+   "price": 148000,
+   "shop_flag": 6260
+  },
+  "10070100": {
+   "name": "MA-E-211 SAMPU",
+   "slot": "r_arm",
+   "price": 73000,
+   "shop_flag": 6250
+  },
+  "15070100": {
+   "name": "MA-E-211 SAMPU",
+   "slot": "l_arm",
+   "price": 73000,
+   "shop_flag": 6250
+  },
+  "10070200": {
+   "name": "HG-003 COQUILLETT",
+   "slot": "r_arm",
+   "price": 35000,
+   "shop_flag": 6200
+  },
+  "15070200": {
+   "name": "HG-003 COQUILLETT",
+   "slot": "l_arm",
+   "price": 35000,
+   "shop_flag": 6200
+  },
+  "10070300": {
+   "name": "HG-004 DUCKETT",
+   "slot": "r_arm",
+   "price": 112000,
+   "shop_flag": 6250
+  },
+  "15070300": {
+   "name": "HG-004 DUCKETT",
+   "slot": "l_arm",
+   "price": 112000,
+   "shop_flag": 6250
+  },
+  "10080000": {
+   "name": "MA-T-223 KYORIKU",
+   "slot": "r_arm",
+   "price": 103000,
+   "shop_flag": 6250
+  },
+  "15080000": {
+   "name": "MA-T-223 KYORIKU",
+   "slot": "l_arm",
+   "price": 103000,
+   "shop_flag": 6250
+  },
+  "10080100": {
+   "name": "MA-T-222 KYORAI",
+   "slot": "r_arm",
+   "price": 91000,
+   "shop_flag": 6230
+  },
+  "15080100": {
+   "name": "MA-T-222 KYORAI",
+   "slot": "l_arm",
+   "price": 91000,
+   "shop_flag": 6230
+  },
+  "10080200": {
+   "name": "WS-1200 THERAPIST",
+   "slot": "r_arm",
+   "price": 138000,
+   "shop_flag": 6240
+  },
+  "15080200": {
+   "name": "WS-1200 THERAPIST",
+   "slot": "l_arm",
+   "price": 138000,
+   "shop_flag": 6240
+  },
+  "10090000": {
+   "name": "HML-G2/P19MLT-04",
+   "slot": "r_arm",
+   "price": 80000,
+   "shop_flag": 6230
+  },
+  "15090000": {
+   "name": "HML-G2/P19MLT-04",
+   "slot": "l_arm",
+   "price": 80000,
+   "shop_flag": 6230
+  },
+  "10090100": {
+   "name": "HML-G3/P08SPL-06",
+   "slot": "r_arm",
+   "price": 127000,
+   "shop_flag": 6260
+  },
+  "15090100": {
+   "name": "HML-G3/P08SPL-06",
+   "slot": "l_arm",
+   "price": 127000,
+   "shop_flag": 6260
+  },
+  "10100000": {
+   "name": "IRIDIUM",
+   "slot": "r_arm",
+   "price": 214000,
+   "shop_flag": 6230
+  },
+  "15100000": {
+   "name": "IRIDIUM",
+   "slot": "l_arm",
+   "price": 214000,
+   "shop_flag": 6230
+  },
+  "10110000": {
+   "name": "VP-66LH",
+   "slot": "r_arm",
+   "price": 92000,
+   "shop_flag": 6434
+  },
+  "15110000": {
+   "name": "VP-66LH",
+   "slot": "l_arm",
+   "price": 92000,
+   "shop_flag": 6434
+  },
+  "10110100": {
+   "name": "VP-66LR",
+   "slot": "r_arm",
+   "price": 98000,
+   "shop_flag": 6210
+  },
+  "15110100": {
+   "name": "VP-66LR",
+   "slot": "l_arm",
+   "price": 98000,
+   "shop_flag": 6210
+  },
+  "10110200": {
+   "name": "IB-C03W1: WLT 011",
+   "slot": "r_arm",
+   "price": 335000,
+   "shop_flag": 6450
+  },
+  "15110200": {
+   "name": "IB-C03W1: WLT 011",
+   "slot": "l_arm",
+   "price": 335000,
+   "shop_flag": 6450
+  },
+  "10110300": {
+   "name": "VE-66LRA",
+   "slot": "r_arm",
+   "price": 180000,
+   "shop_flag": 6250
+  },
+  "15110300": {
+   "name": "VE-66LRA",
+   "slot": "l_arm",
+   "price": 180000,
+   "shop_flag": 6250
+  },
+  "10120000": {
+   "name": "Vvc-760PR",
+   "slot": "r_arm",
+   "price": 202000,
+   "shop_flag": 6210
+  },
+  "15120000": {
+   "name": "Vvc-760PR",
+   "slot": "l_arm",
+   "price": 202000,
+   "shop_flag": 6210
+  },
+  "10120100": {
+   "name": "44-142 KRSV",
+   "slot": "r_arm",
+   "price": 377000,
+   "shop_flag": 6412
+  },
+  "15120100": {
+   "name": "44-142 KRSV",
+   "slot": "l_arm",
+   "price": 377000,
+   "shop_flag": 6412
+  },
+  "10130000": {
+   "name": "HI-16: GU-Q1",
+   "slot": "r_arm",
+   "price": 90000,
+   "shop_flag": 6220
+  },
+  "15130000": {
+   "name": "HI-16: GU-Q1",
+   "slot": "l_arm",
+   "price": 90000,
+   "shop_flag": 6220
+  },
+  "10130100": {
+   "name": "HI-18: GU-A2",
+   "slot": "r_arm",
+   "price": 159000,
+   "shop_flag": 6240
+  },
+  "15130100": {
+   "name": "HI-18: GU-A2",
+   "slot": "l_arm",
+   "price": 159000,
+   "shop_flag": 6240
+  },
+  "10140000": {
+   "name": "VE-66LRB",
+   "slot": "r_arm",
+   "price": 235000,
+   "shop_flag": 6260
+  },
+  "15140000": {
+   "name": "VE-66LRB",
+   "slot": "l_arm",
+   "price": 235000,
+   "shop_flag": 6260
+  },
+  "10150000": {
+   "name": "WUERGER/66E",
+   "slot": "r_arm",
+   "price": 147000,
+   "shop_flag": 6250
+  },
+  "15150000": {
+   "name": "WUERGER/66E",
+   "slot": "l_arm",
+   "price": 147000,
+   "shop_flag": 6250
+  },
+  "10150100": {
+   "name": "VP-66LS",
+   "slot": "r_arm",
+   "price": 105000,
+   "shop_flag": 6230
+  },
+  "15150100": {
+   "name": "VP-66LS",
+   "slot": "l_arm",
+   "price": 105000,
+   "shop_flag": 6230
+  },
+  "10150200": {
+   "name": "IA-C01W1: NEBULA",
+   "slot": "r_arm",
+   "price": 185000,
+   "shop_flag": 6463
+  },
+  "15150200": {
+   "name": "IA-C01W1: NEBULA",
+   "slot": "l_arm",
+   "price": 185000,
+   "shop_flag": 6463
+  },
+  "10150300": {
+   "name": "IA-C01W6: NB-REDSHIFT",
+   "slot": "r_arm",
+   "price": 312000,
+   "shop_flag": 6451
+  },
+  "15150300": {
+   "name": "IA-C01W6: NB-REDSHIFT",
+   "slot": "l_arm",
+   "price": 312000,
+   "shop_flag": 6451
+  },
+  "10160000": {
+   "name": "WB-0000 BAD COOK",
+   "slot": "r_arm",
+   "price": 49000,
+   "shop_flag": 6464
+  },
+  "15160000": {
+   "name": "WB-0000 BAD COOK",
+   "slot": "l_arm",
+   "price": 49000,
+   "shop_flag": 6464
+  },
+  "10170000": {
+   "name": "44-141 JVLN ALPHA",
+   "slot": "r_arm",
+   "price": 210000,
+   "shop_flag": 6402
+  },
+  "15170000": {
+   "name": "44-141 JVLN ALPHA",
+   "slot": "l_arm",
+   "price": 210000,
+   "shop_flag": 6402
+  },
+  "10180000": {
+   "name": "VP-66EG",
+   "slot": "r_arm",
+   "price": 129000,
+   "shop_flag": 6280
+  },
+  "15180000": {
+   "name": "VP-66EG",
+   "slot": "l_arm",
+   "price": 129000,
+   "shop_flag": 6280
+  },
+  "10190000": {
+   "name": "WS-5000 APERITIF",
+   "slot": "r_arm",
+   "price": 168000,
+   "shop_flag": 6275
+  },
+  "15190000": {
+   "name": "WS-5000 APERITIF",
+   "slot": "l_arm",
+   "price": 168000,
+   "shop_flag": 6275
+  },
+  "10300000": {
+   "name": "PFAU/66D",
+   "slot": "r_arm",
+   "price": 210000,
+   "shop_flag": 6245
+  },
+  "15300000": {
+   "name": "PFAU/66D",
+   "slot": "l_arm",
+   "price": 210000,
+   "shop_flag": 6245
+  },
+  "20000100": {
+   "name": "IB-C03W2: WLT 101",
+   "slot": "l_arm",
+   "price": 368000
+  },
+  "20000200": {
+   "name": "IA-C01W2: MOONLIGHT",
+   "slot": "l_arm",
+   "price": 270000
+  },
+  "20000300": {
+   "name": "IA-C01W7: ML-REDSHIFT",
+   "slot": "l_arm",
+   "price": 343000
+  },
+  "20010000": {
+   "name": "HI-32: BU-TT/A",
+   "slot": "l_arm",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "20020000": {
+   "name": "Vvc-770LB",
+   "slot": "l_arm",
+   "price": 210000,
+   "shop_flag": 6220
+  },
+  "20030000": {
+   "name": "Vvc-774LS",
+   "slot": "l_arm",
+   "price": 339000,
+   "shop_flag": 6280
+  },
+  "20040000": {
+   "name": "VP-67LD",
+   "slot": "l_arm",
+   "price": 135000,
+   "shop_flag": 6260
+  },
+  "20050000": {
+   "name": "VE-67LLA",
+   "slot": "l_arm",
+   "price": 270000,
+   "shop_flag": 6250
+  },
+  "20060000": {
+   "name": "WB-0010 DOUBLE TROUBLE",
+   "slot": "l_arm",
+   "price": 69000
+  },
+  "20070000": {
+   "name": "44-143 HMMR",
+   "slot": "l_arm",
+   "price": 172000
+  },
+  "20080000": {
+   "name": "PB-033M ASHMEAD",
+   "slot": "l_arm",
+   "price": 185000,
+   "shop_flag": 6230
+  },
+  "20090000": {
+   "name": "VP-67EB",
+   "slot": "l_arm",
+   "price": 94000,
+   "shop_flag": 6240
+  },
+  "20100000": {
+   "name": "DF-ET-09 TAI-YANG-SHOU",
+   "slot": "l_arm",
+   "price": 215000,
+   "shop_flag": 6250
+  },
+  "25000100": {
+   "name": "SI-24: SU-Q5",
+   "slot": "l_back",
+   "price": 43000,
+   "shop_flag": 6200
+  },
+  "25010000": {
+   "name": "VP-61PS",
+   "slot": "l_back",
+   "price": 123000,
+   "shop_flag": 6230
+  },
+  "25010100": {
+   "name": "SI-27: SU-R8",
+   "slot": "l_back",
+   "price": 100000,
+   "shop_flag": 6240
+  },
+  "25010200": {
+   "name": "SI-29: SU-TT/C",
+   "slot": "l_back",
+   "price": 62000,
+   "shop_flag": 6220
+  },
+  "25000000": {
+   "name": "VP-61PB",
+   "slot": "l_back",
+   "price": 76000,
+   "shop_flag": 6230
+  },
+  "25010300": {
+   "name": "IB-C03W4: NGI 028",
+   "slot": "l_back",
+   "price": 255000
+  },
+  "25020000": {
+   "name": "VE-61PSA",
+   "slot": "l_back",
+   "price": 197000,
+   "shop_flag": 6280
+  },
+  "30000000": {
+   "name": "Vvc-703PM",
+   "slot": "r_back",
+   "price": 202000,
+   "shop_flag": 6230
+  },
+  "35000000": {
+   "name": "Vvc-703PM",
+   "slot": "l_back",
+   "price": 202000,
+   "shop_flag": 6230
+  },
+  "30000100": {
+   "name": "Vvc-70VPM",
+   "slot": "r_back",
+   "price": 96000,
+   "shop_flag": 6210
+  },
+  "35000100": {
+   "name": "Vvc-70VPM",
+   "slot": "l_back",
+   "price": 96000,
+   "shop_flag": 6210
+  },
+  "30000200": {
+   "name": "Vvc-706PM",
+   "slot": "r_back",
+   "price": 310000,
+   "shop_flag": 6250
+  },
+  "35000200": {
+   "name": "Vvc-706PM",
+   "slot": "l_back",
+   "price": 310000,
+   "shop_flag": 6250
+  },
+  "30010000": {
+   "name": "BML-G3/P05ACT-02",
+   "slot": "r_back",
+   "price": 145000,
+   "shop_flag": 6250
+  },
+  "35010000": {
+   "name": "BML-G3/P05ACT-02",
+   "slot": "l_back",
+   "price": 145000,
+   "shop_flag": 6250
+  },
+  "30010100": {
+   "name": "BML-G3/P04ACT-01",
+   "slot": "r_back",
+   "price": 98000,
+   "shop_flag": 6220
+  },
+  "35010100": {
+   "name": "BML-G3/P04ACT-01",
+   "slot": "l_back",
+   "price": 98000,
+   "shop_flag": 6220
+  },
+  "30020000": {
+   "name": "BML-G2/P03MLT-06",
+   "slot": "r_back",
+   "price": 111000,
+   "shop_flag": 6250
+  },
+  "35020000": {
+   "name": "BML-G2/P03MLT-06",
+   "slot": "l_back",
+   "price": 111000,
+   "shop_flag": 6250
+  },
+  "30020100": {
+   "name": "BML-G1/P20MLT-04",
+   "slot": "r_back",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "35020100": {
+   "name": "BML-G1/P20MLT-04",
+   "slot": "l_back",
+   "price": 74000,
+   "shop_flag": 6200
+  },
+  "30020200": {
+   "name": "BML-G2/P05MLT-10",
+   "slot": "r_back",
+   "price": 165000,
+   "shop_flag": 6230
+  },
+  "35020200": {
+   "name": "BML-G2/P05MLT-10",
+   "slot": "l_back",
+   "price": 165000,
+   "shop_flag": 6230
+  },
+  "30030000": {
+   "name": "IB-C03W3: NGI 006",
+   "slot": "r_back",
+   "price": 380000,
+   "shop_flag": 6461
+  },
+  "35030000": {
+   "name": "IB-C03W3: NGI 006",
+   "slot": "l_back",
+   "price": 380000,
+   "shop_flag": 6461
+  },
+  "30040000": {
+   "name": "BML-G1/P07VTC-12",
+   "slot": "r_back",
+   "price": 188000,
+   "shop_flag": 6260
+  },
+  "35040000": {
+   "name": "BML-G1/P07VTC-12",
+   "slot": "l_back",
+   "price": 188000,
+   "shop_flag": 6260
+  },
+  "30040100": {
+   "name": "BML-G1/P03VTC-08",
+   "slot": "r_back",
+   "price": 112000,
+   "shop_flag": 6210
+  },
+  "35040100": {
+   "name": "BML-G1/P03VTC-08",
+   "slot": "l_back",
+   "price": 112000,
+   "shop_flag": 6210
+  },
+  "30040200": {
+   "name": "BML-G1/P01VTC-04",
+   "slot": "r_back",
+   "price": 85000,
+   "shop_flag": 6436
+  },
+  "35040200": {
+   "name": "BML-G1/P01VTC-04",
+   "slot": "l_back",
+   "price": 85000,
+   "shop_flag": 6436
+  },
+  "30050000": {
+   "name": "45-091 JVLN BETA",
+   "slot": "r_back",
+   "price": 210000,
+   "shop_flag": 6404
+  },
+  "35050000": {
+   "name": "45-091 JVLN BETA",
+   "slot": "l_back",
+   "price": 210000,
+   "shop_flag": 6404
+  },
+  "30070000": {
+   "name": "WS-5001 SOUP",
+   "slot": "r_back",
+   "price": 326000,
+   "shop_flag": 6275
+  },
+  "35070000": {
+   "name": "WS-5001 SOUP",
+   "slot": "l_back",
+   "price": 326000,
+   "shop_flag": 6275
+  },
+  "30080000": {
+   "name": "BML-G1/P32DUO-03",
+   "slot": "r_back",
+   "price": 180000,
+   "shop_flag": 6240
+  },
+  "35080000": {
+   "name": "BML-G1/P32DUO-03",
+   "slot": "l_back",
+   "price": 180000,
+   "shop_flag": 6240
+  },
+  "30080100": {
+   "name": "BML-G2/P08DUO-03",
+   "slot": "r_back",
+   "price": 228000,
+   "shop_flag": 6260
+  },
+  "35080100": {
+   "name": "BML-G2/P08DUO-03",
+   "slot": "l_back",
+   "price": 228000,
+   "shop_flag": 6260
+  },
+  "30080200": {
+   "name": "BML-G1/P31DUO-02",
+   "slot": "r_back",
+   "price": 144000,
+   "shop_flag": 6200
+  },
+  "35080200": {
+   "name": "BML-G1/P31DUO-02",
+   "slot": "l_back",
+   "price": 144000,
+   "shop_flag": 6200
+  },
+  "30090000": {
+   "name": "BML-G2/P19SPL-12",
+   "slot": "r_back",
+   "price": 123000,
+   "shop_flag": 6260
+  },
+  "35090000": {
+   "name": "BML-G2/P19SPL-12",
+   "slot": "l_back",
+   "price": 123000,
+   "shop_flag": 6260
+  },
+  "30090100": {
+   "name": "BML-G2/P16SPL-08",
+   "slot": "r_back",
+   "price": 85000,
+   "shop_flag": 6230
+  },
+  "35090100": {
+   "name": "BML-G2/P16SPL-08",
+   "slot": "l_back",
+   "price": 85000,
+   "shop_flag": 6230
+  },
+  "30090200": {
+   "name": "BML-G2/P17SPL-16",
+   "slot": "r_back",
+   "price": 160000,
+   "shop_flag": 6250
+  },
+  "35090200": {
+   "name": "BML-G2/P17SPL-16",
+   "slot": "l_back",
+   "price": 160000,
+   "shop_flag": 6250
+  },
+  "30100000": {
+   "name": "SONGBIRDS",
+   "slot": "r_back",
+   "price": 182000,
+   "shop_flag": 6230
+  },
+  "35100000": {
+   "name": "SONGBIRDS",
+   "slot": "l_back",
+   "price": 182000,
+   "shop_flag": 6230
+  },
+  "30110000": {
+   "name": "EL-PW-01 TRUENO",
+   "slot": "r_back",
+   "price": 271000,
+   "shop_flag": 6449
+  },
+  "35110000": {
+   "name": "EL-PW-01 TRUENO",
+   "slot": "l_back",
+   "price": 271000,
+   "shop_flag": 6449
+  },
+  "30120000": {
+   "name": "BML-G1/P29CNT",
+   "slot": "r_back",
+   "price": 250000,
+   "shop_flag": 6260
+  },
+  "35120000": {
+   "name": "BML-G1/P29CNT",
+   "slot": "l_back",
+   "price": 250000,
+   "shop_flag": 6260
+  },
+  "30130000": {
+   "name": "WR-0999 DELIVERY BOY",
+   "slot": "r_back",
+   "price": 298000,
+   "shop_flag": 6275
+  },
+  "35130000": {
+   "name": "WR-0999 DELIVERY BOY",
+   "slot": "l_back",
+   "price": 298000,
+   "shop_flag": 6275
+  },
+  "30140100": {
+   "name": "Vvc-700LD",
+   "slot": "r_back",
+   "price": 247000,
+   "shop_flag": 6447
+  },
+  "35140100": {
+   "name": "Vvc-700LD",
+   "slot": "l_back",
+   "price": 247000,
+   "shop_flag": 6447
+  },
+  "30150100": {
+   "name": "VP-60LT",
+   "slot": "r_back",
+   "price": 194000,
+   "shop_flag": 6250
+  },
+  "35150100": {
+   "name": "VP-60LT",
+   "slot": "l_back",
+   "price": 194000,
+   "shop_flag": 6250
+  },
+  "30200000": {
+   "name": "SB-033M MORLEY",
+   "slot": "r_back",
+   "price": 255000,
+   "shop_flag": 6250
+  },
+  "35200000": {
+   "name": "SB-033M MORLEY",
+   "slot": "l_back",
+   "price": 255000,
+   "shop_flag": 6250
+  },
+  "30210000": {
+   "name": "EARSHOT",
+   "slot": "r_back",
+   "price": 303000,
+   "shop_flag": 6260
+  },
+  "35210000": {
+   "name": "EARSHOT",
+   "slot": "l_back",
+   "price": 303000,
+   "shop_flag": 6260
+  },
+  "30220000": {
+   "name": "VE-60LCA",
+   "slot": "r_back",
+   "price": 333000,
+   "shop_flag": 6280
+  },
+  "35220000": {
+   "name": "VE-60LCA",
+   "slot": "l_back",
+   "price": 333000,
+   "shop_flag": 6280
+  },
+  "30230000": {
+   "name": "FASAN/60E",
+   "slot": "r_back",
+   "price": 217000,
+   "shop_flag": 6260
+  },
+  "35230000": {
+   "name": "FASAN/60E",
+   "slot": "l_back",
+   "price": 217000,
+   "shop_flag": 6260
+  },
+  "30240000": {
+   "name": "KRANICH/60Z",
+   "slot": "r_back",
+   "price": 177000,
+   "shop_flag": 6280
+  },
+  "35240000": {
+   "name": "KRANICH/60Z",
+   "slot": "l_back",
+   "price": 177000,
+   "shop_flag": 6280
+  },
+  "30250000": {
+   "name": "VP-60LCS",
+   "slot": "r_back",
+   "price": 147000,
+   "shop_flag": 6210
+  },
+  "35250000": {
+   "name": "VP-60LCS",
+   "slot": "l_back",
+   "price": 147000,
+   "shop_flag": 6210
+  },
+  "30250100": {
+   "name": "VE-60LCB",
+   "slot": "r_back",
+   "price": 318000,
+   "shop_flag": 6260
+  },
+  "35250100": {
+   "name": "VE-60LCB",
+   "slot": "l_back",
+   "price": 318000,
+   "shop_flag": 6260
+  },
+  "30260000": {
+   "name": "VP-60LCD",
+   "slot": "r_back",
+   "price": 215000,
+   "shop_flag": 6250
+  },
+  "35260000": {
+   "name": "VP-60LCD",
+   "slot": "l_back",
+   "price": 215000,
+   "shop_flag": 6250
+  },
+  "30270000": {
+   "name": "VE-60SNA",
+   "slot": "r_back",
+   "price": 283000,
+   "shop_flag": 6250
+  },
+  "35270000": {
+   "name": "VE-60SNA",
+   "slot": "l_back",
+   "price": 283000,
+   "shop_flag": 6250
+  },
+  "30300000": {
+   "name": "BO-044 HUXLEY",
+   "slot": "r_back",
+   "price": 305000,
+   "shop_flag": 6280
+  },
+  "35300000": {
+   "name": "BO-044 HUXLEY",
+   "slot": "l_back",
+   "price": 305000,
+   "shop_flag": 6280
+  },
+  "30300100": {
+   "name": "45-091 ORBT",
+   "slot": "r_back",
+   "price": 280000,
+   "shop_flag": 6408
+  },
+  "35300100": {
+   "name": "45-091 ORBT",
+   "slot": "l_back",
+   "price": 280000,
+   "shop_flag": 6408
+  },
+  "30310000": {
+   "name": "EULE/60D",
+   "slot": "r_back",
+   "price": 243000,
+   "shop_flag": 6250
+  },
+  "35310000": {
+   "name": "EULE/60D",
+   "slot": "l_back",
+   "price": 243000,
+   "shop_flag": 6250
+  },
+  "30350100": {
+   "name": "IA-C01W3: AURORA",
+   "slot": "r_back",
+   "price": 340000,
+   "shop_flag": 6462
+  },
+  "35350100": {
+   "name": "IA-C01W3: AURORA",
+   "slot": "l_back",
+   "price": 340000,
+   "shop_flag": 6462
+  },
+  "30400000": {
+   "name": "DF-GA-09 SHAO-WEI",
+   "slot": "r_back",
+   "price": 220000,
+   "shop_flag": 6245
+  },
+  "35400000": {
+   "name": "DF-GA-09 SHAO-WEI",
+   "slot": "l_back",
+   "price": 220000,
+   "shop_flag": 6245
+  },
+  "75000000": {
+   "name": "ASSAULT ARMOR",
+   "slot": "expansion",
+   "price": 0
+  },
+  "75010000": {
+   "name": "PULSE ARMOR",
+   "slot": "expansion",
+   "price": 0
+  },
+  "75020000": {
+   "name": "PULSE PROTECTION",
+   "slot": "expansion",
+   "price": 0
+  },
+  "75030000": {
+   "name": "TERMINAL ARMOR",
+   "slot": "expansion",
+   "price": 0
+  },
+  "318435456": {
+   "name": "HD-011 MELANDER",
+   "slot": "head",
+   "price": 75000,
+   "shop_flag": 6200
+  },
+  "318435556": {
+   "name": "HS-5000 APPETIZER",
+   "slot": "head",
+   "price": 199000,
+   "shop_flag": 6275
+  },
+  "318435656": {
+   "name": "HD-033M VERRILL",
+   "slot": "head",
+   "price": 205000,
+   "shop_flag": 6250
+  },
+  "318435756": {
+   "name": "HD-012 MELANDER C3",
+   "slot": "head",
+   "price": 0
+  },
+  "318445456": {
+   "name": "DF-HD-08 TIAN-QIANG",
+   "slot": "head",
+   "price": 58000,
+   "shop_flag": 6200
+  },
+  "318455456": {
+   "name": "NACHTREIHER/44E",
+   "slot": "head",
+   "price": 84000,
+   "shop_flag": 6200
+  },
+  "318455556": {
+   "name": "KASUAR/44Z",
+   "slot": "head",
+   "price": 210000,
+   "shop_flag": 6230
+  },
+  "318465456": {
+   "name": "VP-44S",
+   "slot": "head",
+   "price": 124000,
+   "shop_flag": 6200
+  },
+  "318465556": {
+   "name": "VP-44D",
+   "slot": "head",
+   "price": 231000,
+   "shop_flag": 6260
+  },
+  "318475456": {
+   "name": "VE-44A",
+   "slot": "head",
+   "price": 275000,
+   "shop_flag": 6250
+  },
+  "318475556": {
+   "name": "VE-44B",
+   "slot": "head",
+   "price": 306000,
+   "shop_flag": 6260
+  },
+  "318485456": {
+   "name": "20-081 MIND ALPHA",
+   "slot": "head",
+   "price": 223000
+  },
+  "318485556": {
+   "name": "20-082 MIND BETA",
+   "slot": "head",
+   "price": 261000
+  },
+  "318495456": {
+   "name": "EL-TH-10 FIRMEZA",
+   "slot": "head",
+   "price": 177000,
+   "shop_flag": 6230
+  },
+  "318505656": {
+   "name": "AH-J-124 BASHO",
+   "slot": "head",
+   "price": 61000,
+   "shop_flag": 6240
+  },
+  "318505756": {
+   "name": "HC-3000 WRECKER",
+   "slot": "head",
+   "price": 59000
+  },
+  "318505856": {
+   "name": "HC-2000 FINDER EYE",
+   "slot": "head",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "318506056": {
+   "name": "HC-2000/BC SHADE EYE",
+   "slot": "head",
+   "price": 147000
+  },
+  "318515456": {
+   "name": "IB-C03H: HAL 826",
+   "slot": "head",
+   "price": 254000
+  },
+  "318515556": {
+   "name": "IA-C01H: EPHEMERA",
+   "slot": "head",
+   "price": 237000
+  },
+  "318515656": {
+   "name": "EL-PH-00 ALBA",
+   "slot": "head",
+   "price": 208000
+  },
+  "318515756": {
+   "name": "LAMMERGEIER/44F",
+   "slot": "head",
+   "price": 155000,
+   "shop_flag": 6245
+  },
+  "319335456": {
+   "name": "AH-J-124/RC JAILBREAK",
+   "slot": "head",
+   "price": 0
+  },
+  "319435456": {
+   "name": "BD-011 MELANDER",
+   "slot": "core",
+   "price": 195000,
+   "shop_flag": 6200
+  },
+  "319435756": {
+   "name": "BD-012 MELANDER C3",
+   "slot": "core",
+   "price": 0
+  },
+  "319435556": {
+   "name": "CS-5000 MAIN DISH",
+   "slot": "core",
+   "price": 519000,
+   "shop_flag": 6275
+  },
+  "319445456": {
+   "name": "DF-BD-08 TIAN-QIANG",
+   "slot": "core",
+   "price": 390000,
+   "shop_flag": 6200
+  },
+  "319455456": {
+   "name": "NACHTREIHER/40E",
+   "slot": "core",
+   "price": 275000,
+   "shop_flag": 6200
+  },
+  "319465456": {
+   "name": "VP-40S",
+   "slot": "core",
+   "price": 354000,
+   "shop_flag": 6200
+  },
+  "319475456": {
+   "name": "VE-40A",
+   "slot": "core",
+   "price": 570000,
+   "shop_flag": 6250
+  },
+  "319485456": {
+   "name": "07-061 MIND ALPHA",
+   "slot": "core",
+   "price": 553000
+  },
+  "319495456": {
+   "name": "EL-TC-10 FIRMEZA",
+   "slot": "core",
+   "price": 452000,
+   "shop_flag": 6230
+  },
+  "319505656": {
+   "name": "AC-J-120 BASHO",
+   "slot": "core",
+   "price": 166000,
+   "shop_flag": 6240
+  },
+  "319505756": {
+   "name": "CC-3000 WRECKER",
+   "slot": "core",
+   "price": 158000
+  },
+  "319505856": {
+   "name": "CC-2000 ORBITER",
+   "slot": "core",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "319515456": {
+   "name": "IB-C03C: HAL 826",
+   "slot": "core",
+   "price": 663000
+  },
+  "319515556": {
+   "name": "IA-C01C: EPHEMERA",
+   "slot": "core",
+   "price": 590000
+  },
+  "319515656": {
+   "name": "EL-PC-00 ALBA",
+   "slot": "core",
+   "price": 531000
+  },
+  "319515756": {
+   "name": "LAMMERGEIER/40F",
+   "slot": "core",
+   "price": 395000,
+   "shop_flag": 6245
+  },
+  "320335456": {
+   "name": "AC-J-120/RC JAILBREAK",
+   "slot": "core",
+   "price": 0
+  },
+  "320435456": {
+   "name": "AR-011 MELANDER",
+   "slot": "arms",
+   "price": 95000,
+   "shop_flag": 6200
+  },
+  "320435756": {
+   "name": "AR-012 MELANDER C3",
+   "slot": "arms",
+   "price": 0
+  },
+  "320435556": {
+   "name": "AS-5000 SALAD",
+   "slot": "arms",
+   "price": 249000,
+   "shop_flag": 6275
+  },
+  "320445456": {
+   "name": "DF-AR-08 TIAN-QIANG",
+   "slot": "arms",
+   "price": 200000,
+   "shop_flag": 6200
+  },
+  "320445556": {
+   "name": "DF-AR-09 TIAN-LAO",
+   "slot": "arms",
+   "price": 310000,
+   "shop_flag": 6230
+  },
+  "320455456": {
+   "name": "NACHTREIHER/46E",
+   "slot": "arms",
+   "price": 138000,
+   "shop_flag": 6200
+  },
+  "320465456": {
+   "name": "VP-46S",
+   "slot": "arms",
+   "price": 177000,
+   "shop_flag": 6200
+  },
+  "320465556": {
+   "name": "VP-46D",
+   "slot": "arms",
+   "price": 258000,
+   "shop_flag": 6260
+  },
+  "320475456": {
+   "name": "VE-46A",
+   "slot": "arms",
+   "price": 286000,
+   "shop_flag": 6250
+  },
+  "320485456": {
+   "name": "04-101 MIND ALPHA",
+   "slot": "arms",
+   "price": 272000
+  },
+  "320495456": {
+   "name": "EL-TA-10 FIRMEZA",
+   "slot": "arms",
+   "price": 227000,
+   "shop_flag": 6230
+  },
+  "320505656": {
+   "name": "AA-J-123 BASHO",
+   "slot": "arms",
+   "price": 81000,
+   "shop_flag": 6240
+  },
+  "320505756": {
+   "name": "AC-3000 WRECKER",
+   "slot": "arms",
+   "price": 79000
+  },
+  "320505856": {
+   "name": "AC-2000 TOOL ARM",
+   "slot": "arms",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "320515456": {
+   "name": "IB-C03A: HAL 826",
+   "slot": "arms",
+   "price": 322000
+  },
+  "320515556": {
+   "name": "IA-C01A: EPHEMERA",
+   "slot": "arms",
+   "price": 296000
+  },
+  "320515656": {
+   "name": "EL-PA-00 ALBA",
+   "slot": "arms",
+   "price": 266000
+  },
+  "320515756": {
+   "name": "LAMMERGEIER/46F",
+   "slot": "arms",
+   "price": 195000,
+   "shop_flag": 6245
+  },
+  "321335456": {
+   "name": "AA-J-123/RC JAILBREAK",
+   "slot": "arms",
+   "price": 0
+  },
+  "321435456": {
+   "name": "LG-011 MELANDER",
+   "slot": "legs",
+   "price": 175000,
+   "shop_flag": 6200
+  },
+  "321435756": {
+   "name": "LG-012 MELANDER C3",
+   "slot": "legs",
+   "price": 0
+  },
+  "321435556": {
+   "name": "2S-5000 DESSERT",
+   "slot": "legs",
+   "price": 439000,
+   "shop_flag": 6275
+  },
+  "321445456": {
+   "name": "DF-LG-08 TIAN-QIANG",
+   "slot": "legs",
+   "price": 350000,
+   "shop_flag": 6200
+  },
+  "321455456": {
+   "name": "NACHTREIHER/42E",
+   "slot": "legs",
+   "price": 243000,
+   "shop_flag": 6200
+  },
+  "321465456": {
+   "name": "VP-422",
+   "slot": "legs",
+   "price": 313000,
+   "shop_flag": 6200
+  },
+  "321475456": {
+   "name": "VE-42A",
+   "slot": "legs",
+   "price": 504000,
+   "shop_flag": 6250
+  },
+  "321485456": {
+   "name": "06-041 MIND ALPHA",
+   "slot": "legs",
+   "price": 482000
+  },
+  "321495456": {
+   "name": "EL-TL-10 FIRMEZA",
+   "slot": "legs",
+   "price": 400000,
+   "shop_flag": 6230
+  },
+  "321505656": {
+   "name": "AL-J-121 BASHO",
+   "slot": "legs",
+   "price": 141000,
+   "shop_flag": 6240
+  },
+  "321505756": {
+   "name": "2C-3000 WRECKER",
+   "slot": "legs",
+   "price": 139000
+  },
+  "321505856": {
+   "name": "2C-2000 CRAWLER",
+   "slot": "legs",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "321515456": {
+   "name": "IB-C03L: HAL 826",
+   "slot": "legs",
+   "price": 563000
+  },
+  "321515556": {
+   "name": "IA-C01L: EPHEMERA",
+   "slot": "legs",
+   "price": 521000
+  },
+  "321515656": {
+   "name": "EL-PL-00 ALBA",
+   "slot": "legs",
+   "price": 469000
+  },
+  "322335456": {
+   "name": "AL-J-121/RC JAILBREAK",
+   "slot": "legs",
+   "price": 0
+  },
+  "321555456": {
+   "name": "KASUAR/42Z",
+   "slot": "legs",
+   "price": 192000,
+   "shop_flag": 6210
+  },
+  "321585456": {
+   "name": "06-042 MIND BETA",
+   "slot": "legs",
+   "price": 521000
+  },
+  "321605856": {
+   "name": "RC-2000 SPRING CHICKEN",
+   "slot": "legs",
+   "price": 419000,
+   "shop_flag": 6240
+  },
+  "321635456": {
+   "name": "LG-033M VERRILL",
+   "slot": "legs",
+   "price": 465000,
+   "shop_flag": 6250
+  },
+  "321665456": {
+   "name": "VP-424",
+   "slot": "legs",
+   "price": 313000,
+   "shop_flag": 6220
+  },
+  "321715756": {
+   "name": "LAMMERGEIER/42F",
+   "slot": "legs",
+   "price": 415000,
+   "shop_flag": 6245
+  },
+  "321735456": {
+   "name": "LG-022T BORNEMISSZA",
+   "slot": "legs",
+   "price": 280000,
+   "shop_flag": 6220
+  },
+  "321775456": {
+   "name": "VE-42B",
+   "slot": "legs",
+   "price": 490000,
+   "shop_flag": 6260
+  },
+  "321795456": {
+   "name": "EL-TL-11 FORTALEZA",
+   "slot": "legs",
+   "price": 385000,
+   "shop_flag": 6240
+  },
+  "1407177280": {
+   "name": "AG-J-098 JOSO",
+   "slot": "generator",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "1407187680": {
+   "name": "AG-E-013 YABA",
+   "slot": "generator",
+   "price": 240000,
+   "shop_flag": 6230
+  },
+  "1407217480": {
+   "name": "AG-T-005 HOKUSHI",
+   "slot": "generator",
+   "price": 312000,
+   "shop_flag": 6260
+  },
+  "1407187280": {
+   "name": "DF-GN-02 LING-TAI",
+   "slot": "generator",
+   "price": 90000,
+   "shop_flag": 6200
+  },
+  "1407187380": {
+   "name": "DF-GN-06 MING-TANG",
+   "slot": "generator",
+   "price": 170000,
+   "shop_flag": 6220
+  },
+  "1407217280": {
+   "name": "DF-GN-08 SAN-TAI",
+   "slot": "generator",
+   "price": 300000,
+   "shop_flag": 6250
+  },
+  "1407187480": {
+   "name": "VP-20S",
+   "slot": "generator",
+   "price": 126000
+  },
+  "1407187580": {
+   "name": "VP-20C",
+   "slot": "generator",
+   "price": 229000,
+   "shop_flag": 6240
+  },
+  "1407217380": {
+   "name": "VP-20D",
+   "slot": "generator",
+   "price": 416000,
+   "shop_flag": 6220
+  },
+  "1407197280": {
+   "name": "VE-20A",
+   "slot": "generator",
+   "price": 206000,
+   "shop_flag": 6250
+  },
+  "1407197380": {
+   "name": "VE-20B",
+   "slot": "generator",
+   "price": 324000,
+   "shop_flag": 6280
+  },
+  "1407217580": {
+   "name": "VE-20C",
+   "slot": "generator",
+   "price": 405000,
+   "shop_flag": 6260
+  },
+  "1407207280": {
+   "name": "IA-C01G: AORTA",
+   "slot": "generator",
+   "price": 460000
+  },
+  "1407207380": {
+   "name": "IB-C03G: NGI 000",
+   "slot": "generator",
+   "price": 510000
+  },
+  "1670612736": {
+   "name": "BST-G2/P04",
+   "slot": "booster",
+   "price": 72000,
+   "shop_flag": 6200
+  },
+  "1670622736": {
+   "name": "BC-0600 12345",
+   "slot": "booster",
+   "price": 84000
+  },
+  "1670632736": {
+   "name": "ALULA/21E",
+   "slot": "booster",
+   "price": 60000
+  },
+  "1670642736": {
+   "name": "FLUEGEL/21Z",
+   "slot": "booster",
+   "price": 202000,
+   "shop_flag": 6240
+  },
+  "1670652736": {
+   "name": "BUERZEL/21D",
+   "slot": "booster",
+   "price": 151000,
+   "shop_flag": 6220
+  },
+  "1670662736": {
+   "name": "BST-G2/P06SPD",
+   "slot": "booster",
+   "price": 133000,
+   "shop_flag": 6250
+  },
+  "1670672736": {
+   "name": "BC-0200 GRIDWALKER",
+   "slot": "booster",
+   "price": 169000,
+   "shop_flag": 6275
+  },
+  "1670682736": {
+   "name": "IB-C03B: NGI 001",
+   "slot": "booster",
+   "price": 323000
+  },
+  "1670682836": {
+   "name": "IA-C01B: GILLS",
+   "slot": "booster",
+   "price": 296000
+  },
+  "1670682936": {
+   "name": "AB-J-137 KIKAKU",
+   "slot": "booster",
+   "price": 53000,
+   "shop_flag": 6230
+  },
+  "1670683036": {
+   "name": "BC-0400 MULE",
+   "slot": "booster",
+   "price": 88000,
+   "shop_flag": 6240
+  },
+  "1670683136": {
+   "name": "BST-G1/P10",
+   "slot": "booster",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "1949048192": {
+   "name": "FCS-G1/P01",
+   "slot": "fcs",
+   "price": 0,
+   "shop_flag": 1000
+  },
+  "1949058192": {
+   "name": "FCS-G2/P05",
+   "slot": "fcs",
+   "price": 67000,
+   "shop_flag": 6220
+  },
+  "1949058292": {
+   "name": "FCS-G2/P10SLT",
+   "slot": "fcs",
+   "price": 96000,
+   "shop_flag": 6200
+  },
+  "1949058392": {
+   "name": "FCS-G2/P12SML",
+   "slot": "fcs",
+   "price": 141000,
+   "shop_flag": 6240
+  },
+  "1949058492": {
+   "name": "FC-006 ABBOT",
+   "slot": "fcs",
+   "price": 135000
+  },
+  "1949058592": {
+   "name": "FC-008 TALBOT",
+   "slot": "fcs",
+   "price": 155000,
+   "shop_flag": 6230
+  },
+  "1949068192": {
+   "name": "VE-21A",
+   "slot": "fcs",
+   "price": 228000,
+   "shop_flag": 6250
+  },
+  "1949068292": {
+   "name": "VE-21B",
+   "slot": "fcs",
+   "price": 315000,
+   "shop_flag": 6260
+  },
+  "1949078192": {
+   "name": "IA-C01F: OCELLUS",
+   "slot": "fcs",
+   "price": 367000
+  },
+  "1949078292": {
+   "name": "IB-C03F: WLT 001",
+   "slot": "fcs",
+   "price": 400000
+  }
+ },
+ "missions": {
+  "2010": {
+   "name": "Illegal Entry"
+  },
+  "2020": {
+   "name": "Attack the Dam Complex"
+  },
+  "2025": {
+   "name": "Attack the Dam Complex",
+   "alt": true
+  },
+  "2030": {
+   "name": "Operation Wallclimber"
+  },
+  "2050": {
+   "name": "Attack the Watchpoint"
+  },
+  "2055": {
+   "name": "Attack the Watchpoint",
+   "alt": true
+  },
+  "2060": {
+   "name": "Investigate BAWS Arsenal No. 2"
+  },
+  "2080": {
+   "name": "Destroy the Weaponized Mining Ship"
+  },
+  "2100": {
+   "name": "Retrieve Combat Logs"
+  },
+  "2120": {
+   "name": "Infiltrate Grid 086"
+  },
+  "2140": {
+   "name": "Prisoner Rescue"
+  },
+  "2170": {
+   "name": "Eliminate V.VII"
+  },
+  "2180": {
+   "name": "Ocean Crossing"
+  },
+  "2200": {
+   "name": "Obstruct the Mandatory Inspection"
+  },
+  "2211": {
+   "name": "Coral Export Denial"
+  },
+  "2220": {
+   "name": "Heavy Missile Launch Support"
+  },
+  "2230": {
+   "name": "Stop the Secret Data Breach"
+  },
+  "2240": {
+   "name": "Defend the Dam Complex"
+  },
+  "2250": {
+   "name": "Escort the Weaponized Mining Ship"
+  },
+  "3011": {
+   "name": "Steal the Survey Data"
+  },
+  "3030": {
+   "name": "Attack the Refueling Base"
+  },
+  "3043": {
+   "name": "Attack the Old Spaceport"
+  },
+  "3230": {
+   "name": "Destroy the Ice Worm"
+  },
+  "3320": {
+   "name": "Eliminate \"Honest\" Brute"
+  },
+  "3420": {
+   "name": "Tunnel Sabotage"
+  },
+  "3430": {
+   "name": "Destroy the Special Forces Craft"
+  },
+  "3500": {
+   "name": "Historic Data Recovery"
+  },
+  "4000": {
+   "name": "Underground Exploration – Depth 1"
+  },
+  "4010": {
+   "name": "Underground Exploration – Depth 2"
+  },
+  "4015": {
+   "name": "Underground Exploration – Depth 2",
+   "alt": true
+  },
+  "4020": {
+   "name": "Underground Exploration – Depth 3"
+  },
+  "4021": {
+   "name": "Unknown Territory Survey"
+  },
+  "4026": {
+   "name": "Unknown Territory Survey",
+   "alt": true
+  },
+  "4030": {
+   "name": "Reach the Coral Convergence"
+  },
+  "4035": {
+   "name": "Reach the Coral Convergence",
+   "alt": true
+  },
+  "4100": {
+   "name": "MIA"
+  },
+  "4110": {
+   "name": "Ambush the Vespers"
+  },
+  "4200": {
+   "name": "Escape"
+  },
+  "5010": {
+   "name": "Take the Uninhabited Floating City"
+  },
+  "5020": {
+   "name": "Intercept the Corporate Forces"
+  },
+  "5030": {
+   "name": "Destroy the Drive Block"
+  },
+  "5040": {
+   "name": "Breach the Kármán Line"
+  },
+  "5050": {
+   "name": "Eliminate \"Cinder\" Carla"
+  },
+  "5100": {
+   "name": "Survey the Uninhabited Floating City"
+  },
+  "5105": {
+   "name": "Survey the Uninhabited Floating City",
+   "alt": true
+  },
+  "5110": {
+   "name": "Regain Control of the Xylem"
+  },
+  "6000": {
+   "name": "Shut Down the Closure Satellites"
+  },
+  "6010": {
+   "name": "Bring Down the Xylem"
+  },
+  "6020": {
+   "name": "Coral Release"
+  },
+  "7900": {
+   "name": "Destroy the Transport Helicopters"
+  },
+  "7910": {
+   "name": "Prevent Corporate Salvage of New Tech"
+  },
+  "7920": {
+   "name": "Grid 135 Cleanup"
+  },
+  "7930": {
+   "name": "Intercept the Redguns"
+  },
+  "7940": {
+   "name": "Eliminate V.III"
+  },
+  "7950": {
+   "name": "Defend the Old Spaceport"
+  },
+  "7960": {
+   "name": "Eliminate the Doser Faction"
+  },
+  "7970": {
+   "name": "Destroy Artillery Installations"
+  },
+  "7980": {
+   "name": "Destroy the Tester AC"
+  },
+  "7990": {
+   "name": "Eliminate the Enforcement Squads"
+  },
+  "9200": {
+   "name": "Beginner Training 1: Basic Controls",
+   "training": true
+  },
+  "9201": {
+   "name": "Beginner Training 2: Combat Fundamentals",
+   "training": true
+  },
+  "9202": {
+   "name": "Intermediate Support 1: Assembling an AC",
+   "training": true
+  },
+  "9203": {
+   "name": "Intermediate Support 2: Reverse-Jointed ACs",
+   "training": true
+  },
+  "9204": {
+   "name": "Intermediate Support 3: Tetrapod ACs",
+   "training": true
+  },
+  "9205": {
+   "name": "Intermediate Support 4: Tank ACs",
+   "training": true
+  },
+  "9206": {
+   "name": "Advanced Mercenary Certification",
+   "training": true
+  }
+ },
+ "arena": {
+  "100": {
+   "name": "MAD STOMP",
+   "chips": 2,
+   "first_cash": 35000,
+   "flag": 3130
+  },
+  "101": {
+   "name": "BURN PICKAXE",
+   "chips": 2,
+   "first_cash": 37000,
+   "flag": 3130
+  },
+  "102": {
+   "name": "HERMIT",
+   "chips": 2,
+   "first_cash": 40000,
+   "flag": 3130
+  },
+  "103": {
+   "name": "BITTER PROMISE",
+   "chips": 2,
+   "first_cash": 43000,
+   "flag": 3150
+  },
+  "104": {
+   "name": "INFECTION",
+   "chips": 2,
+   "first_cash": 45000,
+   "flag": 3150
+  },
+  "105": {
+   "name": "YUE YU",
+   "chips": 2,
+   "first_cash": 47000,
+   "flag": 3150
+  },
+  "106": {
+   "name": "GUIDANCE",
+   "chips": 2,
+   "first_cash": 50000,
+   "flag": 3150
+  },
+  "107": {
+   "name": "LI LONG",
+   "chips": 3,
+   "first_cash": 52000,
+   "flag": 3151
+  },
+  "108": {
+   "name": "CANDLE RING ",
+   "chips": 3,
+   "first_cash": 54000,
+   "flag": 3151
+  },
+  "109": {
+   "name": "RECONFIG",
+   "chips": 3,
+   "first_cash": 56000,
+   "flag": 3151
+  },
+  "110": {
+   "name": "HEAD BRINGER",
+   "chips": 3,
+   "first_cash": 58000,
+   "flag": 3151
+  },
+  "111": {
+   "name": "SHINOBI",
+   "chips": 3,
+   "first_cash": 60000,
+   "flag": 3151
+  },
+  "112": {
+   "name": "CANNON HEAD",
+   "chips": 3,
+   "first_cash": 62000,
+   "flag": 3152
+  },
+  "113": {
+   "name": "DUAL NATURE",
+   "chips": 3,
+   "first_cash": 64000,
+   "flag": 3152
+  },
+  "114": {
+   "name": "ENTANGLE",
+   "chips": 3,
+   "first_cash": 66000,
+   "flag": 3152
+  },
+  "115": {
+   "name": "CIRCUS",
+   "chips": 3,
+   "first_cash": 68000,
+   "flag": 3152
+  },
+  "116": {
+   "name": "TSUBASA",
+   "chips": 3,
+   "first_cash": 70000,
+   "flag": 3152
+  },
+  "117": {
+   "name": "BARREN FLOWER",
+   "chips": 4,
+   "first_cash": 72000,
+   "flag": 3153
+  },
+  "118": {
+   "name": "FULL COURSE",
+   "chips": 4,
+   "first_cash": 74000,
+   "flag": 3153
+  },
+  "119": {
+   "name": "DEADSLED",
+   "chips": 4,
+   "first_cash": 76000,
+   "flag": 3153
+  },
+  "120": {
+   "name": "STEEL HAZE",
+   "chips": 4,
+   "first_cash": 78000,
+   "flag": 3153
+  },
+  "121": {
+   "name": "MILK TOOTH",
+   "chips": 4,
+   "first_cash": 80000,
+   "flag": 3153
+  },
+  "122": {
+   "name": "DEEP DOWN",
+   "chips": 4,
+   "first_cash": 83000,
+   "flag": 3154
+  },
+  "123": {
+   "name": "OPEN FAITH",
+   "chips": 4,
+   "first_cash": 85000,
+   "flag": 3154
+  },
+  "124": {
+   "name": "UMBER OX",
+   "chips": 4,
+   "first_cash": 87000,
+   "flag": 3154
+  },
+  "125": {
+   "name": "ASTGHIK",
+   "chips": 4,
+   "first_cash": 90000,
+   "flag": 3154
+  },
+  "126": {
+   "name": "ASTER CROWN",
+   "chips": 6,
+   "first_cash": 95000,
+   "flag": 3155
+  },
+  "127": {
+   "name": "LIGER TAIL",
+   "chips": 6,
+   "first_cash": 97000,
+   "flag": 3155
+  },
+  "128": {
+   "name": "LOCKSMITH",
+   "chips": 6,
+   "first_cash": 100000,
+   "flag": 3155
+  },
+  "200": {
+   "name": "MIND ALPHA",
+   "chips": 8,
+   "first_cash": 60000,
+   "flag": 3156
+  },
+  "201": {
+   "name": "TRAINER",
+   "chips": 8,
+   "first_cash": 66000,
+   "flag": 3156
+  },
+  "202": {
+   "name": "TESTER",
+   "chips": 8,
+   "first_cash": 72000,
+   "flag": 3156
+  },
+  "203": {
+   "name": "MIND BETA",
+   "chips": 10,
+   "first_cash": 80000,
+   "flag": 3157
+  },
+  "204": {
+   "name": "CORPORATION",
+   "chips": 10,
+   "first_cash": 86000,
+   "flag": 3157
+  },
+  "205": {
+   "name": "RUBICONIAN",
+   "chips": 10,
+   "first_cash": 92000,
+   "flag": 3157
+  },
+  "206": {
+   "name": "MIND GAMMA",
+   "chips": 15,
+   "first_cash": 100000,
+   "flag": 3158
+  },
+  "207": {
+   "name": "INSTITUTE",
+   "chips": 15,
+   "first_cash": 110000,
+   "flag": 3158
+  },
+  "208": {
+   "name": "NIGHTFALL",
+   "chips": 15,
+   "first_cash": 120000,
+   "flag": 3158
+  },
+  "209": {
+   "name": "STEEL HAZE ORTUS",
+   "chips": 0,
+   "first_cash": 135000,
+   "flag": 6015
+  },
+  "210": {
+   "name": "IB-C03: HAL 826",
+   "chips": 0,
+   "first_cash": 150000,
+   "flag": 6016
+  },
+  "211": {
+   "name": "ECHO",
+   "chips": 0,
+   "first_cash": 170000,
+   "flag": 6017
+  }
+ },
+ "os_tuning": [
+  {
+   "id": 10,
+   "name": "Kinetic Damage: +<?osValue?>%",
+   "costs": [
+    2,
+    3,
+    4,
+    5,
+    7
+   ]
+  },
+  {
+   "id": 20,
+   "name": "Energy Damage: +<?osValue?>%",
+   "costs": [
+    2,
+    3,
+    4,
+    5,
+    7
+   ]
+  },
+  {
+   "id": 30,
+   "name": "Explosive Damage: +<?osValue?>%",
+   "costs": [
+    2,
+    3,
+    4,
+    5,
+    7
+   ]
+  },
+  {
+   "id": 40,
+   "name": "Melee Weapon Damage: +<?osValue?>%",
+   "costs": [
+    3,
+    5,
+    7
+   ]
+  },
+  {
+   "id": 50,
+   "name": "Direct Hit Damage: +<?osValue?>%",
+   "costs": [
+    4,
+    6,
+    8
+   ]
+  },
+  {
+   "id": 1010,
+   "name": "Damage Mitigation: <?osValue?>%",
+   "costs": [
+    2,
+    4,
+    6,
+    8,
+    10
+   ]
+  },
+  {
+   "id": 1011,
+   "name": "",
+   "costs": [
+    2,
+    4,
+    6,
+    8,
+    10
+   ]
+  },
+  {
+   "id": 1012,
+   "name": "",
+   "costs": [
+    2,
+    4,
+    6,
+    8,
+    10
+   ]
+  },
+  {
+   "id": 1013,
+   "name": "",
+   "costs": [
+    2,
+    4,
+    6,
+    8,
+    10
+   ]
+  },
+  {
+   "id": 2020,
+   "name": "Repair Kit Effectiveness: +500",
+   "costs": [
+    3,
+    5,
+    7,
+    10
+   ]
+  },
+  {
+   "id": 3010,
+   "name": "Access Speed: +<?osValue?>%",
+   "costs": [
+    2,
+    4
+   ]
+  },
+  {
+   "id": 4010,
+   "name": "Unlocks: Weight Control",
+   "costs": [
+    3
+   ]
+  },
+  {
+   "id": 5010,
+   "name": "Unlocks: Assault Armor",
+   "costs": [
+    1,
+    3,
+    5
+   ]
+  },
+  {
+   "id": 5020,
+   "name": "Unlocks: Pulse Armor",
+   "costs": [
+    3,
+    5
+   ]
+  },
+  {
+   "id": 5030,
+   "name": "Unlocks: Pulse Protection",
+   "costs": [
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": 5040,
+   "name": "Unlocks: Terminal Armor",
+   "costs": [
+    5
+   ]
+  },
+  {
+   "id": 5050,
+   "name": "Unlocks: Boost Kick",
+   "costs": [
+    1
+   ]
+  },
+  {
+   "id": 5060,
+   "name": "Unlocks: Manual Aiming",
+   "costs": [
+    2
+   ]
+  },
+  {
+   "id": 5070,
+   "name": "Unlocks: Weapon Bay",
+   "costs": [
+    2
+   ]
+  },
+  {
+   "id": 5080,
+   "name": "Unlocks: Quick Turn",
+   "costs": [
+    1
+   ]
+  }
+ ],
+ "archives": {
+  "1086763349": {
+   "name": "License Code: Raven"
+  },
+  "1086763324": {
+   "name": "License Code: Thomas Kirk"
+  },
+  "1086763334": {
+   "name": "License Code: Monkey Gordo"
+  },
+  "1086763344": {
+   "name": "License Code: G7 Hakra"
+  },
+  "1086763354": {
+   "name": "System Log: One-Sided Engagement"
+  },
+  "1086763364": {
+   "name": "System Log: The Deserter"
+  },
+  "1086763374": {
+   "name": "Video Record: STEEL HAZE"
+  },
+  "1086763414": {
+   "name": "Video Record: Communication Attempt"
+  },
+  "1086763384": {
+   "name": "Video Record: BAWS Arsenal No. 2"
+  },
+  "1086763474": {
+   "name": "Video Record: Rubiconian Invective",
+   "flag": 4165
+  },
+  "1086763674": {
+   "name": "Video Record: G4's Last Words",
+   "flag": 4185
+  },
+  "1086763714": {
+   "name": "Video Record: BAWS Guard's Last Words",
+   "flag": 4189
+  },
+  "1086763724": {
+   "name": "Video Record: The Collector's Last Words",
+   "flag": 4190
+  },
+  "1086763704": {
+   "name": "Video Record: Testing New Components",
+   "flag": 4188
+  },
+  "1086763584": {
+   "name": "Video Record: The Fires of Ibis",
+   "flag": 4176
+  },
+  "1086763424": {
+   "name": "Comms Record: Friendly Comms"
+  },
+  "1086763394": {
+   "name": "Comms Record: Rusty's Encoded Comms"
+  },
+  "1086763734": {
+   "name": "Comms Record: Message for Uncle",
+   "flag": 4191
+  },
+  "1086763484": {
+   "name": "Comms Record: Doser Ravings",
+   "flag": 4166
+  },
+  "1086763744": {
+   "name": "Comms Record: Doser Chatter",
+   "flag": 4192
+  },
+  "1086763754": {
+   "name": "Comms Record: Coyote Chatter",
+   "flag": 4193
+  },
+  "1086763764": {
+   "name": "Comms Record: Independent Merc Comms",
+   "flag": 4194
+  },
+  "1086763774": {
+   "name": "Comms Record: Enforcement Squad Comms",
+   "flag": 4195
+  },
+  "1086763434": {
+   "name": "Observation Data: Coral Density Survey"
+  },
+  "1086763454": {
+   "name": "Observation Data: Installations Survey"
+  },
+  "1086763464": {
+   "name": "Observation Data: Offshore Survey"
+  },
+  "1086763444": {
+   "name": "Observation Data: Terrain Survey"
+  },
+  "1086763664": {
+   "name": "Observation Data: The City of Xylem"
+  },
+  "1086763784": {
+   "name": "Observation Data: Wave Mutation Detected",
+   "flag": 4196
+  },
+  "1086763794": {
+   "name": "Observation Data: Blind Spots",
+   "flag": 4197
+  },
+  "1086763804": {
+   "name": "Observation Data: The Enforcement System",
+   "flag": 4198
+  },
+  "1086763494": {
+   "name": "Text Data: Dolmayan's Writings (1)",
+   "flag": 4167
+  },
+  "1086763504": {
+   "name": "Text Data: Dolmayan's Writings (2)"
+  },
+  "1086763514": {
+   "name": "Text Data: Dolmayan's Writings (3)",
+   "flag": 4169
+  },
+  "1086763524": {
+   "name": "Text Data: Dolmayan's Writings (4)"
+  },
+  "1086763534": {
+   "name": "Text Data: Dolmayan's Writings (5)",
+   "flag": 4171
+  },
+  "1086763544": {
+   "name": "Text Data: Professor Nagai's Log (1)",
+   "flag": 4172
+  },
+  "1086763554": {
+   "name": "Text Data: Professor Nagai's Log (2)"
+  },
+  "1086763564": {
+   "name": "Text Data: Professor Nagai's Log (3)",
+   "flag": 4174
+  },
+  "1086763574": {
+   "name": "Text Data: Professor Nagai's Log (4)"
+  },
+  "1086763814": {
+   "name": "Text Data: Professor Nagai's Log (5)",
+   "flag": 4199
+  },
+  "1086763404": {
+   "name": "Text Data: The Well Dries"
+  },
+  "1086763684": {
+   "name": "Text Data: The Re-education Center",
+   "flag": 4186
+  },
+  "1086763614": {
+   "name": "Image Data: STV Sketch (1)",
+   "flag": 4179
+  },
+  "1086763624": {
+   "name": "Image Data: STV Sketch (2)",
+   "flag": 4180
+  },
+  "1086763594": {
+   "name": "Image Data: STV Sketch (3)",
+   "flag": 4177
+  },
+  "1086763604": {
+   "name": "Image Data: STV Sketch (4)",
+   "flag": 4178
+  },
+  "1086763644": {
+   "name": "Image Data: STV Sketch (5)",
+   "flag": 4182
+  },
+  "1086763634": {
+   "name": "Image Data: STV Sketch (6)",
+   "flag": 4181
+  },
+  "1086763654": {
+   "name": "Image Data: STK Sketch",
+   "flag": 2106403956
+  }
+ },
+ "goods": {
+  "1086763324": {
+   "name": "License Code: Thomas Kirk"
+  },
+  "1086763334": {
+   "name": "License Code: Monkey Gordo"
+  },
+  "1086763344": {
+   "name": "License Code: G7 Hakra"
+  },
+  "1086763349": {
+   "name": "License Code: Raven"
+  },
+  "1086763354": {
+   "name": "System Log: One-Sided Engagement"
+  },
+  "1086763364": {
+   "name": "System Log: The Deserter"
+  },
+  "1086763374": {
+   "name": "Video Record: STEEL HAZE"
+  },
+  "1086763384": {
+   "name": "Video Record: BAWS Arsenal No. 2"
+  },
+  "1086763394": {
+   "name": "Comms Record: Rusty's Encoded Comms"
+  },
+  "1086763404": {
+   "name": "Text Data: The Well Dries"
+  },
+  "1086763414": {
+   "name": "Video Record: Communication Attempt"
+  },
+  "1086763424": {
+   "name": "Comms Record: Friendly Comms"
+  },
+  "1086763434": {
+   "name": "Observation Data: Coral Density Survey"
+  },
+  "1086763444": {
+   "name": "Observation Data: Terrain Survey"
+  },
+  "1086763454": {
+   "name": "Observation Data: Installations Survey"
+  },
+  "1086763464": {
+   "name": "Observation Data: Offshore Survey"
+  },
+  "1086763474": {
+   "name": "Video Record: Rubiconian Invective"
+  },
+  "1086763484": {
+   "name": "Comms Record: Doser Ravings"
+  },
+  "1086763494": {
+   "name": "Text Data: Dolmayan's Writings (1)"
+  },
+  "1086763504": {
+   "name": "Text Data: Dolmayan's Writings (2)"
+  },
+  "1086763514": {
+   "name": "Text Data: Dolmayan's Writings (3)"
+  },
+  "1086763524": {
+   "name": "Text Data: Dolmayan's Writings (4)"
+  },
+  "1086763534": {
+   "name": "Text Data: Dolmayan's Writings (5)"
+  },
+  "1086763544": {
+   "name": "Text Data: Professor Nagai's Log (1)"
+  },
+  "1086763554": {
+   "name": "Text Data: Professor Nagai's Log (2)"
+  },
+  "1086763564": {
+   "name": "Text Data: Professor Nagai's Log (3)"
+  },
+  "1086763574": {
+   "name": "Text Data: Professor Nagai's Log (4)"
+  },
+  "1086763584": {
+   "name": "Video Record: The Fires of Ibis"
+  },
+  "1086763594": {
+   "name": "Image Data: STV Sketch (3)"
+  },
+  "1086763604": {
+   "name": "Image Data: STV Sketch (4)"
+  },
+  "1086763614": {
+   "name": "Image Data: STV Sketch (1)"
+  },
+  "1086763624": {
+   "name": "Image Data: STV Sketch (2)"
+  },
+  "1086763634": {
+   "name": "Image Data: STV Sketch (6)"
+  },
+  "1086763644": {
+   "name": "Image Data: STV Sketch (5)"
+  },
+  "1086763654": {
+   "name": "Image Data: STK Sketch"
+  },
+  "1086763664": {
+   "name": "Observation Data: The City of Xylem"
+  },
+  "1086763674": {
+   "name": "Video Record: G4's Last Words"
+  },
+  "1086763684": {
+   "name": "Text Data: The Re-education Center"
+  },
+  "1086763704": {
+   "name": "Video Record: Testing New Components"
+  },
+  "1086763714": {
+   "name": "Video Record: BAWS Guard's Last Words"
+  },
+  "1086763724": {
+   "name": "Video Record: The Collector's Last Words"
+  },
+  "1086763734": {
+   "name": "Comms Record: Message for Uncle"
+  },
+  "1086763744": {
+   "name": "Comms Record: Doser Chatter"
+  },
+  "1086763754": {
+   "name": "Comms Record: Coyote Chatter"
+  },
+  "1086763764": {
+   "name": "Comms Record: Independent Merc Comms"
+  },
+  "1086763774": {
+   "name": "Comms Record: Enforcement Squad Comms"
+  },
+  "1086763784": {
+   "name": "Observation Data: Wave Mutation Detected"
+  },
+  "1086763794": {
+   "name": "Observation Data: Blind Spots"
+  },
+  "1086763804": {
+   "name": "Observation Data: The Enforcement System"
+  },
+  "1086763814": {
+   "name": "Text Data: Professor Nagai's Log (5)"
+  }
+ },
+ "combat_logs": {
+  "790000": {
+   "points": 2,
+   "grade": 1
+  },
+  "798000": {
+   "points": 2,
+   "grade": 1
+  },
+  "202001": {
+   "points": 3,
+   "grade": 2
+  },
+  "202000": {
+   "points": 2,
+   "grade": 1,
+   "name": "HERMIT"
+  },
+  "203020": {
+   "points": 1,
+   "grade": 0
+  },
+  "203030": {
+   "points": 1,
+   "grade": 0
+  },
+  "203040": {
+   "points": 1,
+   "grade": 0
+  },
+  "210000": {
+   "points": 3,
+   "grade": 2,
+   "name": "RUBICONIAN"
+  },
+  "205000": {
+   "points": 3,
+   "grade": 2,
+   "name": "INFECTION"
+  },
+  "212000": {
+   "points": 2,
+   "grade": 1,
+   "name": "UMBER OX"
+  },
+  "212010": {
+   "points": 2,
+   "grade": 1,
+   "name": "UMBER OX"
+  },
+  "212020": {
+   "points": 3,
+   "grade": 2
+  },
+  "212025": {
+   "points": 2,
+   "grade": 1
+  },
+  "212030": {
+   "points": 1,
+   "grade": 0
+  },
+  "212040": {
+   "points": 1,
+   "grade": 0
+  },
+  "212060": {
+   "points": 1,
+   "grade": 0
+  },
+  "212062": {
+   "points": 1,
+   "grade": 0
+  },
+  "212064": {
+   "points": 1,
+   "grade": 0
+  },
+  "218000": {
+   "points": 1,
+   "grade": 0
+  },
+  "218010": {
+   "points": 1,
+   "grade": 0
+  },
+  "218020": {
+   "points": 1,
+   "grade": 0
+  },
+  "218030": {
+   "points": 1,
+   "grade": 0
+  },
+  "301110": {
+   "points": 2,
+   "grade": 1
+  },
+  "303010": {
+   "points": 1,
+   "grade": 0
+  },
+  "303015": {
+   "points": 1,
+   "grade": 0
+  },
+  "342000": {
+   "points": 1,
+   "grade": 0
+  },
+  "217000": {
+   "points": 3,
+   "grade": 2
+  },
+  "217010": {
+   "points": 2,
+   "grade": 1
+  },
+  "217020": {
+   "points": 3,
+   "grade": 2
+  },
+  "510010": {
+   "points": 2,
+   "grade": 1,
+   "name": "RLF HELICOPTER"
+  },
+  "510500": {
+   "points": 4,
+   "grade": 3
+  },
+  "799000": {
+   "points": 3,
+   "grade": 2
+  },
+  "304330": {
+   "points": 2,
+   "grade": 1
+  },
+  "304340": {
+   "points": 2,
+   "grade": 1
+  },
+  "304350": {
+   "points": 2,
+   "grade": 1
+  },
+  "332010": {
+   "points": 1,
+   "grade": 0
+  },
+  "332020": {
+   "points": 1,
+   "grade": 0
+  },
+  "332030": {
+   "points": 1,
+   "grade": 0
+  },
+  "332040": {
+   "points": 2,
+   "grade": 1
+  },
+  "332050": {
+   "points": 4,
+   "grade": 3
+  },
+  "795000": {
+   "points": 4,
+   "grade": 3
+  },
+  "401000": {
+   "points": 1,
+   "grade": 0
+  },
+  "401010": {
+   "points": 1,
+   "grade": 0
+  },
+  "401020": {
+   "points": 3,
+   "grade": 2
+  },
+  "401500": {
+   "points": 4,
+   "grade": 3
+  },
+  "402010": {
+   "points": 2,
+   "grade": 1
+  },
+  "402020": {
+   "points": 2,
+   "grade": 1
+  },
+  "402030": {
+   "points": 3,
+   "grade": 2
+  },
+  "411000": {
+   "points": 3,
+   "grade": 2
+  },
+  "411010": {
+   "points": 3,
+   "grade": 2
+  },
+  "402100": {
+   "points": 4,
+   "grade": 3
+  },
+  "402610": {
+   "points": 3,
+   "grade": 2
+  },
+  "403030": {
+   "points": 1,
+   "grade": 0
+  },
+  "403040": {
+   "points": 1,
+   "grade": 0
+  },
+  "403050": {
+   "points": 1,
+   "grade": 0
+  },
+  "403060": {
+   "points": 1,
+   "grade": 0
+  },
+  "403070": {
+   "points": 1,
+   "grade": 0
+  },
+  "403080": {
+   "points": 1,
+   "grade": 0
+  },
+  "403090": {
+   "points": 1,
+   "grade": 0
+  },
+  "403100": {
+   "points": 1,
+   "grade": 0
+  },
+  "403110": {
+   "points": 1,
+   "grade": 0
+  },
+  "403120": {
+   "points": 2,
+   "grade": 1
+  },
+  "403130": {
+   "points": 2,
+   "grade": 1
+  },
+  "403140": {
+   "points": 3,
+   "grade": 2
+  },
+  "403150": {
+   "points": 3,
+   "grade": 2
+  },
+  "502000": {
+   "points": 2,
+   "grade": 1
+  },
+  "502010": {
+   "points": 4,
+   "grade": 3
+  },
+  "202500": {
+   "points": 3,
+   "grade": 2
+  },
+  "214000": {
+   "points": 2,
+   "grade": 1,
+   "name": "INSTITUTE"
+  },
+  "214020": {
+   "points": 4,
+   "grade": 3
+  },
+  "224010": {
+   "points": 4,
+   "grade": 3
+  },
+  "224020": {
+   "points": 4,
+   "grade": 3
+  },
+  "793000": {
+   "points": 4,
+   "grade": 3
+  },
+  "505000": {
+   "points": 4,
+   "grade": 3
+  },
+  "505010": {
+   "points": 4,
+   "grade": 3
+  },
+  "505020": {
+   "points": 3,
+   "grade": 2
+  },
+  "223000": {
+   "points": 2,
+   "grade": 1
+  },
+  "223010": {
+   "points": 1,
+   "grade": 0
+  },
+  "223020": {
+   "points": 1,
+   "grade": 0
+  },
+  "223030": {
+   "points": 1,
+   "grade": 0
+  },
+  "794000": {
+   "points": 4,
+   "grade": 3
+  },
+  "410020": {
+   "points": 3,
+   "grade": 2
+  }
+ },
+ "flags": {
+  "1000": [
+   "shop: 2C-2000 CRAWLER",
+   "shop: AC-2000 TOOL ARM",
+   "shop: AG-J-098 JOSO",
+   "shop: BML-G1/P20MLT-04",
+   "shop: BST-G1/P10",
+   "shop: CC-2000 ORBITER",
+   "shop: FCS-G1/P01",
+   "shop: HC-2000 FINDER EYE",
+   "shop: HI-32: BU-TT/A",
+   "shop: RF-024 TURNER"
+  ],
+  "3122": [
+   "menu unlock: 10070",
+   "menu unlock: 10071"
+  ],
+  "3123": [
+   "menu unlock: 10000",
+   "menu unlock: 10010",
+   "menu unlock: 10100"
+  ],
+  "3124": [
+   "menu unlock: 10020",
+   "menu unlock: 10021",
+   "menu unlock: 10022",
+   "menu unlock: 10023",
+   "menu unlock: 10024"
+  ],
+  "3125": [
+   "menu unlock: 10030"
+  ],
+  "3126": [
+   "menu unlock: 10040"
+  ],
+  "3127": [
+   "menu unlock: 10050",
+   "menu unlock: 10051",
+   "menu unlock: 10052",
+   "menu unlock: 10053"
+  ],
+  "3130": [
+   "arena unlock: BURN PICKAXE",
+   "arena unlock: HERMIT",
+   "arena unlock: MAD STOMP",
+   "menu unlock: 10063"
+  ],
+  "3131": [
+   "menu unlock: 10080"
+  ],
+  "3133": [
+   "menu unlock: 10062"
+  ],
+  "3134": [
+   "menu unlock: 10072"
+  ],
+  "3136": [
+   "menu unlock: 10090"
+  ],
+  "3150": [
+   "arena unlock: BITTER PROMISE",
+   "arena unlock: GUIDANCE",
+   "arena unlock: INFECTION",
+   "arena unlock: YUE YU"
+  ],
+  "3151": [
+   "arena unlock: CANDLE RING ",
+   "arena unlock: HEAD BRINGER",
+   "arena unlock: LI LONG",
+   "arena unlock: RECONFIG",
+   "arena unlock: SHINOBI"
+  ],
+  "3152": [
+   "arena unlock: CANNON HEAD",
+   "arena unlock: CIRCUS",
+   "arena unlock: DUAL NATURE",
+   "arena unlock: ENTANGLE",
+   "arena unlock: TSUBASA"
+  ],
+  "3153": [
+   "arena unlock: BARREN FLOWER",
+   "arena unlock: DEADSLED",
+   "arena unlock: FULL COURSE",
+   "arena unlock: MILK TOOTH",
+   "arena unlock: STEEL HAZE"
+  ],
+  "3154": [
+   "arena unlock: ASTGHIK",
+   "arena unlock: DEEP DOWN",
+   "arena unlock: OPEN FAITH",
+   "arena unlock: UMBER OX"
+  ],
+  "3155": [
+   "arena unlock: ASTER CROWN",
+   "arena unlock: LIGER TAIL",
+   "arena unlock: LOCKSMITH"
+  ],
+  "3156": [
+   "arena unlock: MIND ALPHA",
+   "arena unlock: TESTER",
+   "arena unlock: TRAINER"
+  ],
+  "3157": [
+   "arena unlock: CORPORATION",
+   "arena unlock: MIND BETA",
+   "arena unlock: RUBICONIAN"
+  ],
+  "3158": [
+   "arena unlock: INSTITUTE",
+   "arena unlock: MIND GAMMA",
+   "arena unlock: NIGHTFALL"
+  ],
+  "3800": [
+   "trophy unlock: 27"
+  ],
+  "3801": [
+   "trophy unlock: 29"
+  ],
+  "3802": [
+   "trophy unlock: 28"
+  ],
+  "3999": [
+   "decal unlock: 105",
+   "decal unlock: 110",
+   "decal unlock: 113",
+   "decal unlock: 116",
+   "decal unlock: 120",
+   "decal unlock: 123",
+   "decal unlock: 127",
+   "decal unlock: 133",
+   "decal unlock: 135",
+   "decal unlock: 136",
+   "decal unlock: 236",
+   "decal unlock: 303"
+  ],
+  "4000": [
+   "pickup: 1086761824"
+  ],
+  "4001": [
+   "pickup: 1086761834"
+  ],
+  "4002": [
+   "pickup: 1086761844"
+  ],
+  "4003": [
+   "pickup: 1086761854"
+  ],
+  "4004": [
+   "pickup: 1086761864"
+  ],
+  "4005": [
+   "pickup: 1086761874"
+  ],
+  "4006": [
+   "pickup: 1086761884"
+  ],
+  "4007": [
+   "pickup: 1086761894"
+  ],
+  "4008": [
+   "pickup: 1086761904"
+  ],
+  "4009": [
+   "pickup: 1086761914"
+  ],
+  "4010": [
+   "pickup: 1086761924"
+  ],
+  "4011": [
+   "pickup: 1086761934"
+  ],
+  "4012": [
+   "pickup: 1086761944"
+  ],
+  "4013": [
+   "pickup: 1086761954"
+  ],
+  "4014": [
+   "pickup: 1086761964"
+  ],
+  "4015": [
+   "pickup: 1086761974"
+  ],
+  "4016": [
+   "pickup: 1086761984"
+  ],
+  "4017": [
+   "pickup: 1086761994"
+  ],
+  "4018": [
+   "pickup: 1086762004"
+  ],
+  "4019": [
+   "pickup: 1086762014"
+  ],
+  "4020": [
+   "pickup: 1086762024"
+  ],
+  "4021": [
+   "pickup: 1086762034"
+  ],
+  "4022": [
+   "pickup: 1086762044"
+  ],
+  "4023": [
+   "pickup: 1086762054"
+  ],
+  "4024": [
+   "pickup: 1086762064"
+  ],
+  "4025": [
+   "pickup: 1086762074"
+  ],
+  "4026": [
+   "pickup: 1086762084"
+  ],
+  "4027": [
+   "pickup: 1086762094"
+  ],
+  "4028": [
+   "pickup: 1086762104"
+  ],
+  "4029": [
+   "pickup: 1086762114"
+  ],
+  "4030": [
+   "pickup: 1086762124"
+  ],
+  "4031": [
+   "pickup: 1086762134"
+  ],
+  "4032": [
+   "pickup: 1086762144"
+  ],
+  "4033": [
+   "pickup: 1086762154"
+  ],
+  "4034": [
+   "pickup: 1086762164"
+  ],
+  "4035": [
+   "pickup: 1086762174"
+  ],
+  "4036": [
+   "pickup: 1086762184"
+  ],
+  "4037": [
+   "pickup: 1086762194"
+  ],
+  "4038": [
+   "pickup: 1086762204"
+  ],
+  "4039": [
+   "pickup: 1086762214"
+  ],
+  "4040": [
+   "pickup: 1086762224"
+  ],
+  "4041": [
+   "pickup: 1086762234"
+  ],
+  "4042": [
+   "pickup: 1086762244"
+  ],
+  "4043": [
+   "pickup: 1086762254"
+  ],
+  "4044": [
+   "pickup: 1086762264"
+  ],
+  "4045": [
+   "pickup: 1086762274"
+  ],
+  "4046": [
+   "pickup: 1086762284"
+  ],
+  "4047": [
+   "pickup: 1086762294"
+  ],
+  "4048": [
+   "pickup: 1086762304"
+  ],
+  "4049": [
+   "pickup: 1086762314"
+  ],
+  "4050": [
+   "pickup: 1086762324"
+  ],
+  "4051": [
+   "pickup: 1086762334"
+  ],
+  "4052": [
+   "pickup: 1086762344"
+  ],
+  "4053": [
+   "pickup: 1086762354"
+  ],
+  "4054": [
+   "pickup: 1086762364"
+  ],
+  "4055": [
+   "pickup: 1086762374"
+  ],
+  "4056": [
+   "pickup: 1086762384"
+  ],
+  "4057": [
+   "pickup: 1086762394"
+  ],
+  "4058": [
+   "pickup: 1086762404"
+  ],
+  "4059": [
+   "pickup: 1086762414"
+  ],
+  "4060": [
+   "pickup: 1086762424"
+  ],
+  "4061": [
+   "pickup: 1086762434"
+  ],
+  "4062": [
+   "pickup: 1086762444"
+  ],
+  "4063": [
+   "pickup: 1086762454"
+  ],
+  "4064": [
+   "pickup: 1086762464"
+  ],
+  "4065": [
+   "pickup: 1086762474"
+  ],
+  "4066": [
+   "pickup: 1086762484"
+  ],
+  "4067": [
+   "pickup: 1086762494"
+  ],
+  "4068": [
+   "pickup: 1086762504"
+  ],
+  "4069": [
+   "pickup: 1086762514"
+  ],
+  "4070": [
+   "pickup: 1086762524"
+  ],
+  "4071": [
+   "pickup: 1086762534"
+  ],
+  "4072": [
+   "pickup: 1086762544"
+  ],
+  "4073": [
+   "pickup: 1086762554"
+  ],
+  "4074": [
+   "pickup: 1086762564"
+  ],
+  "4075": [
+   "pickup: 1086762574"
+  ],
+  "4076": [
+   "pickup: 1086762584"
+  ],
+  "4077": [
+   "pickup: 1086762594"
+  ],
+  "4078": [
+   "pickup: 1086762604"
+  ],
+  "4079": [
+   "pickup: 1086762614"
+  ],
+  "4080": [
+   "pickup: 1086762624"
+  ],
+  "4081": [
+   "pickup: 1086762634"
+  ],
+  "4082": [
+   "pickup: 1086762644"
+  ],
+  "4083": [
+   "pickup: 1086762654"
+  ],
+  "4084": [
+   "pickup: 1086762664"
+  ],
+  "4085": [
+   "pickup: 1086762674"
+  ],
+  "4086": [
+   "pickup: 1086762684"
+  ],
+  "4087": [
+   "pickup: 1086762694"
+  ],
+  "4088": [
+   "pickup: 1086762704"
+  ],
+  "4089": [
+   "pickup: 1086762714"
+  ],
+  "4090": [
+   "pickup: 1086762724"
+  ],
+  "4091": [
+   "pickup: 1086762734"
+  ],
+  "4092": [
+   "pickup: 1086762744"
+  ],
+  "4093": [
+   "pickup: 1086762754"
+  ],
+  "4094": [
+   "pickup: 1086762764"
+  ],
+  "4095": [
+   "pickup: 1086762774"
+  ],
+  "4096": [
+   "pickup: 1086762784"
+  ],
+  "4097": [
+   "pickup: 1086762794"
+  ],
+  "4098": [
+   "pickup: 1086762804"
+  ],
+  "4099": [
+   "pickup: 1086762814"
+  ],
+  "4100": [
+   "pickup: 1086762824"
+  ],
+  "4101": [
+   "pickup: 1086762834"
+  ],
+  "4102": [
+   "pickup: 1086762844"
+  ],
+  "4103": [
+   "pickup: 1086762854"
+  ],
+  "4104": [
+   "pickup: 1086762864"
+  ],
+  "4105": [
+   "pickup: 1086762874"
+  ],
+  "4106": [
+   "pickup: 1086762884"
+  ],
+  "4107": [
+   "pickup: 1086762894"
+  ],
+  "4108": [
+   "pickup: 1086762904"
+  ],
+  "4109": [
+   "pickup: 1086762914"
+  ],
+  "4110": [
+   "pickup: 1086762924"
+  ],
+  "4111": [
+   "pickup: 1086762934"
+  ],
+  "4112": [
+   "pickup: 1086762944"
+  ],
+  "4113": [
+   "pickup: 1086762954"
+  ],
+  "4114": [
+   "pickup: 1086762964"
+  ],
+  "4115": [
+   "pickup: 1086762974"
+  ],
+  "4116": [
+   "pickup: 1086762984"
+  ],
+  "4117": [
+   "pickup: 1086762994"
+  ],
+  "4118": [
+   "pickup: 1086763004"
+  ],
+  "4119": [
+   "pickup: 1086763014"
+  ],
+  "4120": [
+   "pickup: 1086763024"
+  ],
+  "4121": [
+   "pickup: 1086763034"
+  ],
+  "4122": [
+   "pickup: 1086763044"
+  ],
+  "4123": [
+   "pickup: 1086763054"
+  ],
+  "4124": [
+   "pickup: 1086763064"
+  ],
+  "4125": [
+   "pickup: 1086763074"
+  ],
+  "4126": [
+   "pickup: 1086763084"
+  ],
+  "4127": [
+   "pickup: 1086763094"
+  ],
+  "4128": [
+   "pickup: 1086763104"
+  ],
+  "4129": [
+   "pickup: 1086763114"
+  ],
+  "4130": [
+   "pickup: 1086763124"
+  ],
+  "4131": [
+   "pickup: 1086763134"
+  ],
+  "4132": [
+   "pickup: 1086763144"
+  ],
+  "4133": [
+   "pickup: 1086763154"
+  ],
+  "4134": [
+   "pickup: 1086763164"
+  ],
+  "4135": [
+   "pickup: 1086763174"
+  ],
+  "4136": [
+   "pickup: 1086763184"
+  ],
+  "4137": [
+   "pickup: 1086763194"
+  ],
+  "4138": [
+   "pickup: 1086763204"
+  ],
+  "4139": [
+   "pickup: 1086763214"
+  ],
+  "4140": [
+   "pickup: 1086763224"
+  ],
+  "4141": [
+   "pickup: 1086763234"
+  ],
+  "4142": [
+   "pickup: 1086763244"
+  ],
+  "4143": [
+   "pickup: 1086763254"
+  ],
+  "4144": [
+   "pickup: 1086763264"
+  ],
+  "4145": [
+   "pickup: 1086763274"
+  ],
+  "4146": [
+   "pickup: 1086763284"
+  ],
+  "4147": [
+   "pickup: 1086763294"
+  ],
+  "4148": [
+   "pickup: 1086763304"
+  ],
+  "4149": [
+   "pickup: 1086763314"
+  ],
+  "4165": [
+   "pickup: Video Record: Rubiconian Invective"
+  ],
+  "4166": [
+   "pickup: Comms Record: Doser Ravings"
+  ],
+  "4167": [
+   "pickup: Text Data: Dolmayan's Writings (1)"
+  ],
+  "4169": [
+   "pickup: Text Data: Dolmayan's Writings (3)"
+  ],
+  "4171": [
+   "pickup: Text Data: Dolmayan's Writings (5)"
+  ],
+  "4172": [
+   "pickup: Text Data: Professor Nagai's Log (1)"
+  ],
+  "4174": [
+   "pickup: Text Data: Professor Nagai's Log (3)"
+  ],
+  "4176": [
+   "pickup: Video Record: The Fires of Ibis"
+  ],
+  "4177": [
+   "pickup: Image Data: STV Sketch (3)"
+  ],
+  "4178": [
+   "pickup: Image Data: STV Sketch (4)"
+  ],
+  "4179": [
+   "pickup: Image Data: STV Sketch (1)"
+  ],
+  "4180": [
+   "pickup: Image Data: STV Sketch (2)"
+  ],
+  "4181": [
+   "pickup: Image Data: STV Sketch (6)"
+  ],
+  "4182": [
+   "pickup: Image Data: STV Sketch (5)"
+  ],
+  "4185": [
+   "pickup: Video Record: G4's Last Words"
+  ],
+  "4186": [
+   "pickup: Text Data: The Re-education Center"
+  ],
+  "4188": [
+   "pickup: Video Record: Testing New Components"
+  ],
+  "4189": [
+   "pickup: Video Record: BAWS Guard's Last Words"
+  ],
+  "4190": [
+   "pickup: Video Record: The Collector's Last Words"
+  ],
+  "4191": [
+   "pickup: Comms Record: Message for Uncle"
+  ],
+  "4192": [
+   "pickup: Comms Record: Doser Chatter"
+  ],
+  "4193": [
+   "pickup: Comms Record: Coyote Chatter"
+  ],
+  "4194": [
+   "pickup: Comms Record: Independent Merc Comms"
+  ],
+  "4195": [
+   "pickup: Comms Record: Enforcement Squad Comms"
+  ],
+  "4196": [
+   "pickup: Observation Data: Wave Mutation Detected"
+  ],
+  "4197": [
+   "pickup: Observation Data: Blind Spots"
+  ],
+  "4198": [
+   "pickup: Observation Data: The Enforcement System"
+  ],
+  "4199": [
+   "pickup: Text Data: Professor Nagai's Log (5)"
+  ],
+  "4430": [
+   "pickup: 1073741824"
+  ],
+  "4441": [
+   "pickup: 1073741970"
+  ],
+  "4444": [
+   "pickup: IA-C01F: OCELLUS"
+  ],
+  "4447": [
+   "pickup: IA-C01B: GILLS"
+  ],
+  "4450": [
+   "pickup: IA-C01H: EPHEMERA"
+  ],
+  "4460": [
+   "pickup: IA-C01C: EPHEMERA"
+  ],
+  "4461": [
+   "pickup: 1085741824"
+  ],
+  "4462": [
+   "pickup: 1073741934"
+  ],
+  "4463": [
+   "pickup: 1073741944"
+  ],
+  "4470": [
+   "pickup: HC-3000 WRECKER",
+   "pickup: IA-C01A: EPHEMERA"
+  ],
+  "4471": [
+   "pickup: CC-3000 WRECKER"
+  ],
+  "4472": [
+   "pickup: AC-3000 WRECKER"
+  ],
+  "4473": [
+   "pickup: 2C-3000 WRECKER"
+  ],
+  "4474": [
+   "pickup: BC-0600 12345"
+  ],
+  "4475": [
+   "pickup: WB-0000 BAD COOK"
+  ],
+  "4476": [
+   "pickup: WB-0010 DOUBLE TROUBLE"
+  ],
+  "4477": [
+   "pickup: IA-C01W1: NEBULA"
+  ],
+  "4478": [
+   "pickup: IA-C01G: AORTA"
+  ],
+  "4479": [
+   "pickup: IA-C01L: EPHEMERA"
+  ],
+  "4482": [
+   "pickup: IA-C01W3: AURORA"
+  ],
+  "4483": [
+   "pickup: IA-C01W2: MOONLIGHT"
+  ],
+  "4486": [
+   "pickup: IB-C03W3: NGI 006"
+  ],
+  "4487": [
+   "pickup: IB-C03W4: NGI 028"
+  ],
+  "6015": [
+   "arena unlock: STEEL HAZE ORTUS"
+  ],
+  "6016": [
+   "arena unlock: IB-C03: HAL 826"
+  ],
+  "6017": [
+   "arena unlock: ECHO"
+  ],
+  "6056": [
+   "decal unlock: 1301"
+  ],
+  "6059": [
+   "decal unlock: 1302"
+  ],
+  "6062": [
+   "decal unlock: 1308"
+  ],
+  "6200": [
+   "shop: AR-011 MELANDER",
+   "shop: BD-011 MELANDER",
+   "shop: BML-G1/P20MLT-04",
+   "shop: BML-G1/P31DUO-02",
+   "shop: BST-G2/P04",
+   "shop: DF-AR-08 TIAN-QIANG",
+   "shop: DF-BA-06 XUAN-GE",
+   "shop: DF-BD-08 TIAN-QIANG",
+   "shop: DF-GN-02 LING-TAI",
+   "shop: DF-HD-08 TIAN-QIANG",
+   "shop: DF-LG-08 TIAN-QIANG",
+   "shop: FCS-G2/P10SLT",
+   "shop: HD-011 MELANDER",
+   "shop: HG-003 COQUILLETT",
+   "shop: LG-011 MELANDER",
+   "shop: MA-J-200 RANSETSU-RF",
+   "shop: NACHTREIHER/40E",
+   "shop: NACHTREIHER/42E",
+   "shop: NACHTREIHER/44E",
+   "shop: NACHTREIHER/46E",
+   "shop: RF-024 TURNER",
+   "shop: SI-24: SU-Q5",
+   "shop: VP-40S",
+   "shop: VP-422",
+   "shop: VP-44S",
+   "shop: VP-46S"
+  ],
+  "6210": [
+   "shop: BML-G1/P03VTC-08",
+   "shop: KASUAR/42Z",
+   "shop: SG-026 HALDEMAN",
+   "shop: VP-60LCS",
+   "shop: VP-66LR",
+   "shop: Vvc-70VPM",
+   "shop: Vvc-760PR"
+  ],
+  "6220": [
+   "shop: BML-G3/P04ACT-01",
+   "shop: BUERZEL/21D",
+   "shop: DF-GN-06 MING-TANG",
+   "shop: FCS-G2/P05",
+   "shop: HI-16: GU-Q1",
+   "shop: LG-022T BORNEMISSZA",
+   "shop: SI-29: SU-TT/C",
+   "shop: VP-20D",
+   "shop: VP-424",
+   "shop: Vvc-770LB"
+  ],
+  "6230": [
+   "shop: AB-J-137 KIKAKU",
+   "shop: AG-E-013 YABA",
+   "shop: BML-G2/P05MLT-10",
+   "shop: BML-G2/P16SPL-08",
+   "shop: DF-AR-09 TIAN-LAO",
+   "shop: DF-GA-08 HU-BEN",
+   "shop: EL-TA-10 FIRMEZA",
+   "shop: EL-TC-10 FIRMEZA",
+   "shop: EL-TH-10 FIRMEZA",
+   "shop: EL-TL-10 FIRMEZA",
+   "shop: FC-008 TALBOT",
+   "shop: HML-G2/P19MLT-04",
+   "shop: IRIDIUM",
+   "shop: KASUAR/44Z",
+   "shop: MA-J-201 RANSETSU-AR",
+   "shop: MA-T-222 KYORAI",
+   "shop: PB-033M ASHMEAD",
+   "shop: SONGBIRDS",
+   "shop: VP-61PB",
+   "shop: VP-61PS",
+   "shop: VP-66LS",
+   "shop: Vvc-703PM"
+  ],
+  "6240": [
+   "shop: AA-J-123 BASHO",
+   "shop: AC-J-120 BASHO",
+   "shop: AH-J-124 BASHO",
+   "shop: AL-J-121 BASHO",
+   "shop: BC-0400 MULE",
+   "shop: BML-G1/P32DUO-03",
+   "shop: EL-TL-11 FORTALEZA",
+   "shop: FCS-G2/P12SML",
+   "shop: FLUEGEL/21Z",
+   "shop: HI-18: GU-A2",
+   "shop: MA-E-210 ETSUJIN",
+   "shop: MAJESTIC",
+   "shop: RC-2000 SPRING CHICKEN",
+   "shop: RF-025 SCUDDER",
+   "shop: SG-027 ZIMMERMAN",
+   "shop: SI-27: SU-R8",
+   "shop: VP-20C",
+   "shop: VP-67EB",
+   "shop: WR-0777 SWEET SIXTEEN",
+   "shop: WS-1200 THERAPIST"
+  ],
+  "6245": [
+   "shop: DF-GA-09 SHAO-WEI",
+   "shop: LAMMERGEIER/40F",
+   "shop: LAMMERGEIER/42F",
+   "shop: LAMMERGEIER/44F",
+   "shop: LAMMERGEIER/46F",
+   "shop: PFAU/66D"
+  ],
+  "6250": [
+   "shop: BML-G2/P03MLT-06",
+   "shop: BML-G2/P17SPL-16",
+   "shop: BML-G3/P05ACT-02",
+   "shop: BST-G2/P06SPD",
+   "shop: DF-ET-09 TAI-YANG-SHOU",
+   "shop: DF-GN-08 SAN-TAI",
+   "shop: DF-MG-02 CHANG-CHEN",
+   "shop: EULE/60D",
+   "shop: HD-033M VERRILL",
+   "shop: HG-004 DUCKETT",
+   "shop: LG-033M VERRILL",
+   "shop: LITTLE GEM",
+   "shop: LR-037 HARRIS",
+   "shop: MA-E-211 SAMPU",
+   "shop: MA-T-223 KYORIKU",
+   "shop: SB-033M MORLEY",
+   "shop: VE-20A",
+   "shop: VE-21A",
+   "shop: VE-40A",
+   "shop: VE-42A",
+   "shop: VE-44A",
+   "shop: VE-46A",
+   "shop: VE-60SNA",
+   "shop: VE-66LRA",
+   "shop: VE-67LLA",
+   "shop: VP-60LCD",
+   "shop: VP-60LT",
+   "shop: Vvc-706PM",
+   "shop: WUERGER/66E"
+  ],
+  "6260": [
+   "shop: AG-T-005 HOKUSHI",
+   "shop: BML-G1/P07VTC-12",
+   "shop: BML-G1/P29CNT",
+   "shop: BML-G2/P08DUO-03",
+   "shop: BML-G2/P19SPL-12",
+   "shop: DIZZY",
+   "shop: EARSHOT",
+   "shop: EL-PW-00 VIENTO",
+   "shop: FASAN/60E",
+   "shop: HML-G3/P08SPL-06",
+   "shop: VE-20C",
+   "shop: VE-21B",
+   "shop: VE-42B",
+   "shop: VE-44B",
+   "shop: VE-60LCB",
+   "shop: VE-66LRB",
+   "shop: VP-44D",
+   "shop: VP-46D",
+   "shop: VP-67LD",
+   "shop: WR-0555 ATTACHE"
+  ],
+  "6275": [
+   "shop: 2S-5000 DESSERT",
+   "shop: AS-5000 SALAD",
+   "shop: BC-0200 GRIDWALKER",
+   "shop: CS-5000 MAIN DISH",
+   "shop: HS-5000 APPETIZER",
+   "shop: WR-0999 DELIVERY BOY",
+   "shop: WS-5000 APERITIF",
+   "shop: WS-5001 SOUP"
+  ],
+  "6280": [
+   "shop: BO-044 HUXLEY",
+   "shop: KRANICH/60Z",
+   "shop: VE-20B",
+   "shop: VE-60LCA",
+   "shop: VE-61PSA",
+   "shop: VP-66EG",
+   "shop: Vvc-774LS"
+  ],
+  "6402": [
+   "shop: 44-141 JVLN ALPHA"
+  ],
+  "6404": [
+   "shop: 45-091 JVLN BETA"
+  ],
+  "6408": [
+   "shop: 45-091 ORBT"
+  ],
+  "6412": [
+   "shop: 44-142 KRSV"
+  ],
+  "6415": [
+   "decal unlock: 1303"
+  ],
+  "6431": [
+   "shop: MG-014 LUDLOW"
+  ],
+  "6432": [
+   "shop: LR-036 CURTIS"
+  ],
+  "6434": [
+   "shop: VP-66LH"
+  ],
+  "6435": [
+   "shop: DF-GR-07 GOU-CHEN"
+  ],
+  "6436": [
+   "shop: BML-G1/P01VTC-04"
+  ],
+  "6437": [
+   "decal unlock: 1300"
+  ],
+  "6447": [
+   "shop: Vvc-700LD"
+  ],
+  "6449": [
+   "shop: EL-PW-01 TRUENO"
+  ],
+  "6450": [
+   "shop: IB-C03W1: WLT 011"
+  ],
+  "6451": [
+   "shop: IA-C01W6: NB-REDSHIFT"
+  ],
+  "6461": [
+   "shop: IB-C03W3: NGI 006"
+  ],
+  "6462": [
+   "shop: IA-C01W3: AURORA"
+  ],
+  "6463": [
+   "shop: IA-C01W1: NEBULA"
+  ],
+  "6464": [
+   "shop: WB-0000 BAD COOK"
+  ],
+  "6510": [
+   "decal unlock: 1304"
+  ],
+  "6511": [
+   "decal unlock: 1305"
+  ],
+  "6512": [
+   "decal unlock: 1306"
+  ],
+  "6513": [
+   "decal unlock: 1307"
+  ],
+  "6600": [
+   "decal unlock: 301"
+  ],
+  "6601": [
+   "decal unlock: 302"
+  ],
+  "6602": [
+   "decal unlock: 304"
+  ],
+  "6603": [
+   "decal unlock: 305"
+  ],
+  "6604": [
+   "decal unlock: 306"
+  ],
+  "6605": [
+   "decal unlock: 307"
+  ],
+  "6606": [
+   "decal unlock: 310"
+  ],
+  "6607": [
+   "decal unlock: 311"
+  ],
+  "6608": [
+   "decal unlock: 313"
+  ],
+  "6609": [
+   "decal unlock: 320"
+  ],
+  "6610": [
+   "decal unlock: 32"
+  ],
+  "6611": [
+   "decal unlock: 37"
+  ],
+  "6612": [
+   "decal unlock: 35"
+  ],
+  "6613": [
+   "decal unlock: 36"
+  ],
+  "6614": [
+   "decal unlock: 40"
+  ],
+  "8020": [
+   "menu unlock: 99999999"
+  ],
+  "2102403000": [
+   "pickup: 20000000"
+  ],
+  "2102403010": [
+   "pickup: LG-011 MELANDER"
+  ],
+  "2102403020": [
+   "pickup: BST-G2/P06SPD"
+  ],
+  "2102403030": [
+   "pickup: AG-J-098 JOSO"
+  ],
+  "2102403040": [
+   "pickup: FCS-G1/P01"
+  ],
+  "2102403050": [
+   "pickup: 536871012"
+  ],
+  "2102403060": [
+   "pickup: 1086833824"
+  ],
+  "2102403070": [
+   "pickup: 1083831824"
+  ],
+  "2102403080": [
+   "pickup: 1093831824"
+  ],
+  "2102403100": [
+   "pickup: 1083833824"
+  ],
+  "2106403956": [
+   "pickup: Image Data: STK Sketch"
+  ]
+ }
+}

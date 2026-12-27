@@ -2,7 +2,8 @@
 
 The ban rules differ per game, so each game key maps to its own text. The
 lists summarize community testing (The Grand Archives for Elden Ring and
-DS3, Atvaark's DS2 guide); none of it is official.
+DS3, Atvaark's DS2 guide, player reports and the 1.05 patch notes for
+Armored Core VI); none of it is official.
 """
 
 import tkinter as tk
@@ -152,6 +153,29 @@ _GAME_TEXT: dict[str, tuple[str, list[tuple[str, list[_Bullet]]]]] = {
             (
                 "Generally safe",
                 ["No edit is confirmed safe for online play."],
+            ),
+        ],
+    ),
+    "armored_core_6": (
+        "There is no confirmed list of what gets an Armored Core VI save "
+        "banned. Since patch 1.05 the game penalizes altered program or "
+        "character data, and players report 180 day bans from online play "
+        "(NEST, co-op and versus). Single player stays available.",
+        [
+            (
+                "Reported to ban",
+                [
+                    "Loading a save with edited COAM, parts or OS tuning online",
+                    "Replacing the save with an edited one or one from another "
+                    "player (player reports, not confirmed)",
+                ],
+            ),
+            (
+                "Generally safe",
+                [
+                    "No edit is confirmed safe for online play. Seamless Co-op "
+                    "(.co2) saves never reach the official servers.",
+                ],
             ),
         ],
     ),

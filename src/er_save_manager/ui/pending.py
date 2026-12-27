@@ -86,6 +86,73 @@ def save_writable() -> bool:
     return True if handler is None else bool(handler())
 
 
+def edit_allowed(parent, action: str, process: tuple[str, str] | None) -> bool:
+    """Checks before a tab changes the loaded save in memory: unapplied
+    edits guard, game running (process is (exe name, game name)), file
+    changed on disk or read-only. action completes "Apply them before
+    you ..."."""
+    from er_save_manager.ui.utils import game_blocks_write
+
+    if not guard_before_write(action):
+        return False
+    if process is not None and game_blocks_write(parent, *process):
+        return False
+    return save_writable()
+
+
+def commit_edit(
+    parent, backup: Callable[[], object], write: Callable[[], object]
+) -> bool:
+    """Back up the file and write a save the caller already changed in
+    memory (after edit_allowed). On any failure the save is reloaded from
+    disk through write_failed, which drops the unwritten change."""
+    try:
+        backup()
+        write()
+    except Exception as exc:
+        write_failed(exc, parent)
+        return False
+    return True
+
+
+def apply_edit(
+    parent,
+    action: str,
+    change: Callable[[], object],
+    *,
+    backup: Callable[[], object],
+    write: Callable[[], object],
+    process: tuple[str, str] | None = None,
+) -> bool:
+    """Run one immediate edit of the loaded save under the window's write
+    rules: edit_allowed, backup, then change and write.
+
+    Input checks belong before the call: a failure inside change or write
+    reloads the save from disk through write_failed, since the in-memory
+    save may hold part of the change.
+    """
+    from er_save_manager.ui.messagebox import CTkMessageBox
+
+    if not edit_allowed(parent, action, process):
+        return False
+    try:
+        backup()
+    except Exception as exc:
+        CTkMessageBox.showerror(
+            "Backup Failed",
+            f"Nothing was changed. The backup could not be made:\n{exc}",
+            parent=parent,
+        )
+        return False
+    try:
+        change()
+        write()
+    except Exception as exc:
+        write_failed(exc, parent)
+        return False
+    return True
+
+
 class StageError(Exception):
     """Input of a page is invalid; raised before the page changes the save."""
 
@@ -353,6 +420,8 @@ class CharacterBar(ctk.CTkFrame):
 class PendingBar(ctk.CTkFrame):
     """Lists pages with unapplied edits; Apply All writes them in one save.
 
+    get_slot() is the character slot the edits belong to, None for a save
+    without character slots.
     backup(slot, changes) backs up the save file on disk; changes names the
     changed fields, as shown in the bar. write() writes the in-memory
     save to it.
@@ -367,8 +436,8 @@ class PendingBar(ctk.CTkFrame):
         self,
         parent,
         *,
-        get_slot: Callable[[], int],
-        backup: Callable[[int, str], None],
+        get_slot: Callable[[], int | None],
+        backup: Callable[[int | None, str], None],
         write: Callable[[], None],
         blocks_write: Callable[[], bool],
         file_writable: Callable[[], bool],
@@ -417,6 +486,11 @@ class PendingBar(ctk.CTkFrame):
 
     def register(self, page: PendingPage) -> None:
         self._pages.append(page)
+
+    def _owner(self) -> str:
+        """Slot N, or "The save" for games without character slots."""
+        slot = self._get_slot()
+        return "The save" if slot is None else f"Slot {slot + 1}"
 
     def _claim(self, page_name: str, keys: set) -> None:
         dropped = []
@@ -584,7 +658,9 @@ class PendingBar(ctk.CTkFrame):
                     if page.show:
                         page.show()
                     CTkMessageBox.showerror(
-                        "Invalid Value", f"{page.name}:\n{exc}", parent=self
+                        "Invalid Value",
+                        f"{page.name}:\n{exc}",
+                        parent=self.winfo_toplevel(),
                     )
                     return False
             slot = self._get_slot()
@@ -595,7 +671,7 @@ class PendingBar(ctk.CTkFrame):
                 CTkMessageBox.showerror(
                     "Backup Failed",
                     f"Nothing was written, the backup failed:\n{exc}",
-                    parent=self,
+                    parent=self.winfo_toplevel(),
                 )
                 return False
             try:
@@ -607,12 +683,13 @@ class PendingBar(ctk.CTkFrame):
                 return False
             self._after_apply()
             self._update()
-            self._show_toast(
-                f"Changes applied to slot {slot + 1}. Backup created.", duration=3000
-            )
+            where = "" if slot is None else f" to slot {slot + 1}"
+            self._show_toast(f"Changes applied{where}. Backup created.", duration=3000)
             if notes:
                 CTkMessageBox.showwarning(
-                    "Applied With Notes", "\n\n".join(notes), parent=self
+                    "Applied With Notes",
+                    "\n\n".join(notes),
+                    parent=self.winfo_toplevel(),
                 )
             return True
         finally:
@@ -630,7 +707,7 @@ class PendingBar(ctk.CTkFrame):
         if CTkMessageBox.askyesno(
             "Discard Changes",
             f"Discard these unapplied changes?\n\n{self._change_lines()}",
-            parent=self,
+            parent=self.winfo_toplevel(),
         ):
             self.discard_all()
 
@@ -648,10 +725,7 @@ class PendingBar(ctk.CTkFrame):
             return True
         from er_save_manager.ui.messagebox import CTkMessageBox
 
-        head = (
-            f"Slot {self._get_slot() + 1} has unapplied changes:\n\n"
-            f"{self._change_lines()}\n\n"
-        )
+        head = f"{self._owner()} has unapplied changes:\n\n{self._change_lines()}\n\n"
         if apply:
             question = f"Apply them before you {action}?"
             buttons = [("Apply", "apply"), ("Discard", "discard"), ("Cancel", None)]
@@ -703,8 +777,7 @@ class PendingBar(ctk.CTkFrame):
         ).pack(fill=tk.X)
         ctk.CTkLabel(
             main,
-            text=f"Slot {self._get_slot() + 1}. Apply All writes these "
-            "changes in one save.",
+            text=f"{self._owner()}. Apply All writes these changes in one save.",
             font=ds.SMALL,
             text_color=ds.MUTED,
             anchor="w",

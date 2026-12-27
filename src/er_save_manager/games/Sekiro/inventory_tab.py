@@ -29,9 +29,10 @@ from er_save_manager.games.Sekiro.slot import (
 )
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.messagebox import CTkMessageBox
+from er_save_manager.ui.pending import commit_edit, edit_allowed
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
 from er_save_manager.ui.utils import (
-    game_blocks_write,
+    number_entry,
     patch_combo_scroll,
     raise_existing_window,
 )
@@ -48,8 +49,7 @@ _ROW_ICON = 22
 _MAX_REASONS = 4
 
 
-def _game_blocks_write(parent) -> bool:
-    return game_blocks_write(parent, "sekiro.exe", "Sekiro")
+_PROCESS = ("sekiro.exe", "Sekiro")
 
 
 def _summary(done: str, count: int, skipped: list[str]) -> str:
@@ -64,8 +64,9 @@ def _summary(done: str, count: int, skipped: list[str]) -> str:
 def spawn_item(char: SekiroSlot, item: dict, quantity: int, to_storage: bool) -> str:
     """
     Add item and its companions to char. Returns "" when added, otherwise
-    the reason it was skipped. Weapon-type items (skills, tools) are added
-    once; companions always go to the held inventory.
+    the reason it was skipped, also when every stack was already at its
+    limit. Weapon-type items (skills, tools) are added once; companions
+    always go to the held inventory.
     """
     if to_storage and (item["key_item"] or not item["storable"]):
         return f"{item['name']} cannot be stored"
@@ -73,6 +74,7 @@ def spawn_item(char: SekiroSlot, item: dict, quantity: int, to_storage: bool) ->
     if item_type(item["id"]) != TYPE_GOODS and item["id"] in held_ids:
         return f"{item['name']} is already held"
     limit = item["max_storage"] if to_storage else item["max_quantity"]
+    before = bytes(char.data)
     char.add_item(
         item["id"],
         quantity,
@@ -94,6 +96,8 @@ def spawn_item(char: SekiroSlot, item: dict, quantity: int, to_storage: bool) ->
             max_quantity=max(1, comp["max_quantity"]),
             register_replenish=comp["auto_replenish"],
         )
+    if bytes(char.data) == before:
+        return f"{item['name']} is already at its limit"
     return ""
 
 
@@ -212,9 +216,11 @@ class SekiroInventoryTab:
         ctrl.grid(row=3, column=0, sticky="ew", padx=8, pady=(0, 8))
         ctk.CTkLabel(ctrl, text="Qty:").grid(row=0, column=0, padx=(0, 2), pady=4)
         self.spawn_qty_var = tk.StringVar(value="1")
-        ctk.CTkEntry(ctrl, textvariable=self.spawn_qty_var, width=50).grid(
-            row=0, column=1, padx=(0, 8), pady=4
-        )
+        entry = ctk.CTkEntry(ctrl, textvariable=self.spawn_qty_var, width=50)
+        entry.grid(row=0, column=1, padx=(0, 8), pady=4)
+        self._qty_readers = {
+            str(self.spawn_qty_var): self._qty_entry(entry, self.spawn_qty_var)
+        }
         self.location_var = tk.StringVar(value=LOCATIONS[0])
         self._combo(ctrl, self.location_var, list(LOCATIONS), 120).grid(
             row=0, column=2, padx=(0, 8), pady=4
@@ -288,8 +294,10 @@ class SekiroInventoryTab:
         edits.grid(row=3, column=0, sticky="ew", padx=8, pady=(0, 2))
         ctk.CTkLabel(edits, text="Qty:").pack(side="left", padx=(0, 4))
         self._edit_qty_var = tk.StringVar(value="1")
-        ctk.CTkEntry(edits, textvariable=self._edit_qty_var, width=55).pack(
-            side="left", padx=(0, 6)
+        entry = ctk.CTkEntry(edits, textvariable=self._edit_qty_var, width=55)
+        entry.pack(side="left", padx=(0, 6))
+        self._qty_readers[str(self._edit_qty_var)] = self._qty_entry(
+            entry, self._edit_qty_var
         )
         ctk.CTkButton(
             edits, text="Set Quantity", width=110, command=self._set_quantity_rows
@@ -498,30 +506,43 @@ class SekiroInventoryTab:
                 "No Character", "Select a character first.", parent=parent
             )
             return None
-        if _game_blocks_write(parent):
+        if not edit_allowed(parent, "edit the inventory", _PROCESS):
             return None
         return save, char, Path(path)
 
-    def _finish(self, save, path: Path, op: str, message: str, changed: int) -> bool:
+    def _finish(
+        self, save, path: Path, op: str, message: str, changed: int, parent
+    ) -> bool:
         if changed:
             from er_save_manager.backup.manager import BackupManager
 
-            BackupManager(path).create_backup(operation=op, save=None)
-            save.save_to_file(path)
+            if not commit_edit(
+                parent,
+                lambda: BackupManager(path).create_backup(operation=op, save=None),
+                lambda: save.save_to_file(path),
+            ):
+                return False
         self._reload_inventory()
         self._show_toast(message, duration=3500)
         return bool(changed)
 
+    @staticmethod
+    def _qty_entry(entry, var):
+        """Quantity entry limited to 1 up to the largest limit of any item;
+        each write still caps it at the item's own limit."""
+        top = max(
+            max(i["max_quantity"], i["max_storage"]) for i in catalog.by_id().values()
+        )
+        return number_entry(entry, var, 1, top)
+
     def _read_int(self, var: tk.StringVar, parent) -> int | None:
-        try:
-            value = int(var.get())
-        except ValueError:
-            value = 0
-        if value < 1:
+        value = self._qty_readers[str(var)]()
+        if value is None:
             CTkMessageBox.showerror(
-                "Invalid Quantity", "Enter a whole number of 1 or more.", parent=parent
+                "Invalid Quantity",
+                "Enter a whole number from 1 to the item's limit.",
+                parent=parent,
             )
-            return None
         return value
 
     def spawn_items(self, items: list[dict], parent=None) -> bool:
@@ -552,6 +573,7 @@ class SekiroInventoryTab:
             "spawn_items",
             _summary(f"Added {added} item(s)", added, skipped),
             added,
+            parent,
         )
 
     def _spawn_selected_rows(self) -> None:
@@ -583,6 +605,7 @@ class SekiroInventoryTab:
             "set_quantity",
             _summary(f"Set quantity on {changed} item(s)", changed, skipped),
             changed,
+            self.parent,
         )
 
     def move_entries(self, offsets: list[int], to_storage: bool, parent=None) -> bool:
@@ -612,6 +635,7 @@ class SekiroInventoryTab:
             "move_items",
             _summary(f"Moved {moved} item(s) to {where}", moved, skipped),
             moved,
+            parent,
         )
 
     def remove_entries(self, offsets: list[int], parent=None) -> bool:
@@ -647,6 +671,7 @@ class SekiroInventoryTab:
             "remove_items",
             _summary(f"Removed {removed} item(s)", removed, skipped),
             removed,
+            parent,
         )
 
     # --- Visual picker ------------------------------------------------------ #
