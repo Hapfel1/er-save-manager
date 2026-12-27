@@ -14,9 +14,20 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from er_save_manager.games.DS2.boss_database import BOSS_NAMES
+from er_save_manager.games.DS2.regulation_vanilla import BOSS_FIGHTS
 from er_save_manager.games.DS2.save import DOOR_CLOSED_STATE, EventFlags, WorldObjects
 
 _DATA_FILE = Path(__file__).parent / "data" / "world_flags.json"
+
+# A boss fog gate passes on the fight's killedEventId or the map flag after
+# it, both set by the kill.
+_BOSS_BY_KILLED_FLAG = {
+    killed + step: BOSS_NAMES[row]
+    for row, killed, *_ in BOSS_FIGHTS
+    if row in BOSS_NAMES
+    for step in (1, 0)
+}
 
 
 @dataclass(frozen=True)
@@ -41,7 +52,10 @@ class FogGate:
 
     @property
     def label(self) -> str:
-        return "Boss fog gate passed" if self.boss else "Fog gate passed"
+        if not self.boss:
+            return "Fog gate passed"
+        boss = _BOSS_BY_KILLED_FLAG.get(self.flag)
+        return f"Boss fog gate ({boss})" if boss else "Boss fog gate passed"
 
 
 @dataclass(frozen=True)

@@ -1628,25 +1628,25 @@
    "flag": 101100,
    "map": 168689664,
    "kind": "Shop",
-   "label": "Shop stock after Duke's Dear Freja"
+   "label": "Shop stock after Duke's Dear Freja (bonfire intensity 2+)"
   },
   {
    "flag": 101101,
    "map": 169017344,
    "kind": "Shop",
-   "label": "Shop stock after Smelter Demon"
+   "label": "Shop stock after Old Iron King (bonfire intensity 2+)"
   },
   {
    "flag": 101102,
    "map": 168820736,
    "kind": "Shop",
-   "label": "Shop stock after The Lost Sinner"
+   "label": "Shop stock after The Lost Sinner (bonfire intensity 2+)"
   },
   {
    "flag": 101103,
    "map": 169410560,
    "kind": "Shop",
-   "label": "Shop stock after The Rotten"
+   "label": "Shop stock after The Rotten (bonfire intensity 2+)"
   },
   {
    "flag": 101200,
@@ -1748,7 +1748,7 @@
    "flag": 101910,
    "map": 169017344,
    "kind": "Boss",
-   "label": "Smelter Demon: used by the cutscene"
+   "label": "Old Iron King: used by the cutscene"
   },
   {
    "flag": 102020,
@@ -1795,20 +1795,20 @@
   {
    "flag": 102328,
    "map": null,
-   "kind": "Internal",
-   "label": "Darkdiver Grandahl: magic circle opened 1"
+   "kind": "NPC",
+   "label": "Darkdiver Grandahl: magic circle opened (Black Gulch)"
   },
   {
    "flag": 102329,
    "map": null,
-   "kind": "Internal",
-   "label": "Darkdiver Grandahl: magic circle opened 2"
+   "kind": "NPC",
+   "label": "Darkdiver Grandahl: magic circle opened (Drangleic Castle)"
   },
   {
    "flag": 102330,
    "map": null,
-   "kind": "Internal",
-   "label": "Darkdiver Grandahl: magic circle opened 3"
+   "kind": "NPC",
+   "label": "Darkdiver Grandahl: magic circle opened (Shaded Woods)"
   },
   {
    "flag": 102346,
@@ -1850,43 +1850,43 @@
    "flag": 102601,
    "map": 168034304,
    "kind": "Shop",
-   "label": "Maughlin the Armourer: shop stock 1"
+   "label": "Maughlin the Armourer: shop stock after Smelter Demon"
   },
   {
    "flag": 102602,
    "map": 168034304,
    "kind": "Shop",
-   "label": "Maughlin the Armourer: shop stock 2"
+   "label": "Maughlin the Armourer: shop stock after Looking Glass Knight"
   },
   {
    "flag": 102603,
    "map": 168034304,
    "kind": "Shop",
-   "label": "Maughlin the Armourer: shop stock 3"
+   "label": "Maughlin the Armourer: shop stock after The Lost Sinner"
   },
   {
    "flag": 102604,
    "map": 168034304,
    "kind": "Shop",
-   "label": "Maughlin the Armourer: later shop stock 1"
+   "label": "Maughlin the Armourer: later shop stock after Throne Watcher and Defender"
   },
   {
    "flag": 102605,
    "map": 168034304,
    "kind": "Shop",
-   "label": "Maughlin the Armourer: later shop stock 2"
+   "label": "Maughlin the Armourer: later shop stock after Velstadt"
   },
   {
    "flag": 102606,
    "map": 168034304,
    "kind": "Shop",
-   "label": "Maughlin the Armourer: later shop stock 3"
+   "label": "Maughlin the Armourer: later shop stock at Majula bonfire intensity 2+"
   },
   {
    "flag": 102607,
    "map": 168034304,
    "kind": "Shop",
-   "label": "Maughlin the Armourer: later shop stock 4"
+   "label": "Maughlin the Armourer: later shop stock at Majula bonfire intensity 3+"
   },
   {
    "flag": 102610,
@@ -1988,73 +1988,73 @@
    "flag": 102822,
    "map": 169017344,
    "kind": "Shop",
-   "label": "Magerold of Lanafir: shop stock"
+   "label": "Magerold of Lanafir: shop stock after Dragonrider Twins (bonfire intensity 2+)"
   },
   {
    "flag": 102830,
    "map": 169017344,
-   "kind": "Internal",
-   "label": "Magerold of Lanafir: menu option 1"
+   "kind": "Covenant",
+   "label": "Magerold of Lanafir: Gave the covenant ring (Ancient Dragon Seal and Dragon Eye)"
   },
   {
    "flag": 102831,
    "map": 169017344,
-   "kind": "Internal",
-   "label": "Magerold of Lanafir: menu option 2"
+   "kind": "Covenant",
+   "label": "Magerold of Lanafir: Covenant rank 1 reward (Dragon Head Stone)"
   },
   {
    "flag": 102832,
    "map": 169017344,
-   "kind": "Internal",
-   "label": "Magerold of Lanafir: menu option 3"
+   "kind": "Covenant",
+   "label": "Magerold of Lanafir: Covenant rank 2 reward (Dragon Torso Stone)"
   },
   {
    "flag": 102833,
    "map": 169017344,
-   "kind": "Internal",
-   "label": "Magerold of Lanafir: menu option 4"
+   "kind": "Covenant",
+   "label": "Magerold of Lanafir: Covenant rank 3 reward (Black Dragon Greatsword)"
   },
   {
    "flag": 102860,
    "map": 168034304,
    "kind": "Shop",
-   "label": "Sweet Shalquoir: shop stock"
+   "label": "Sweet Shalquoir: shop stock after Royal Rat Authority and Royal Rat Vanguard"
   },
   {
    "flag": 102880,
    "map": 169279488,
    "kind": "Covenant",
-   "label": "Titchy Gren: used by his covenant talk"
+   "label": "Titchy Gren: Gave the covenant ring (Crest of Blood)"
   },
   {
    "flag": 102920,
    "map": 169803776,
    "kind": "Covenant",
-   "label": "Blue Sentinel Targray: used by his covenant talk"
+   "label": "Blue Sentinel Targray: Gave the covenant ring (Guardian's Seal)"
   },
   {
    "flag": 102960,
    "map": null,
    "kind": "Covenant",
-   "label": "Rat King: used by his covenant talk"
+   "label": "Rat King: Gave the covenant ring (Crest of the Rat)"
   },
   {
    "flag": 102961,
    "map": null,
    "kind": "Covenant",
-   "label": "Rat King: covenant item reward 1"
+   "label": "Rat King: Covenant rank 1 reward (Small Smooth & Silky Stone x10)"
   },
   {
    "flag": 102962,
    "map": null,
    "kind": "Covenant",
-   "label": "Rat King: covenant item reward 2"
+   "label": "Rat King: Covenant rank 2 reward (Smooth & Silky Stone x10)"
   },
   {
    "flag": 102963,
    "map": null,
    "kind": "Covenant",
-   "label": "Rat King: used by his menu"
+   "label": "Rat King: Covenant rank 3 reward (Slumbering Dragoncrest Ring)"
   },
   {
    "flag": 102970,
@@ -2078,13 +2078,13 @@
    "flag": 102981,
    "map": 169869312,
    "kind": "NPC",
-   "label": "Manscorpion Tark: talk after Najka is defeated 1"
+   "label": "Manscorpion Tark: Gave an item (Fragrant Branch of Yore)"
   },
   {
    "flag": 102982,
    "map": 169869312,
    "kind": "NPC",
-   "label": "Manscorpion Tark: talk after Najka is defeated 2"
+   "label": "Manscorpion Tark: Gave an item (Black Scorpion Stinger and Second Dragon Ring)"
   },
   {
    "flag": 102983,
@@ -2096,55 +2096,55 @@
    "flag": 103100,
    "map": 168034304,
    "kind": "Covenant",
-   "label": "Covenant of Champions: used by the tablet 1"
+   "label": "Covenant of Champions: Gave the covenant item (Champion's Tablet)"
   },
   {
    "flag": 103110,
    "map": 168034304,
    "kind": "Covenant",
-   "label": "Covenant of Champions: used by the tablet 2"
+   "label": "Covenant of Champions: Covenant rank 1 reward (Great Magic Weapon)"
   },
   {
    "flag": 103111,
    "map": 168034304,
    "kind": "Covenant",
-   "label": "Covenant of Champions: used by the tablet 3"
+   "label": "Covenant of Champions: Covenant rank 2 reward (First Dragon Ring)"
   },
   {
    "flag": 103112,
    "map": 168034304,
    "kind": "Covenant",
-   "label": "Covenant of Champions: offering reward"
+   "label": "Covenant of Champions: Covenant rank 3 reward (Vanquisher's Seal)"
   },
   {
    "flag": 103120,
    "map": 168886272,
    "kind": "Covenant",
-   "label": "Heirs of the Sun: used by the altar 1"
+   "label": "Heirs of the Sun: Gave the covenant ring (Sun Seal)"
   },
   {
    "flag": 103130,
    "map": 168886272,
    "kind": "Covenant",
-   "label": "Heirs of the Sun: used by the altar 2"
+   "label": "Heirs of the Sun: Covenant rank 1 reward (Sunlight Parma)"
   },
   {
    "flag": 103131,
    "map": 168886272,
    "kind": "Covenant",
-   "label": "Heirs of the Sun: used by the altar 3"
+   "label": "Heirs of the Sun: Covenant rank 2 reward (Sun Sword)"
   },
   {
    "flag": 103132,
    "map": 168886272,
    "kind": "Covenant",
-   "label": "Heirs of the Sun: used by the altar 4"
+   "label": "Heirs of the Sun: Covenant rank 3 reward (Sunlight Spear)"
   },
   {
    "flag": 103140,
    "map": null,
-   "kind": "Internal",
-   "label": "Used by the Ancient Dragon and Vendrick talks"
+   "kind": "NPC",
+   "label": "Ancient Dragon: Gave an item (Ashen Mist Heart)"
   },
   {
    "flag": 103200,
@@ -2162,25 +2162,25 @@
    "flag": 103300,
    "map": 841285632,
    "kind": "NPC",
-   "label": "Alsanna: used by her talk 1"
+   "label": "Alsanna: Gave an item (Loyce Gauntlets and Loyce Leggings)"
   },
   {
    "flag": 103301,
    "map": 841285632,
    "kind": "NPC",
-   "label": "Alsanna: used by her talk 2"
+   "label": "Alsanna: Gave an item (Loyce Armor)"
   },
   {
    "flag": 103302,
    "map": 841285632,
    "kind": "NPC",
-   "label": "Alsanna: used by her talk 3"
+   "label": "Alsanna: Gave an item (Loyce Helm)"
   },
   {
    "flag": 103303,
    "map": 841285632,
    "kind": "NPC",
-   "label": "Alsanna: used by her talk and death"
+   "label": "Alsanna: Gave an item (Soul of Alsanna and Silent Oracle)"
   },
   {
    "flag": 103310,
@@ -3266,13 +3266,13 @@
    "flag": 119000087,
    "map": null,
    "kind": "Boss",
-   "label": "Smelter Demon: start position changed"
+   "label": "Old Iron King: cutscene played"
   },
   {
    "flag": 119000088,
    "map": null,
    "kind": "Boss",
-   "label": "Smelter Demon: cutscene played"
+   "label": "Old Iron King: start position changed"
   },
   {
    "flag": 123000042,
