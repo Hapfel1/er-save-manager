@@ -61,7 +61,11 @@ def blocks_load(parent, process_name: str, game_name: str) -> bool:
     """True when a load must stop because the game runs and the user
     cancelled the Close <game> First dialog."""
     current = mode()
-    if current == SKIP or not _running(process_name):
+    if current == SKIP:
+        return False
+    if not _running(process_name):
+        # A read-only state left by another game's save does not apply here
+        set_read_only(None)
         return False
     if current == READ_ONLY:
         set_read_only(game_name)
@@ -81,7 +85,10 @@ def blocks_write(parent, process_name: str, game_name: str) -> bool:
     """True when a write must be skipped because the game runs: the user
     cancelled the dialog, or kept edits disabled in read-only mode."""
     current = mode()
-    if current == SKIP or not _running(process_name):
+    if current == SKIP:
+        return False
+    if not _running(process_name):
+        set_read_only(None)
         return False
     from er_save_manager.ui.dialogs import game_running
 
