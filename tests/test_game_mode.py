@@ -43,6 +43,13 @@ def test_read_only_blocks_only_the_loaded_save(settings, tmp_path, monkeypatch):
         own_writes.atomic_write(save, b"b", loaded=True)
     own_writes.atomic_write(other, b"b")
 
+    # Loading a save of a game that does not run clears the state
+    monkeypatch.setattr(game_mode, "_running", lambda name: name == "eldenring.exe")
+    assert not game_mode.blocks_load(None, "darksoulsiii.exe", "Dark Souls III")
+    assert game_mode.read_only_game() is None
+    own_writes.atomic_write(save, b"b", loaded=True)
+    monkeypatch.setattr(game_mode, "_running", lambda name: True)
+
     game_mode.set_mode(game_mode.SKIP)
     assert game_mode.read_only_game() is None
     assert not game_mode.blocks_write(None, "eldenring.exe", "Elden Ring")
