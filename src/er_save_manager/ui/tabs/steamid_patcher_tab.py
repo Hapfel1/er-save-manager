@@ -94,19 +94,39 @@ def parse_steam_input(
 
 
 def fetch_vanity_steamid(custom_name: str) -> str | None:
-    """SteamID64 of a vanity profile name, None when Steam has none. Runs a
-    network request; call it off the UI thread."""
-    # Steam's XML profile endpoint requires no API key and returns
-    # a <steamID64> element directly.
+    """SteamID64 of a vanity profile name, None when Steam has none. Runs
+    network requests; call it off the UI thread."""
+    import urllib.error
+    import urllib.parse
     import urllib.request
 
-    xml_url = f"https://steamcommunity.com/id/{custom_name}/?xml=1"
-    req = urllib.request.Request(xml_url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=8) as resp:
-        body = resp.read().decode("utf-8", errors="replace")
-
-    match = re.search(r"<steamID64>(\d{17})</steamID64>", body)
-    return match.group(1) if match else None
+    # The XML endpoint returns <steamID64>; the profile page embeds the
+    # same id as "steamid":"...". Steam rate limits each one separately
+    # (HTTP 429), so the page can answer while the XML endpoint is limited.
+    base = f"https://steamcommunity.com/id/{urllib.parse.quote(custom_name)}/"
+    lookups = (
+        (base + "?xml=1", r"<steamID64>(\d{17})</steamID64>"),
+        (base, r'"steamid":"(\d{17})"'),
+    )
+    rate_limited = False
+    for url, pattern in lookups:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                body = resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as e:
+            if e.code != 429:
+                raise
+            rate_limited = True
+            continue
+        if match := re.search(pattern, body):
+            return match.group(1)
+    if rate_limited:
+        raise RuntimeError(
+            "Steam is limiting profile lookups right now. Try again in a few "
+            "minutes, or enter the SteamID64 or a /profiles/ link."
+        )
+    return None
 
 
 class SteamIDPatcherTab:
