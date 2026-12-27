@@ -401,6 +401,7 @@ class NRRecordsTab:
             return
         self._locked.pack_forget()
         self._build_tables(rec)
+        self._body.refit()
         self._vars[_PLAY_TIME].set(_fmt_time(slot.play_time_ms))
         for f in SUMMARY_FIELDS + NORMAL_ALL + NORMAL_BEST + DEPTHS_ALL + DEPTHS_BEST:
             value = rec.values[f.key]
