@@ -109,6 +109,7 @@ class SettingsTab:
             width=140,
         ).pack(side="right")
 
+        self._create_game_running_settings(scroll_frame)
         self._create_general_settings(scroll_frame)
         yield
         self._create_backup_settings(scroll_frame)
@@ -119,6 +120,64 @@ class SettingsTab:
 
         if self.settings.get("advanced_mode_unlocked", False):
             self._create_advanced_settings(scroll_frame)
+
+    def _create_game_running_settings(self, parent) -> None:
+        from er_save_manager.ui import game_mode, palette
+
+        frame = ctk.CTkFrame(parent, corner_radius=12)
+        frame.pack(fill="x", pady=(0, 10))
+        ctk.CTkLabel(
+            frame,
+            text="Game running",
+            font=("Inter", 12, "bold"),
+        ).pack(anchor="w", padx=12, pady=(12, 6))
+        row = ctk.CTkFrame(frame, fg_color="transparent")
+        row.pack(fill="x", padx=12, pady=5)
+        ctk.CTkLabel(row, text="While the game runs:").pack(side="left", padx=(0, 10))
+        self._game_mode_names = {
+            game_mode.WAIT: "Wait for close",
+            game_mode.READ_ONLY: "Read only",
+            game_mode.SKIP: "Skip check",
+        }
+        self._game_mode_button = ctk.CTkSegmentedButton(
+            row,
+            values=list(self._game_mode_names.values()),
+            command=self._on_game_mode_picked,
+        )
+        self._game_mode_button.set(self._game_mode_names[game_mode.mode()])
+        self._game_mode_button.pack(side="left")
+        ctk.CTkLabel(
+            frame,
+            text="Wait for close: loads and edits wait until the game has "
+            "closed. Read only: shows the save with edits disabled until the "
+            "game closes.",
+            text_color=("gray40", "gray70"),
+            font=("Inter", 11),
+            wraplength=700,
+            justify="left",
+        ).pack(anchor="w", padx=12, pady=(2, 2))
+        ctk.CTkLabel(
+            frame,
+            text="Skip check: allows edits while the game runs. Only edit at the "
+            "title screen with no character loaded, else the game overwrites "
+            "the edits or the save can break.",
+            text_color=palette.WARNING_TEXT,
+            font=("Inter", 11),
+            wraplength=700,
+            justify="left",
+        ).pack(anchor="w", padx=12, pady=(0, 12))
+
+    def _on_game_mode_picked(self, name: str) -> None:
+        from er_save_manager.ui import game_mode
+        from er_save_manager.ui.dialogs.game_running import confirm_skip
+
+        value = next(k for k, v in self._game_mode_names.items() if v == name)
+        if value == game_mode.mode():
+            return
+        if value == game_mode.SKIP and not confirm_skip(self.parent):
+            self._game_mode_button.set(self._game_mode_names[game_mode.mode()])
+            return
+        game_mode.set_mode(value)
 
     def _create_general_settings(self, parent):
         frame = ctk.CTkFrame(parent, corner_radius=12)
@@ -337,6 +396,7 @@ class SettingsTab:
         """
         if key not in (
             "default_game",
+            "game_running_mode",
             "external_file_change_notification",
             "external_file_change_auto_reload",
             *self._warning_vars,
@@ -356,6 +416,9 @@ class SettingsTab:
             )
             for warning_key, var in self._warning_vars.items():
                 var.set(self.settings.get(warning_key, True))
+            from er_save_manager.ui import game_mode
+
+            self._game_mode_button.set(self._game_mode_names[game_mode.mode()])
         except tk.TclError:
             self.settings.remove_listener(self._on_setting_changed)
 
@@ -1022,25 +1085,6 @@ class SettingsTab:
             font=("Inter", 11),
         ).pack(anchor="w", padx=12, pady=(0, 8))
 
-        # Skip game running check
-        self.skip_game_check_var = tk.BooleanVar(
-            value=self.settings.get("skip_game_running_check", False)
-        )
-        ctk.CTkCheckBox(
-            frame,
-            text="Skip game-running check when loading saves",
-            variable=self.skip_game_check_var,
-            command=lambda: self.settings.set(
-                "skip_game_running_check", self.skip_game_check_var.get()
-            ),
-        ).pack(anchor="w", padx=12, pady=5)
-        ctk.CTkLabel(
-            frame,
-            text="Allows loading saves while the game is running. Risk of data loss.",
-            text_color=("gray40", "gray70"),
-            font=("Inter", 11),
-        ).pack(anchor="w", padx=32, pady=(0, 10))
-
         # Icon export in Visual Item Picker
         self._icon_export_var = tk.BooleanVar(
             value=self.settings.get("icon_export_enabled", False)
@@ -1177,7 +1221,6 @@ class SettingsTab:
     def _lock_advanced(self) -> None:
         """Hide the advanced section and clear the unlock flag."""
         self.settings.set("advanced_mode_unlocked", False)
-        self.settings.set("skip_game_running_check", False)
         self.settings.set("icon_export_enabled", False)
         self.settings.set("debug_warped_face_sliders", False)
         self.settings.set("show_item_ids", False)
@@ -1220,8 +1263,6 @@ class SettingsTab:
             if self._advanced_frame is not None:
                 self._advanced_frame.destroy()
                 self._advanced_frame = None
-            if hasattr(self, "skip_game_check_var"):
-                self.skip_game_check_var.set(False)
             if hasattr(self, "verbose_logging_var"):
                 self.verbose_logging_var.set(False)
             if hasattr(self, "_cpu0_exclude_var"):

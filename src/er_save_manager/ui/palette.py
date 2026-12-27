@@ -48,6 +48,9 @@ BLUE_TINT = ("#CFDCF5", "#313953")
 WARNING_TEXT = ("#EA580C", "#FB923C")
 # Background of warning banners, framed in WARNING_TEXT.
 WARNING_TINT = ("#FDEBDD", "#3A2A1E")
+# Buttons filled with WARNING_TEXT, and the text on them
+WARNING_HOVER = ("#C2410C", "#F97316")
+ON_WARNING = ("#1E1E2E", "#1E1E2E")
 HINT_TEXT = PURPLE_TEXT
 GREEN_TEXT = ("#40A02B", "#A6E3A1")
 RED_TEXT = ("#D20F39", "#F38BA8")

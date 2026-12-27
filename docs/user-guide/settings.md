@@ -18,17 +18,40 @@ The Settings tab provides control over:
 
 ### Sections
 
-**Four main sections:**
+**Five main sections:**
 
-1. General Settings
-2. Backup Settings
-3. UI Settings
-4. Performance
+1. Game Running
+2. General Settings
+3. Backup Settings
+4. UI Settings
+5. Performance
 
 **Reset to Defaults:**
 
 - Button at top-right
 - Restores all settings to default values
+
+---
+
+## Game Running
+
+**Setting:** While the game runs
+
+**Default:** Wait for close
+
+**What it does:** decides what happens when a save is loaded or written while its game is running.
+
+| Option | Load | Edits |
+|--------|------|-------|
+| Wait for close | waits for the game to close ("Close <game> First" dialog) | wait for the game to close |
+| Read only | loads the save | disabled until the game closes |
+| Skip check | loads the save | allowed |
+
+**Read only:** an orange **Read only** chip in the status bar shows while edits are disabled. Clicking it, or **Allow Edits** in the dialog a blocked edit shows, switches to Skip check. Edits turn back on by themselves once the game closes.
+
+**Skip check:** only edit while the game is at the title screen with no character loaded. With a character loaded, the game keeps its own copy of the save: it writes over the edits, and writes can be refused or break the save. Picking Skip check shows this warning first and needs it confirmed.
+
+The "Close <game> First" dialog offers the same choices: **Open Read Only** (when loading) and **Skip Check**. Either one changes this setting until it is changed here again.
 
 ---
 
@@ -312,13 +335,15 @@ ER0000_2026-02-15_18-30-00_game_launch.bak
   "auto_backup_first_run_done": [],
   "auto_backup_games": {},
   "advanced_mode_unlocked": false,
-  "skip_game_running_check": false,
+  "game_running_mode": "wait",
   "verbose_logging": false,
   "external_file_change_notification": true,
   "external_file_change_auto_reload": false,
   "ui_scale": 1.0
 }
 ```
+
+`game_running_mode` is `"wait"`, `"read_only"` or `"skip"`. Older files with `"skip_game_running_check": true` start in `"skip"`.
 
 `auto_backup_games` holds per-game auto-backup config, keyed by game (e.g. `"elden_ring"`, `"dark_souls_3"`), each with its own `enabled` flag and `save_path`. `auto_backup_on_game_launch` and `auto_backup_save_path` are kept for migrating older single-game settings and are not used once `auto_backup_games` is populated.
 
