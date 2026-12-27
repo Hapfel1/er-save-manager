@@ -1,4 +1,4 @@
-from er_save_manager.ui.tabs.steamid_patcher_tab import to_steamid64
+from er_save_manager.ui.tabs.steamid_patcher_tab import parse_steam_input, to_steamid64
 
 ACCOUNT_64 = "76561198000233116"
 
@@ -32,6 +32,28 @@ def test_invalid_input_is_refused_with_the_field_name():
     ):
         value, error = to_steamid64(text, "New SteamID")
         assert value is None and error.startswith("New SteamID:"), text
+
+
+def test_profile_links_and_friend_codes():
+    friend = str(76561197960265728 + 0x3DA06EA1)
+    for text, expected in (
+        (f"https://steamcommunity.com/profiles/{ACCOUNT_64}/", ACCOUNT_64),
+        ("steamcommunity.com/profiles/%5BU:1:39967388%5D", ACCOUNT_64),
+        (f"  <HTTP://STEAMCOMMUNITY.COM/Profiles/{ACCOUNT_64}?l=en>", ACCOUNT_64),
+        ("https://s.team/p/ftpb-jvpc", friend),
+        ("https://steamcommunity.com/user/ftpb-jvpc/TOKEN", friend),
+        ("FTPB-JVPC", friend),
+    ):
+        assert parse_steam_input(text, "F") == (expected, None, None), text
+    for text in (
+        "https://steamcommunity.com/id/Some_Name/",
+        "steamcommunity.com/id/Some_Name/home",
+        "Some_Name",
+    ):
+        assert parse_steam_input(text, "F") == (None, "Some_Name", None), text
+    for text in ("https://example.com/", "steamcommunity.com/id/a b", "a"):
+        steamid, vanity, error = parse_steam_input(text, "F")
+        assert steamid is None and vanity is None and error, text
 
 
 def test_ds3_hex_steamid_folder_resolves_to_steamid64(tmp_path):
