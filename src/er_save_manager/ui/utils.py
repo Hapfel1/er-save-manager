@@ -1351,30 +1351,17 @@ def _apply_default_extension(
 
 
 def game_blocks_write(parent, process_name: str, game_name: str) -> bool:
-    """Report whether a save write must be aborted because the game is running.
-
-    While the game runs, waits for it to close (dialog with Force Close) and
-    returns True when the user cancels, so the write is skipped. Returns False when the advanced "skip_game_running_check" setting
-    is on, so the developer bypass covers per-game tabs the same way it covers
-    the actions wired up in gui.py.
+    """True when a save write must be skipped because the game is running;
+    the "game_running_mode" setting decides (see ui/game_mode.py).
 
     Args:
-        parent: Widget the error dialog is parented to
+        parent: Widget the dialogs are parented to
         process_name: Executable to look for, e.g. "darksoulsiii.exe"
-        game_name: Display name used in the error message
+        game_name: Display name used in the dialogs
     """
-    from er_save_manager.backup.process_monitor import _is_process_running
-    from er_save_manager.ui.settings import get_settings
+    from er_save_manager.ui import game_mode
 
-    if get_settings().get("skip_game_running_check", False):
-        return False
-
-    if not _is_process_running(process_name):
-        return False
-
-    from er_save_manager.ui.dialogs.game_running import wait_for_game_close
-
-    return not wait_for_game_close(parent, game_name, process_name)
+    return game_mode.blocks_write(parent, process_name, game_name)
 
 
 def resource_path(*parts: str) -> Path:

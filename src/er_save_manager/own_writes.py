@@ -60,6 +60,8 @@ class SaveChangedError(SaveWriteError):
 
 # (path key, signature when read) of the save the editor holds in memory
 _loaded: tuple[str, tuple[int, int]] | None = None
+# Why writes to the loaded save are refused, None while they are allowed
+_blocked: str | None = None
 
 
 def file_signature(path: str | Path) -> tuple[int, int] | None:
@@ -79,6 +81,12 @@ def record_load(path: str | Path | None, signature: tuple[int, int] | None) -> N
     else:
         _loaded = (_key(path), signature)
         _log.info("Loaded %s", path)
+
+
+def block_loaded_writes(reason: str | None) -> None:
+    """Refuse writes to the loaded save with reason; None allows them."""
+    global _blocked
+    _blocked = reason
 
 
 def check_loaded(path: str | Path) -> None:
@@ -116,6 +124,8 @@ def check_writable(path: str | Path) -> None:
     read-only save is refused here on every platform.
     """
     target = Path(path)
+    if _blocked and _loaded is not None and _loaded[0] == _key(target):
+        raise SaveWriteError(_blocked)
     folder = target.parent
     if not folder.is_dir():
         raise SaveWriteError(f"The folder of {target.name} no longer exists:\n{folder}")

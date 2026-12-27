@@ -88,6 +88,8 @@ except ImportError:
 
 # Pause between building queued tabs, so input is handled in between.
 _TAB_BUILD_DELAY_MS = 15
+# Game process check while the save is open read only
+_READ_ONLY_POLL_MS = 5000
 
 # Main window height (logical px) below which the header is compacted
 _COMPACT_HEIGHT = 900
@@ -450,6 +452,10 @@ class SaveManagerGUI:
         self._suppress_path_load = False
         self._auto_detect_running = False
         self._tab_build_job: str | None = None
+        self._read_only_polling = False
+        self._read_only_busy = False
+        # Last game process check of the read-only poll, None until it is done
+        self._read_only_check: bool | None = None
 
         self._bind_select_all()
         self.setup_ui()
@@ -531,6 +537,8 @@ class SaveManagerGUI:
         """Settings listener; None means any key may have changed."""
         if key in ("default_game", None):
             self._update_default_game_button()
+        if key in ("game_running_mode", None):
+            self._update_read_only_chip()
 
     @staticmethod
     def _scale_tk_fonts(scale: float) -> None:
@@ -955,12 +963,10 @@ class SaveManagerGUI:
         else:
             self.show_toast(f"Version {__version__} is the latest.", type="info")
 
-    def _handle_game_running_dialog(self, profile=None) -> bool:
-        """Wait for the game to close before a load or write.
-
-        True once it has closed (by itself or Force Close), False on Cancel.
-        """
-        from er_save_manager.ui.dialogs.game_running import wait_for_game_close
+    def _game_blocks_load(self, profile=None) -> bool:
+        """True when a load must stop because the game runs and the user
+        cancelled; see ui/game_mode.py."""
+        from er_save_manager.ui import game_mode
 
         game_name = profile.name if profile else "Elden Ring"
         process_name = (
@@ -968,7 +974,11 @@ class SaveManagerGUI:
             if profile and profile.process_name
             else "eldenring.exe"
         )
-        return wait_for_game_close(self.root, game_name, process_name)
+        blocked = game_mode.blocks_load(
+            self.root, game_name=game_name, process_name=process_name
+        )
+        self._update_read_only_chip()
+        return blocked
 
     def _init_process_monitor(self):
         """Initialize auto-backup process monitor"""
@@ -1360,13 +1370,34 @@ class SaveManagerGUI:
         status_frame.grid(row=5, column=0, sticky="ew")
 
         self._build_version_label(status_frame)
-        ctk.CTkLabel(
+        self._read_only_chip = ctk.CTkButton(
+            status_frame,
+            text="Read only",
+            width=96,
+            height=22,
+            corner_radius=11,
+            font=("Inter SemiBold", 13),
+            fg_color=palette.WARNING_TEXT,
+            hover_color=palette.WARNING_HOVER,
+            text_color=palette.ON_WARNING,
+            command=self._on_read_only_chip,
+        )
+        self._read_only_label = ctk.CTkLabel(
+            status_frame,
+            text="",
+            text_color=palette.WARNING_TEXT,
+            anchor="w",
+            padx=8,
+            pady=6,
+        )
+        self._status_label = ctk.CTkLabel(
             status_frame,
             textvariable=self.status_var,
             anchor="w",
             padx=8,
             pady=6,
-        ).pack(fill=tk.X)
+        )
+        self._status_label.pack(fill=tk.X)
 
     def _open_extension_copy(self):
         """Copy the loaded save to another extension (vanilla / Seamless Co-op /
@@ -1805,7 +1836,9 @@ class SaveManagerGUI:
         profile = self._active_profile()
         if profile is None or not profile.process_name:
             return False
-        return game_blocks_write(self.root, profile.process_name, profile.name)
+        blocked = game_blocks_write(self.root, profile.process_name, profile.name)
+        self._update_read_only_chip()
+        return blocked
 
     def _pending_file_writable(self) -> bool:
         """False, after telling the user, when writing the in-memory save
@@ -2662,10 +2695,7 @@ class SaveManagerGUI:
                 get_save_path=lambda: self.save_path,
                 reload_callback=self.load_save,
                 show_toast=self.show_toast,
-                is_game_running=lambda: (
-                    not self.settings.get("skip_game_running_check", False)
-                    and self.is_game_running(profile.process_name)
-                ),
+                is_game_running=lambda: self._game_blocks(profile),
             )
             self._build_tab("Character Management", self.sekiro_char_mgmt_tab.setup_ui)
 
@@ -3262,12 +3292,7 @@ class SaveManagerGUI:
         profile = self._active_profile()
 
         # Block loading if the game is currently running
-        if (
-            not self.settings.get("skip_game_running_check", False)
-            and profile
-            and profile.process_name
-            and self.is_game_running(profile.process_name)
-        ) and not self._handle_game_running_dialog(profile):
+        if profile and profile.process_name and self._game_blocks_load(profile):
             return
 
         initialdir = None
@@ -3511,13 +3536,15 @@ class SaveManagerGUI:
         ds.finish(dialog, self.root, min_width=540)
 
     def _game_blocks(self, profile) -> bool:
-        """True when the game runs and the user cancelled waiting for it to
-        close; the operation is then skipped."""
-        if self.settings.get("skip_game_running_check", False):
+        """True when a write must be skipped because the game runs; see
+        ui/game_mode.py."""
+        from er_save_manager.ui.utils import game_blocks_write
+
+        if not profile.process_name:
             return False
-        if not self.is_game_running(profile.process_name):
-            return False
-        return not self._handle_game_running_dialog(profile)
+        blocked = game_blocks_write(self.root, profile.process_name, profile.name)
+        self._update_read_only_chip()
+        return blocked
 
     def is_game_running(self, process_name: str = "eldenring.exe") -> bool:
         """Check if a game process is running."""
@@ -3752,12 +3779,7 @@ class SaveManagerGUI:
                 "save file.",
             )
             return
-        if (
-            not self.settings.get("skip_game_running_check", False)
-            and profile
-            and profile.process_name
-            and self.is_game_running(profile.process_name)
-        ) and not self._handle_game_running_dialog(profile):
+        if profile and profile.process_name and self._game_blocks_load(profile):
             return
         if not self._confirm_backup_file(save_path):
             return
@@ -3833,18 +3855,8 @@ class SaveManagerGUI:
         if self._reject_unreadable(save_path) or self._reject_wrong_game(save_path):
             return
 
-        # The game must be closed before writing
         profile = self._active_profile()
-        process_name = (
-            profile.process_name
-            if profile and profile.process_name
-            else "eldenring.exe"
-        )
-        if (
-            not self.settings.get("skip_game_running_check", False)
-            and self.is_game_running(process_name)
-            and not self._handle_game_running_dialog(profile)
-        ):
+        if self._game_blocks_load(profile):
             return
 
         # Route non-ER games to their own loaders so the Load button works too
@@ -4111,12 +4123,7 @@ class SaveManagerGUI:
         from er_save_manager.games.DSR.save import DSRSave
 
         profile = self._active_profile()
-        if (
-            not self.settings.get("skip_game_running_check", False)
-            and profile
-            and profile.process_name
-            and self.is_game_running(profile.process_name)
-        ) and not self._handle_game_running_dialog(profile):
+        if profile and profile.process_name and self._game_blocks_load(profile):
             return
 
         signature = own_writes.file_signature(save_path)
@@ -4210,11 +4217,10 @@ class SaveManagerGUI:
         profile = self._active_profile()
         if (
             not running_checked
-            and not self.settings.get("skip_game_running_check", False)
             and profile
             and profile.process_name
-            and self.is_game_running(profile.process_name)
-        ) and not self._handle_game_running_dialog(profile):
+            and self._game_blocks_load(profile)
+        ):
             return
 
         signature = own_writes.file_signature(save_path)
@@ -4270,12 +4276,7 @@ class SaveManagerGUI:
         from er_save_manager.games.DS2.save import DS2Save
 
         profile = self._active_profile()
-        if (
-            not self.settings.get("skip_game_running_check", False)
-            and profile
-            and profile.process_name
-            and self.is_game_running(profile.process_name)
-        ) and not self._handle_game_running_dialog(profile):
+        if profile and profile.process_name and self._game_blocks_load(profile):
             return
 
         signature = own_writes.file_signature(save_path)
@@ -4356,12 +4357,7 @@ class SaveManagerGUI:
         if self._reject_unreadable(save_path) or self._reject_wrong_game(save_path):
             return
         profile = self._active_profile()
-        if (
-            not self.settings.get("skip_game_running_check", False)
-            and profile
-            and profile.process_name
-            and self.is_game_running(profile.process_name)
-        ) and not self._handle_game_running_dialog(profile):
+        if profile and profile.process_name and self._game_blocks_load(profile):
             return
 
         from er_save_manager.games.NR import mod_data
@@ -4583,8 +4579,89 @@ class SaveManagerGUI:
         except OSError:
             self._watched_mtime = None
 
+    def _update_read_only_chip(self) -> None:
+        """Show the Read only chip in the status bar while edits are
+        disabled, and keep the game process poll running in read-only mode."""
+        from er_save_manager.ui import game_mode
+
+        if not hasattr(self, "_read_only_chip"):
+            return
+        game = game_mode.read_only_game()
+        if game and self.save_path:
+            if not self._read_only_chip.winfo_ismapped():
+                self._status_label.pack_forget()
+                self._read_only_chip.pack(side=tk.LEFT, padx=(8, 0), pady=4)
+                self._read_only_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+            self._read_only_label.configure(
+                text=f"{game_mode.read_only_message(game)} Click Read only to "
+                "allow edits."
+            )
+        elif self._read_only_chip.winfo_ismapped():
+            self._read_only_chip.pack_forget()
+            self._read_only_label.pack_forget()
+            self._status_label.pack(fill=tk.X)
+        if (
+            game_mode.mode() == game_mode.READ_ONLY
+            and self.save_path
+            and not self._read_only_polling
+        ):
+            self._read_only_polling = True
+            self.root.after(_READ_ONLY_POLL_MS, self._poll_read_only)
+
+    def _poll_read_only(self) -> None:
+        """Turn read-only on while the active game runs and off once it has
+        closed. The process query runs on a worker thread."""
+        from er_save_manager.ui import game_mode
+
+        profile = self._active_profile()
+        if (
+            game_mode.mode() != game_mode.READ_ONLY
+            or not self.save_path
+            or profile is None
+            or not profile.process_name
+        ):
+            self._read_only_polling = False
+            self._read_only_check = None
+            if game_mode.read_only_game():
+                game_mode.set_read_only(None)
+            self._update_read_only_chip()
+            return
+        running = self._read_only_check
+        if running is not None:
+            self._read_only_check = None
+            was = game_mode.read_only_game()
+            game_mode.set_read_only(profile.name if running else None)
+            if was and not running:
+                self.show_toast(f"{was} closed, edits are enabled", type="info")
+            self._update_read_only_chip()
+        if not self._read_only_busy:
+            self._read_only_busy = True
+            process_name = profile.process_name
+
+            def work():
+                try:
+                    self._read_only_check = PlatformUtils.is_game_running(process_name)
+                finally:
+                    self._read_only_busy = False
+
+            threading.Thread(target=work, daemon=True).start()
+        self.root.after(_READ_ONLY_POLL_MS, self._poll_read_only)
+
+    def _on_read_only_chip(self) -> None:
+        """Allow edits through the Skip Check warning; the mode stays Skip
+        check until it is changed in Settings."""
+        from er_save_manager.ui import game_mode
+        from er_save_manager.ui.dialogs.game_running import confirm_skip
+
+        if not confirm_skip(self.root):
+            return
+        game_mode.set_mode(game_mode.SKIP)
+        self._update_read_only_chip()
+        self.show_toast("Edits allowed. Only edit at the title screen.", type="warning")
+
     def _start_file_watcher(self) -> None:
         """Start the external-modification poll loop if not already running."""
+        self._update_read_only_chip()
         if self._file_watcher_running:
             return
         self._file_watcher_running = True

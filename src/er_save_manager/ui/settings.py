@@ -67,6 +67,12 @@ class Settings:
         try:
             with open(self.settings_file, encoding="utf-8") as f:
                 data = json.load(f)
+            # Older files hold the Skip check mode as the advanced
+            # "skip_game_running_check" switch
+            if data.pop("skip_game_running_check", False) and (
+                "game_running_mode" not in data
+            ):
+                data["game_running_mode"] = "skip"
             # Merge with defaults so new keys are always present
             defaults = self._get_default_settings()
             for key, value in defaults.items():
@@ -124,7 +130,6 @@ class Settings:
             "auto_backup_games": {},
             # Advanced settings (unlocked via secret key sequence in Settings tab)
             "advanced_mode_unlocked": False,
-            "skip_game_running_check": False,
             "verbose_logging": False,
             # Debug: show Warped Face Sliders button in Appearance tab
             "debug_warped_face_sliders": False,
@@ -147,6 +152,9 @@ class Settings:
             "window_state": {},
             # Game key (see game_profiles.py) selected when the application starts
             "default_game": "elden_ring",
+            # Loads and writes while the game runs: wait, read_only or skip
+            # (ui/game_mode.py)
+            "game_running_mode": "wait",
         }
 
     def save(self):
