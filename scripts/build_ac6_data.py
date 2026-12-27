@@ -36,7 +36,7 @@ FIELDS = {
         "equip_type": (12, "h"),
         "reward_condition": (16, "i"),
     },
-    "MissionParam": {"type": (20, "b")},
+    "MissionParam": {"type": (20, "b"), "alt": (21, "B")},
     "ArenaParam": {"account": (16, "i"), "first_cash": (32, "i")},
     "AccountParam": {"name_text": (0, "i")},
     "OsReinforce": {
@@ -159,6 +159,9 @@ def build(param_dir: Path, msg_dir: Path) -> dict:
             missions[str(mid)] = {"name": mission_names[mid]}
             if row["type"] == MISSION_TRAINING:
                 missions[str(mid)]["training"] = True
+            if row["alt"]:
+                # Second version of a mission that shares its name
+                missions[str(mid)]["alt"] = True
 
     accounts = load_params(param_dir, "AccountParam")
     npc_names = fmg["NPC名"]

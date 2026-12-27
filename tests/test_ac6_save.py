@@ -186,6 +186,9 @@ def test_arena_cleared_written_sorted():
     again._find = decrypt_entry(0, encrypt_entry(entry)).find
     assert again.arena_cleared() == [100, 105, 201]
     assert len(again._find("GameDataMan/NpcArena").data) == 4 + 3 * 4
+    # OST chips count from the granted OsPoint rows, which follow the list
+    tables = again.unlock_tables()
+    assert tables[7] == [100, 105, 201] and {100, 105, 201} <= set(tables[3])
 
     from er_save_manager.games.AC6 import catalog
 

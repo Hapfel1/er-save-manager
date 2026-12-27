@@ -658,7 +658,9 @@ class PendingBar(ctk.CTkFrame):
                     if page.show:
                         page.show()
                     CTkMessageBox.showerror(
-                        "Invalid Value", f"{page.name}:\n{exc}", parent=self
+                        "Invalid Value",
+                        f"{page.name}:\n{exc}",
+                        parent=self.winfo_toplevel(),
                     )
                     return False
             slot = self._get_slot()
@@ -669,7 +671,7 @@ class PendingBar(ctk.CTkFrame):
                 CTkMessageBox.showerror(
                     "Backup Failed",
                     f"Nothing was written, the backup failed:\n{exc}",
-                    parent=self,
+                    parent=self.winfo_toplevel(),
                 )
                 return False
             try:
@@ -685,7 +687,9 @@ class PendingBar(ctk.CTkFrame):
             self._show_toast(f"Changes applied{where}. Backup created.", duration=3000)
             if notes:
                 CTkMessageBox.showwarning(
-                    "Applied With Notes", "\n\n".join(notes), parent=self
+                    "Applied With Notes",
+                    "\n\n".join(notes),
+                    parent=self.winfo_toplevel(),
                 )
             return True
         finally:
@@ -703,7 +707,7 @@ class PendingBar(ctk.CTkFrame):
         if CTkMessageBox.askyesno(
             "Discard Changes",
             f"Discard these unapplied changes?\n\n{self._change_lines()}",
-            parent=self,
+            parent=self.winfo_toplevel(),
         ):
             self.discard_all()
 

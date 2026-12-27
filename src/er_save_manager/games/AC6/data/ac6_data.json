@@ -1866,7 +1866,8 @@
    "name": "Attack the Dam Complex"
   },
   "2025": {
-   "name": "Attack the Dam Complex"
+   "name": "Attack the Dam Complex",
+   "alt": true
   },
   "2030": {
    "name": "Operation Wallclimber"
@@ -1875,7 +1876,8 @@
    "name": "Attack the Watchpoint"
   },
   "2055": {
-   "name": "Attack the Watchpoint"
+   "name": "Attack the Watchpoint",
+   "alt": true
   },
   "2060": {
    "name": "Investigate BAWS Arsenal No. 2"
@@ -1947,7 +1949,8 @@
    "name": "Underground Exploration – Depth 2"
   },
   "4015": {
-   "name": "Underground Exploration – Depth 2"
+   "name": "Underground Exploration – Depth 2",
+   "alt": true
   },
   "4020": {
    "name": "Underground Exploration – Depth 3"
@@ -1956,13 +1959,15 @@
    "name": "Unknown Territory Survey"
   },
   "4026": {
-   "name": "Unknown Territory Survey"
+   "name": "Unknown Territory Survey",
+   "alt": true
   },
   "4030": {
    "name": "Reach the Coral Convergence"
   },
   "4035": {
-   "name": "Reach the Coral Convergence"
+   "name": "Reach the Coral Convergence",
+   "alt": true
   },
   "4100": {
    "name": "MIA"
@@ -1992,7 +1997,8 @@
    "name": "Survey the Uninhabited Floating City"
   },
   "5105": {
-   "name": "Survey the Uninhabited Floating City"
+   "name": "Survey the Uninhabited Floating City",
+   "alt": true
   },
   "5110": {
    "name": "Regain Control of the Xylem"

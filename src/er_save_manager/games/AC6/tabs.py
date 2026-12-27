@@ -30,6 +30,7 @@ from er_save_manager.ui.pending import (
     claim,
     var_state,
 )
+from er_save_manager.ui.tree_sort import TreeSort
 from er_save_manager.ui.utils import number_entry, patch_combo_scroll, pick_file
 from er_save_manager.validation.numbers import parse_whole
 
@@ -148,6 +149,8 @@ def _tree(parent, columns: list[tuple[str, str, int]]):
         tree.heading(key, text=label)
         tree.column(key, width=width, stretch=key == columns[1][0])
     box.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+    # _Tab.refresh sorts again after a refill
+    tree.sorter = TreeSort(tree, {key: label for key, label, _w in columns})
     return tree
 
 
@@ -160,6 +163,20 @@ def _combo(parent, values: list[str], width: int = 160) -> ctk.CTkComboBox:
 
 class _Tab:
     SHOWS_CHIPS = False
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        refresh = cls.__dict__.get("refresh")
+        if refresh is None:
+            return
+
+        def sorted_refresh(self) -> None:
+            refresh(self)
+            sorter = getattr(getattr(self, "tree", None), "sorter", None)
+            if sorter is not None:
+                sorter.apply()
+
+        cls.refresh = sorted_refresh
 
     def __init__(self, parent, ctx: AC6Context, top: str, sub: str) -> None:
         self.parent = parent
@@ -402,6 +419,10 @@ class MissionsTab(_Tab):
         ds.button(
             bar, "Mark Cleared", self._mark_cleared, primary=False, width=120
         ).pack(side="left", padx=8)
+        self.search = tk.StringVar()
+        self.search.trace_add("write", lambda *_: self.refresh())
+        ctk.CTkEntry(bar, textvariable=self.search, width=200).pack(side="right")
+        ctk.CTkLabel(bar, text="Search:").pack(side="right", padx=(12, 6))
         self.tree = _tree(
             outer,
             [
@@ -423,7 +444,9 @@ class MissionsTab(_Tab):
         )
 
     def _name(self, mid: int) -> str:
-        return catalog.missions().get(mid, {}).get("name", f"Mission {mid}")
+        info = catalog.missions().get(mid, {})
+        name = info.get("name", f"Mission {mid}")
+        return f"{name} (alternate)" if info.get("alt") else name
 
     @staticmethod
     def _saved(save: AC6Save) -> dict[int, int]:
@@ -444,7 +467,10 @@ class MissionsTab(_Tab):
         self.staged.sync(save, self._saved(save) if save else {})
         if save is None:
             return
+        query = self.search.get().strip().lower()
         for mid, rank in self._saved(save).items():
+            if query and query not in self._name(mid).lower() and query != str(mid):
+                continue
             self.tree.insert(
                 "",
                 "end",
@@ -469,6 +495,8 @@ class MissionsTab(_Tab):
         saved = self._saved(save)
         for mid in mission_ids:
             self.staged.stage(mid, rank, saved[mid])
+            if not self.tree.exists(str(mid)):
+                continue
             self.tree.item(
                 str(mid), values=(mid, self._name(mid), *self._cells(mid, saved[mid]))
             )
@@ -1572,10 +1600,12 @@ class ArenaTab(_Tab):
 
         cash = self._first_cash(save)
         flags = sorted(self.unlocks.rows)
+        offered = self._unlocked_fights()
 
         def commit() -> None:
             for flag in flags:
                 save.set_flag(flag, True)
+            save.offer_arena(offered)
             save.set_arena_cleared(won)
             if cash:
                 # Added after Stats, so it applies to a staged COAM value too

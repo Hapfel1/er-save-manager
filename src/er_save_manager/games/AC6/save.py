@@ -30,6 +30,10 @@ NO_RANK = 0xFF
 _MISSION = struct.Struct("<IB")
 _TOKEN = struct.Struct("<IB")
 COMBAT_LOG_COLLECTED = 2
+# Unlock section table indices: offered arena fights (UnlockParam_NpAcArena)
+# and granted OST chips (UnlockParam_OsPoint, the won fights)
+UNLOCK_ARENA = 3
+UNLOCK_OS_POINT = 7
 
 
 class AC6Save:
@@ -116,13 +120,44 @@ class AC6Save:
         return list(struct.unpack_from(f"<{n}I", data, 4))
 
     def set_arena_cleared(self, arena_ids) -> None:
-        """Write the won fights as the game stores them: u32 count, then the
-        arena ids ascending. OST chips and arena unlocks of parts follow
-        from this list."""
+        """Write the won fights: u32 count, then the arena ids ascending.
+        The granted OST chip rows (UnlockParam_OsPoint, one per won fight)
+        follow the list, and a won fight counts as offered."""
         ids = sorted(set(arena_ids))
         sec = self._find("GameDataMan/NpcArena")
         sec.data = bytearray(struct.pack(f"<I{len(ids)}I", len(ids), *ids))
+        tables = self.unlock_tables()
+        tables[UNLOCK_OS_POINT] = ids
+        tables[UNLOCK_ARENA] = sorted({*tables[UNLOCK_ARENA], *ids})
+        self._set_unlock_tables(tables)
         self._changed()
+
+    def offer_arena(self, arena_ids) -> None:
+        """Record fights as offered (UnlockParam_NpAcArena rows)."""
+        tables = self.unlock_tables()
+        tables[UNLOCK_ARENA] = sorted({*tables[UNLOCK_ARENA], *arena_ids})
+        self._set_unlock_tables(tables)
+        self._changed()
+
+    def unlock_tables(self) -> list[list[int]]:
+        """Granted UnlockParam rows, one id list per unlock table: u32 table
+        count, then per table u32 count and the row ids."""
+        data = self._find("GameDataMan/Unlock").data
+        (count,) = struct.unpack_from("<I", data, 0)
+        tables, pos = [], 4
+        for _ in range(count):
+            (n,) = struct.unpack_from("<I", data, pos)
+            tables.append(list(struct.unpack_from(f"<{n}I", data, pos + 4)))
+            pos += 4 + 4 * n
+        if pos != len(data) or count <= UNLOCK_OS_POINT:
+            raise ContainerError("Unlock section does not match its tables")
+        return tables
+
+    def _set_unlock_tables(self, tables: list[list[int]]) -> None:
+        out = struct.pack("<I", len(tables))
+        for ids in tables:
+            out += struct.pack(f"<I{len(ids)}I", len(ids), *ids)
+        self._find("GameDataMan/Unlock").data = bytearray(out)
 
     def combat_logs(self) -> dict[int, int]:
         data = self._find("GameDataMan/PartsToken").data
