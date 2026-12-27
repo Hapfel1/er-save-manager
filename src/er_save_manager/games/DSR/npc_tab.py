@@ -37,6 +37,7 @@ from er_save_manager.ui.pending import (
 )
 from er_save_manager.ui.toast import notify
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import game_blocks_write
 
 
@@ -233,6 +234,7 @@ class DSRNPCTab:
         for col, text, width, anchor in cols:
             tree.heading(col, text=text)
             tree.column(col, width=width, anchor=anchor, stretch=col == "name")
+        sortable(tree)
         for text, kill in actions:
             ctk.CTkButton(
                 row,
@@ -286,6 +288,7 @@ class DSRNPCTab:
         self._states_tree.column("label", width=260, minwidth=140)
         self._states_tree.column("state", width=60, minwidth=50, anchor="center")
         self._states_tree.bind("<<TreeviewSelect>>", self._on_states_select)
+        sortable(self._states_tree)
 
         ctk.CTkButton(
             btn_row, text="Toggle Selected", command=self._toggle_state, width=140
@@ -313,6 +316,7 @@ class DSRNPCTab:
                     values=(fid, flag_entry["label"], self._flag_text(char, fid)),
                 )
                 self._states_iid_map[iid] = (fid, flag_entry)
+        self._states_tree.sorter.apply()
         self._states_sel_label.configure(text="")
 
     def _on_states_select(self, _event=None) -> None:

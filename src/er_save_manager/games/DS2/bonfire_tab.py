@@ -21,6 +21,7 @@ from er_save_manager.games.DS2.staged import StagedPanel, marked
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.pending import Change, StageError
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import raise_existing_window
 
 
@@ -159,6 +160,7 @@ class DS2BonfirePanel(StagedPanel):
         box.pack(fill="both", expand=True, padx=10, pady=(0, 6))
         add_tooltip(self._tree, MULTI_SELECT_TIP)
         self._tree.bind("<<TreeviewSelect>>", lambda _e: self._on_selection())
+        sortable(self._tree)
 
         self._ids: list[int] = []
         # Saved states, and the shown ones with staged changes over them
@@ -181,6 +183,7 @@ class DS2BonfirePanel(StagedPanel):
         self._sync_staged()
         self._load_rows()
         self._render()
+        self._tree.sorter.apply()
 
     def _load_rows(self) -> None:
         self._tree.delete(*self._tree.get_children())
@@ -213,8 +216,8 @@ class DS2BonfirePanel(StagedPanel):
             and not (here and i == self._saved_rest)
         }
         self._ids = list(self._saved_lit)
-        for _bonfire_id in self._ids:
-            self._tree.insert("", "end", values=("", "", "", ""))
+        for index in range(len(self._ids)):
+            self._tree.insert("", "end", iid=str(index), values=("", "", "", ""))
 
         # A slot with no character yet has nothing to travel from.
         self._has_character = (
@@ -243,11 +246,9 @@ class DS2BonfirePanel(StagedPanel):
             )
             if self._staged_teleport is not None:
                 rest_rows.add(self._staged_teleport)
-            for row, bonfire_id in zip(
-                self._tree.get_children(), self._ids, strict=True
-            ):
+            for index, bonfire_id in enumerate(self._ids):
                 self._tree.item(
-                    row,
+                    str(index),
                     values=(
                         BONFIRES[bonfire_id],
                         _map_text(self._bonfire_maps.get(bonfire_id)),
@@ -280,7 +281,7 @@ class DS2BonfirePanel(StagedPanel):
         self._visual_win = VisualBonfireBrowser(self.parent, self)
 
     def _selected_ids(self) -> list[int]:
-        return [self._ids[self._tree.index(row)] for row in self._tree.selection()]
+        return [self._ids[int(row)] for row in self._tree.selection()]
 
     def intensity_choices(self) -> list[str]:
         """Intensities a bonfire can have in the loaded character's cycle."""

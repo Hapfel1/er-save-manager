@@ -22,6 +22,7 @@ from er_save_manager.ui.pending import (
     write_failed,
 )
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import game_blocks_write
 
 
@@ -89,6 +90,12 @@ class DS2NpcPanel(StagedPanel):
         ctk.CTkButton(
             header, text="Quest Progress", width=130, command=self._open_quests
         ).pack(side="right")
+        # No textvariable: CTkEntry shows no placeholder while one is set
+        self._search = ctk.CTkEntry(header, placeholder_text="Search names", width=200)
+        self._search.pack(side="right", padx=(0, 12))
+        self._search_text = ""
+        for event in ("<KeyRelease>", "<<Paste>>", "<<Cut>>", "<FocusOut>"):
+            self._search.bind(event, self._on_search, add="+")
 
         buttons = ctk.CTkFrame(self.parent, fg_color="transparent")
         buttons.pack(side="bottom", fill="x", padx=10, pady=(6, 10))
@@ -128,10 +135,21 @@ class DS2NpcPanel(StagedPanel):
         box.pack(fill="both", expand=True, padx=10, pady=(0, 6))
         add_tooltip(self._tree, MULTI_SELECT_TIP)
         self._tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
+        sortable(self._tree)
 
         self._states: list[NpcState] = []
         self._has_character = False
         self.refresh()
+
+    def _on_search(self, _event=None) -> None:
+        # after_idle: a paste event fires before the text lands in the entry
+        def check() -> None:
+            text = self._search.get()
+            if text != self._search_text:
+                self._search_text = text
+                self.refresh()
+
+        self._search.after_idle(check)
 
     def refresh(self) -> None:
         save = self._sync_staged()
@@ -146,14 +164,19 @@ class DS2NpcPanel(StagedPanel):
             return
 
         self._states = npcs.states()
-        for state in self._states:
-            self._tree.insert("", "end", values=(state.entry.name, ""))
+        query = self._search_text.strip().lower()
+        for index, state in enumerate(self._states):
+            if query in state.entry.name.lower():
+                self._tree.insert(
+                    "", "end", iid=str(index), values=(state.entry.name, "")
+                )
         slot = self.get_slot_index()
         self._has_character = (
             save.slot_state(slot) is SlotState.CHARACTER
             and save.slot_lock_reason(slot) is None
         )
         self._render()
+        self._tree.sorter.apply()
 
     def _shown(self, state: NpcState) -> tuple[bool, bool]:
         """(dead, hostile) with the staged action applied."""
@@ -165,9 +188,11 @@ class DS2NpcPanel(StagedPanel):
         return state.dead, state.hostile
 
     def _render(self) -> None:
-        for row, state in zip(self._tree.get_children(), self._states, strict=True):
+        for index, state in enumerate(self._states):
+            if not self._tree.exists(str(index)):
+                continue
             self._tree.set(
-                row,
+                str(index),
                 "state",
                 marked(
                     _state_text(*self._shown(state)),
@@ -179,7 +204,7 @@ class DS2NpcPanel(StagedPanel):
         self._update_buttons()
 
     def _selected(self) -> list[NpcState]:
-        return [self._states[self._tree.index(row)] for row in self._tree.selection()]
+        return [self._states[int(row)] for row in self._tree.selection()]
 
     def _update_buttons(self) -> None:
         """Enable each button only when it would change something."""

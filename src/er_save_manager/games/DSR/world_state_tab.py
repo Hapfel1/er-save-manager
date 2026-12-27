@@ -30,6 +30,7 @@ from er_save_manager.ui.pending import (
 )
 from er_save_manager.ui.toast import notify
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import bind_mousewheel, patch_combo_scroll
 
 _NOT_VISITED = (
@@ -132,6 +133,7 @@ class DSRWorldStateTab:
                 "", "end", iid=str(i), values=(bonfire["name"], bonfire["map"], "--")
             )
         self._bonfire_tree.bind("<Double-1>", self._on_bonfire_double_click)
+        sortable(self._bonfire_tree)
         actions = ctk.CTkFrame(bonfire_card, fg_color="transparent")
         actions.pack(fill="x", padx=14, pady=(0, 6))
         for text, rows, lit in (

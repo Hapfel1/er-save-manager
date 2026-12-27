@@ -12,6 +12,7 @@ from er_save_manager.editors.blood_messages import BloodMessage, BloodMessageEdi
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import TreeSort
 from er_save_manager.ui.utils import (
     center_window,
     force_render_dialog,
@@ -128,6 +129,13 @@ class MessageManagerDialog:
         for col, (title, width, stretch) in cols.items():
             self.tree.heading(col, text=title)
             self.tree.column(col, width=width, anchor="w", stretch=stretch)
+        # The columns differ per view; the sort column carries over when the
+        # other view has it
+        previous = getattr(self, "_sorter", None)
+        self._sorter = TreeSort(self.tree, {c: t for c, (t, _w, _s) in cols.items()})
+        if previous is not None and previous.column in cols:
+            self._sorter.column = previous.column
+            self._sorter.ascending = previous.ascending
 
         for i, msg in enumerate(self.messages):
             if msg.is_own != own_view:
@@ -135,6 +143,7 @@ class MessageManagerDialog:
             values = [msg.text, msg.gesture_name, msg.map_name]
             values.append(("Yes" if msg.protected else "") if own_view else msg.author)
             self.tree.insert("", "end", iid=str(i), values=values)
+        self._sorter.apply()
 
         if problems:
             info = "Message data cannot be read: " + "; ".join(problems)

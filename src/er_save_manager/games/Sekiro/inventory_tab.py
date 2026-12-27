@@ -31,6 +31,7 @@ from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import commit_edit, edit_allowed
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import (
     number_entry,
     patch_combo_scroll,
@@ -192,9 +193,11 @@ class SekiroInventoryTab:
         ).pack(side="left", padx=(0, 6))
         self.spawn_search_var = tk.StringVar()
         self.spawn_search_var.trace_add("write", lambda *_: self._refresh_spawn_tree())
-        ctk.CTkEntry(
-            frow, textvariable=self.spawn_search_var, placeholder_text="Search..."
-        ).pack(side="left", fill="x", expand=True)
+        # A CTkEntry with a textvariable shows no placeholder, hence the label
+        ctk.CTkLabel(frow, text="Search:").pack(side="left", padx=(0, 6))
+        ctk.CTkEntry(frow, textvariable=self.spawn_search_var).pack(
+            side="left", fill="x", expand=True
+        )
 
         box, self._spawn_tree = ds.themed_tree(
             left,
@@ -248,9 +251,10 @@ class SekiroInventoryTab:
         self._inv_search_var.trace_add(
             "write", lambda *_: self._refresh_inventory_tree()
         )
-        ctk.CTkEntry(
-            frow, textvariable=self._inv_search_var, placeholder_text="Filter..."
-        ).pack(side="left", fill="x", expand=True, padx=(0, 6))
+        ctk.CTkLabel(frow, text="Search:").pack(side="left", padx=(0, 6))
+        ctk.CTkEntry(frow, textvariable=self._inv_search_var).pack(
+            side="left", fill="x", expand=True, padx=(0, 6)
+        )
         self._inv_cat_var = tk.StringVar(value=_ALL)
         self._combo(
             frow,
@@ -288,6 +292,7 @@ class SekiroInventoryTab:
             )
         box.grid(row=2, column=0, sticky="nsew", padx=8, pady=(0, 4))
         self._inv_tree.bind("<<TreeviewSelect>>", self._on_inv_select)
+        sortable(self._inv_tree)
         add_tooltip(self._inv_tree, MULTI_SELECT_TIP)
 
         edits = ctk.CTkFrame(right, fg_color="transparent")
@@ -422,6 +427,7 @@ class SekiroInventoryTab:
                 image=self.row_icon(icon_id) or "",
                 values=(name, label, qty, loc),
             )
+        tree.sorter.apply()
 
     def _refresh_spawn_tree(self) -> None:
         if not hasattr(self, "_spawn_tree"):

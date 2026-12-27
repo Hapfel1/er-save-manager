@@ -23,6 +23,7 @@ from er_save_manager.games.DS2.staged import StagedPanel, marked
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.pending import Change, StageError
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.validation.numbers import parse_whole
 
 # What a staged boss is compared by: defeats, gone from arena, status, problem
@@ -187,6 +188,7 @@ class DS2BossPanel(StagedPanel):
         box.pack(fill="both", expand=True, padx=10, pady=(0, 6))
         add_tooltip(self._tree, MULTI_SELECT_TIP)
         self._tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
+        sortable(self._tree)
 
         self._states: list[BossState] = []
         self._has_character = False
@@ -206,8 +208,8 @@ class DS2BossPanel(StagedPanel):
             return
 
         self._saved = _by_row(bosses)
-        for _state in self._saved.values():
-            self._tree.insert("", "end", values=("", "", "", ""))
+        for index in range(len(self._saved)):
+            self._tree.insert("", "end", iid=str(index), values=("", "", "", ""))
         slot = self.get_slot_index()
         self._has_character = (
             save.slot_state(slot) is SlotState.CHARACTER
@@ -215,6 +217,7 @@ class DS2BossPanel(StagedPanel):
         )
         self._states = self._preview()
         self._render()
+        self._tree.sorter.apply()
 
     def _preview(self, op: Callable[[BossStates], object] | None = None):
         """Boss states with the staged changes and then op applied, worked
@@ -237,7 +240,7 @@ class DS2BossPanel(StagedPanel):
         for state in self._states:
             if not state.defeats:
                 undefeated.setdefault(state.fight.bonfire_id, []).append(state.name)
-        for row, state in zip(self._tree.get_children(), self._states, strict=True):
+        for index, state in enumerate(self._states):
             bonfire = BONFIRES.get(state.fight.bonfire_id, "")
             missing = [
                 name
@@ -247,7 +250,7 @@ class DS2BossPanel(StagedPanel):
             if bonfire and missing and state.defeats:
                 bonfire += f" (needs {', '.join(missing)})"
             self._tree.item(
-                row,
+                str(index),
                 values=(
                     state.name,
                     marked(_state_text(state), state.fight.row_id in self._staged),
@@ -264,7 +267,7 @@ class DS2BossPanel(StagedPanel):
         self._update_buttons()
 
     def _selected(self) -> list[BossState]:
-        return [self._states[self._tree.index(row)] for row in self._tree.selection()]
+        return [self._states[int(row)] for row in self._tree.selection()]
 
     def _update_buttons(self) -> None:
         """Enable each button only when it would change something."""

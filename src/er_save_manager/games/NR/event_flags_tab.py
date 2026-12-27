@@ -15,6 +15,7 @@ from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui import palette
 from er_save_manager.ui.flag_range import StagedFlagRange
 from er_save_manager.ui.pending import PendingPage, StageError, claim
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import patch_combo_scroll
 from er_save_manager.validation.numbers import parse_whole
 
@@ -169,6 +170,7 @@ class NREventFlagsTab:
             self._tree.heading(key, text=heading)
             self._tree.column(key, width=width, anchor=anchor, stretch=key == "name")
         frame.pack(fill="both", expand=True, padx=10, pady=(0, 6))
+        sortable(self._tree)
         self._tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
         self._tree.bind("<Double-1>", self._on_double_click)
         # Other tabs write the save directly; Apply All writes staged flags
@@ -276,6 +278,7 @@ class NREventFlagsTab:
                 iid=str(flag),
                 values=(info.name, flag, info.category, self._row_state(char, flag)),
             )
+        tree.sorter.apply()
         self._count_label.configure(text=f"{len(self._rows)} flags")
         self._update_buttons()
         self._update_id()
