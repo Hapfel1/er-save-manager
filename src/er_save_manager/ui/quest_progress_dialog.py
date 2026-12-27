@@ -12,6 +12,7 @@ import customtkinter as ctk
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui import palette
 from er_save_manager.ui.messagebox import CTkMessageBox
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import bind_mousewheel
 
 # Step rows built before the dialog shows a quest; the rest follow in idle
@@ -138,6 +139,7 @@ class QuestProgressDialog:
         npc_tree.column("npc", width=170, anchor="w")
         npc_tree.column("steps", width=60, anchor="e", stretch=False)
         npc_tree.tag_configure("done", foreground=palette.pick(palette.GREEN_TEXT))
+        sortable(npc_tree)
         npc_box.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
 
         # ---- Steps panel (right panel) ----
@@ -449,6 +451,7 @@ class QuestProgressDialog:
                     values=(npc_name, f"{done}/{total}"),
                     tags=("done",) if total and done == total else (),
                 )
+            npc_tree.sorter.apply()
             active = selected_npc.get()
             if npc_tree.exists(active):
                 npc_tree.selection_set(active)

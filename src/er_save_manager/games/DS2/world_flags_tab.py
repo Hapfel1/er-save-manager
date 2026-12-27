@@ -34,6 +34,7 @@ from er_save_manager.ui.flag_range import StagedFlagRange
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import Change, StageError
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import patch_combo_scroll
 from er_save_manager.validation.numbers import parse_whole
 
@@ -98,6 +99,27 @@ class _Page(StagedPanel):
             return True
         return map_id is not None and area_name(map_id) == picked
 
+    def _search_box(self, header: ctk.CTkFrame) -> None:
+        # No textvariable: CTkEntry shows no placeholder while one is set
+        self._search = ctk.CTkEntry(header, placeholder_text="Search names", width=200)
+        self._search.pack(side="right", padx=(0, 12))
+        self._search_text = ""
+        for event in ("<KeyRelease>", "<<Paste>>", "<<Cut>>", "<FocusOut>"):
+            self._search.bind(event, self._on_search, add="+")
+
+    def _on_search(self, _event=None) -> None:
+        # after_idle: a paste event fires before the text lands in the entry
+        def check() -> None:
+            text = self._search.get()
+            if text != self._search_text:
+                self._search_text = text
+                self.refresh()
+
+        self._search.after_idle(check)
+
+    def _search_matches(self, text: str) -> bool:
+        return self._search_text.strip().lower() in text.lower()
+
     def _note(self, text: str) -> None:
         ctk.CTkLabel(
             self.parent,
@@ -122,6 +144,7 @@ class _Page(StagedPanel):
         box.pack(fill="both", expand=True, padx=10, pady=(0, 6))
         add_tooltip(tree, MULTI_SELECT_TIP)
         tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
+        sortable(tree)
         return tree
 
     def _button(self, row, text: str, command, first: bool = False):
@@ -154,9 +177,11 @@ class DS2DoorsPanel(_Page):
     page_name = "Doors"
 
     def setup_ui(self) -> None:
+        header = self._header()
         self._area_filter(
-            self._header(), "Lists only the areas that have doors this page can open."
+            header, "Lists only the areas that have doors this page can open."
         )
+        self._search_box(header)
         buttons = ctk.CTkFrame(self.parent, fg_color="transparent")
         buttons.pack(side="bottom", fill="x", padx=10, pady=(6, 10))
         self._open_button = self._button(
@@ -201,12 +226,14 @@ class DS2DoorsPanel(_Page):
         present = [d for d, s in self._statuses.items() if s is not DoorStatus.MISSING]
         self._set_areas(list(dict.fromkeys(area_name(d.map_id) for d in present)))
         for door in present:
-            if not self._area_matches(door.map_id):
+            if not self._area_matches(door.map_id) or not self._search_matches(
+                f"{door.label} {door.near or ''}"
+            ):
                 continue
-            self._rows.append(door)
             tree.insert(
                 "",
                 "end",
+                iid=str(len(self._rows)),
                 values=(
                     area_name(door.map_id),
                     door.label,
@@ -214,9 +241,11 @@ class DS2DoorsPanel(_Page):
                     self._state_text(door),
                 ),
             )
+            self._rows.append(door)
         self._present = present
         self._update_summary()
         self._update_buttons()
+        tree.sorter.apply()
 
     def _shown(self, door: Door) -> DoorStatus:
         if door in self._staged:
@@ -232,7 +261,7 @@ class DS2DoorsPanel(_Page):
 
     def _selected(self) -> list[Door]:
         tree = self._tree_widget
-        return [self._rows[tree.index(row)] for row in tree.selection()]
+        return [self._rows[int(row)] for row in tree.selection()]
 
     def _update_buttons(self) -> None:
         picked = [d for d in self._selected() if d in self._statuses]
@@ -263,8 +292,8 @@ class DS2DoorsPanel(_Page):
             acted[door] = opened
         self._claim(acted)
         tree = self._tree_widget
-        for row, door in zip(tree.get_children(), self._rows, strict=True):
-            tree.set(row, "state", self._state_text(door))
+        for index, door in enumerate(self._rows):
+            tree.set(str(index), "state", self._state_text(door))
         self._update_summary()
         self._update_buttons()
 
@@ -313,12 +342,14 @@ class DS2ItemsPanel(_Page):
 
     def setup_ui(self) -> None:
         self._items = build_item_db()
+        header = self._header()
         self._area_filter(
-            self._header(),
+            header,
             "Areas appear here once the character has entered them. The game "
             "records an area's pickups on the first visit; lighting its "
             "bonfires in an editor does not count.",
         )
+        self._search_box(header)
         buttons = ctk.CTkFrame(self.parent, fg_color="transparent")
         buttons.pack(side="bottom", fill="x", padx=10, pady=(6, 10))
         self._respawn_button = self._button(
@@ -376,16 +407,18 @@ class DS2ItemsPanel(_Page):
         self._keys = {t.instance_id for t in treasures if self._has_key_item(save, t)}
         self._set_areas(list(dict.fromkeys(area_name(t.map_id) for t in treasures)))
         for treasure in treasures:
-            if not self._area_matches(treasure.map_id):
+            if not self._area_matches(treasure.map_id) or not self._search_matches(
+                ", ".join(self._names[treasure.instance_id])
+            ):
                 continue
             chest = objects.object_state(treasure.instance_id) in (
                 CHEST_CLOSED_STATE,
                 CHEST_OPEN_STATE,
             )
-            self._rows.append(treasure)
             tree.insert(
                 "",
                 "end",
+                iid=str(len(self._rows)),
                 values=(
                     area_name(treasure.map_id),
                     ", ".join(self._names[treasure.instance_id]),
@@ -393,8 +426,10 @@ class DS2ItemsPanel(_Page):
                     self._state_text(treasure),
                 ),
             )
+            self._rows.append(treasure)
         self._update_summary()
         self._update_buttons()
+        tree.sorter.apply()
 
     def _taken(self, treasure: Treasure) -> bool:
         """Taken and not staged to respawn."""
@@ -411,7 +446,7 @@ class DS2ItemsPanel(_Page):
 
     def _selected(self) -> list[Treasure]:
         tree = self._tree_widget
-        return [self._rows[tree.index(row)] for row in tree.selection()]
+        return [self._rows[int(row)] for row in tree.selection()]
 
     def _update_buttons(self) -> None:
         self._enable(
@@ -438,8 +473,8 @@ class DS2ItemsPanel(_Page):
             self._staged[treasure.instance_id] = True
         self._claim(dict.fromkeys((t.instance_id for t in treasures), True))
         tree = self._tree_widget
-        for row, treasure in zip(tree.get_children(), self._rows, strict=True):
-            tree.set(row, "state", self._state_text(treasure))
+        for index, treasure in enumerate(self._rows):
+            tree.set(str(index), "state", self._state_text(treasure))
         self._update_summary()
         self._update_buttons()
 
@@ -501,12 +536,7 @@ class DS2FlagsPanel(_Page):
             "more than one area show under All areas. Any other flag can be "
             "read and changed with the flag id field.",
         )
-        # No textvariable: CTkEntry shows no placeholder while one is set
-        self._search = ctk.CTkEntry(header, placeholder_text="Search names", width=200)
-        self._search.pack(side="right", padx=(0, 12))
-        self._search_text = ""
-        for event in ("<KeyRelease>", "<<Paste>>", "<<Cut>>", "<FocusOut>"):
-            self._search.bind(event, self._on_search, add="+")
+        self._search_box(header)
 
         filters = ctk.CTkFrame(self.parent, fg_color="transparent")
         filters.pack(fill="x", padx=10, pady=(0, 6))
@@ -590,16 +620,6 @@ class DS2FlagsPanel(_Page):
         self._rows: list[int] = []
         self.refresh()
 
-    def _on_search(self, _event=None) -> None:
-        # after_idle: a paste event fires before the text lands in the entry
-        def check() -> None:
-            text = self._search.get()
-            if text != self._search_text:
-                self._search_text = text
-                self.refresh()
-
-        self._search.after_idle(check)
-
     def _flags(self):
         save: DS2Save | None = self.get_save()
         return save.event_flags(self.get_slot_index()) if save is not None else None
@@ -630,17 +650,16 @@ class DS2FlagsPanel(_Page):
                 )
             )
         )
-        query = self._search_text.strip().lower()
         for flag in stored:
             info = self._infos[flag]
             map_id = info.map_id
             label = info.label
-            if not self._area_matches(map_id) or query not in label.lower():
+            if not self._area_matches(map_id) or not self._search_matches(label):
                 continue
-            self._rows.append(flag)
             tree.insert(
                 "",
                 "end",
+                iid=str(len(self._rows)),
                 values=(
                     flag,
                     area_name(map_id) if map_id is not None else "Global",
@@ -649,6 +668,8 @@ class DS2FlagsPanel(_Page):
                     self._state_text(flags, flag),
                 ),
             )
+            self._rows.append(flag)
+        tree.sorter.apply()
         self._summary_label.configure(text=f"{len(self._rows)} named flags")
         self._update_buttons()
         self._update_id()
@@ -666,7 +687,7 @@ class DS2FlagsPanel(_Page):
 
     def _selected(self) -> list[int]:
         tree = self._tree_widget
-        return [self._rows[tree.index(row)] for row in tree.selection()]
+        return [self._rows[int(row)] for row in tree.selection()]
 
     def _shown(self, flags, flag: int) -> bool:
         state = self._staged.get(flag)
@@ -736,8 +757,8 @@ class DS2FlagsPanel(_Page):
                 self._staged[flag] = value
         self._claim(dict.fromkeys(ids, value))
         tree = self._tree_widget
-        for row, flag in zip(tree.get_children(), self._rows, strict=True):
-            tree.set(row, "state", self._state_text(flags, flag))
+        for index, flag in enumerate(self._rows):
+            tree.set(str(index), "state", self._state_text(flags, flag))
         self._update_buttons()
         self._update_id()
 
