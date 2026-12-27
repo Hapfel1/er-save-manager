@@ -19,6 +19,7 @@ from er_save_manager.data.item_database import (
 from er_save_manager.data.legendary_items import trophy_progress
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui import palette
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import (
     center_window,
     force_render_dialog,
@@ -120,7 +121,16 @@ def _make_tree(parent, columns: dict[str, tuple[str, int, bool]]):
         tree.column(col, width=width, anchor="w", stretch=stretch)
     tree.tag_configure("yes", foreground=palette.pick(palette.GREEN_TEXT))
     tree.tag_configure("no", foreground=palette.pick(palette.RED_TEXT))
+    sortable(tree)
     return tree
+
+
+def _search_row(tab, var: tk.StringVar) -> None:
+    # A CTkEntry with a textvariable shows no placeholder, hence the label
+    row = ctk.CTkFrame(tab, fg_color="transparent")
+    row.pack(fill=tk.X, padx=4, pady=(0, 6))
+    ctk.CTkLabel(row, text="Search:", font=ds.FONT).pack(side=tk.LEFT, padx=(0, 6))
+    ctk.CTkEntry(row, textvariable=var).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
 
 def _build_legendary_tab(tab, slot, is_convergence: bool):
@@ -132,6 +142,8 @@ def _build_legendary_tab(tab, slot, is_convergence: bool):
     ctk.CTkLabel(tab, text=summary, font=ds.FONT, anchor="w").pack(
         fill=tk.X, padx=4, pady=(4, 6)
     )
+    search_var = tk.StringVar()
+    _search_row(tab, search_var)
     tree = _make_tree(
         tab,
         {
@@ -140,18 +152,28 @@ def _build_legendary_tab(tab, slot, is_convergence: bool):
             "trophy": ("Trophy", 320, True),
         },
     )
-    for name, items in progress:
-        for item_id, counted in items:
+    rows = [
+        (counted, get_item_name(item_id, 0, is_convergence), name)
+        for name, items in progress
+        for item_id, counted in items
+    ]
+
+    def refresh():
+        tree.delete(*tree.get_children())
+        query = search_var.get().strip().lower()
+        for counted, item, trophy in rows:
+            if query and query not in item.lower() and query not in trophy.lower():
+                continue
             tree.insert(
                 "",
                 "end",
-                values=(
-                    _COUNTED if counted else _MISSING,
-                    get_item_name(item_id, 0, is_convergence),
-                    name,
-                ),
+                values=(_COUNTED if counted else _MISSING, item, trophy),
                 tags=("yes" if counted else "no",),
             )
+        tree.sorter.apply()
+
+    search_var.trace_add("write", lambda *_: refresh())
+    refresh()
 
 
 def _build_history_tab(tab, rows, acquired_count: int):
@@ -184,10 +206,7 @@ def _build_history_tab(tab, rows, acquired_count: int):
         combo.pack(side=tk.LEFT, padx=(0, 14))
         patch_combo_scroll(combo)
 
-    entry = ctk.CTkEntry(
-        tab, textvariable=search_var, placeholder_text="Search items..."
-    )
-    entry.pack(fill=tk.X, padx=4, pady=(0, 6))
+    _search_row(tab, search_var)
     search_var.trace_add("write", lambda *_: refresh())
 
     summary = ctk.CTkLabel(tab, text="", font=ds.SMALL, anchor="w")
@@ -227,6 +246,7 @@ def _build_history_tab(tab, rows, acquired_count: int):
                 tags=("yes" if got else "no",),
             )
             shown += 1
+        tree.sorter.apply()
         summary.configure(
             text=f"{have} of {total} acquired in this filter, {shown} shown. "
             f"{acquired_count} item types in the character's history."

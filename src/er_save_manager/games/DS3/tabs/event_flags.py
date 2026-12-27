@@ -292,6 +292,7 @@ class DS3EventFlagsTab:
                     self._row_state(char, flag),
                 ),
             )
+        tree.sorter.apply()
         self._count_label.configure(text=f"{len(self._rows)} flags")
         self._update_buttons()
         self._update_id()

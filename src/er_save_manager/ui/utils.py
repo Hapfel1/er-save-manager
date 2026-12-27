@@ -336,13 +336,14 @@ def fit_size_to_work_area(window, width: int, height: int, point=None):
 
 
 def _shown_parent(parent):
-    """parent, or the nearest window on screen above it. A frame on a hidden
-    tab or a withdrawn popup has no usable screen position, and a dialog
-    centered on it lands away from the main window."""
+    """The window of parent, or the nearest window on screen above it. A
+    dialog centers on the whole window, not on the frame or button bar it
+    was opened from; a frame on a hidden tab or a withdrawn popup has no
+    usable screen position."""
     while parent is not None:
         try:
             if parent.winfo_viewable():
-                return parent
+                return parent.winfo_toplevel()
             top = parent.winfo_toplevel()
             parent = top if top is not parent else top.master
         except Exception:
@@ -377,7 +378,8 @@ def center_window(
         window: Tk or CTk toplevel to position
         width: Logical width, before UI scaling
         height: Logical height, before UI scaling
-        parent: Widget to center over; centers on the primary monitor when None
+        parent: Widget whose window to center over; centers on the primary
+            monitor when None
         align_top: Align to the top of the parent's toplevel instead of
             centering vertically
     """

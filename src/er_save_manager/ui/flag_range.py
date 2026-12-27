@@ -15,6 +15,7 @@ from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui import palette
 from er_save_manager.ui.pending import Change, PendingPage, StageError, claim
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.validation.numbers import parse_whole
 
 # Most ids one range lists; a larger list takes seconds to build
@@ -144,6 +145,7 @@ class FlagRangeView:
         box.pack(fill="both", expand=True, padx=10, pady=(0, 4))
         add_tooltip(self._tree, MULTI_SELECT_TIP)
         self._tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
+        sortable(self._tree)
         self.refresh()
 
     def show_typed(self) -> None:
@@ -193,6 +195,7 @@ class FlagRangeView:
                 values=(flag, self._name(flag), self._state_text(state, staged)),
                 tags=("missing",) if state is None else (),
             )
+        tree.sorter.apply()
         stored = sum(state is not None for state in self._shown.values())
         ids = len(self._range)
         text = f"{ids:,} ids, {stored:,} stored in the save"

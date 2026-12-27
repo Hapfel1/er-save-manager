@@ -262,10 +262,9 @@ class VisualBonfireBrowser(ctk.CTkToplevel):
         """Select the same bonfires in the panel's tree and update the label
         and buttons from the panel's state."""
         panel = self._panel
-        rows = panel._tree.get_children()
         selected = self._grid.selected
         panel._tree.selection_set(
-            [rows[panel._ids.index(b)] for b in selected if b in panel._ids]
+            [str(panel._ids.index(b)) for b in selected if b in panel._ids]
         )
         panel._on_selection()
 

@@ -19,6 +19,7 @@ from er_save_manager.games.DSR.world_flags import (
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.pending import Change, StageError, claim
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import patch_combo_scroll
 
 _ALL_AREAS = "All areas"
@@ -98,6 +99,7 @@ class _FlagPage:
         box.pack(fill="both", expand=True, padx=10, pady=(0, 6))
         add_tooltip(self._tree, MULTI_SELECT_TIP)
         self._tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
+        sortable(self._tree)
 
     def _button(self, row, text: str, command, first: bool = False):
         button = ctk.CTkButton(row, text=text, command=command, height=32)
@@ -144,6 +146,7 @@ class _FlagPage:
                 "", "end", iid=str(len(self._rows)), values=self._row_values(entry)
             )
             self._rows.append(entry)
+        tree.sorter.apply()
         self._update_summary()
         self._update_buttons()
 

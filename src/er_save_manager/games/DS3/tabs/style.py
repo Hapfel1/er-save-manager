@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from er_save_manager.ui import dialog_style as ds
+from er_save_manager.ui.tree_sort import sortable
 
 
 def make_tree(parent, columns: list[tuple[str, str, int, str]], height: int = 8):
@@ -22,4 +23,5 @@ def make_tree(parent, columns: list[tuple[str, str, int, str]], height: int = 8)
     for col, heading, width, anchor in columns:
         tree.heading(col, text=heading)
         tree.column(col, width=width, anchor=anchor, stretch=col == columns[0][0])
+    sortable(tree)
     return frame, tree

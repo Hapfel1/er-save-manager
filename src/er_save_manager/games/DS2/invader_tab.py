@@ -14,6 +14,7 @@ from er_save_manager.games.DS2.world_flags import area_name
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.pending import Change, StageError
 from er_save_manager.ui.tooltip import MULTI_SELECT_TIP, add_tooltip
+from er_save_manager.ui.tree_sort import sortable
 
 
 def _state_text(killed: bool | None) -> str:
@@ -74,6 +75,7 @@ class DS2InvaderPanel(DS2NpcPanel):
         box.pack(fill="both", expand=True, padx=10, pady=(0, 6))
         add_tooltip(self._tree, MULTI_SELECT_TIP)
         self._tree.bind("<<TreeviewSelect>>", lambda _e: self._update_buttons())
+        sortable(self._tree)
 
         self._states: list[InvaderState] = []
         self._has_character = False
@@ -92,11 +94,12 @@ class DS2InvaderPanel(DS2NpcPanel):
             return
 
         self._states = npcs.invader_states()
-        for state in self._states:
+        for index, state in enumerate(self._states):
             invader = state.invader
             self._tree.insert(
                 "",
                 "end",
+                iid=str(index),
                 values=(
                     invader.name,
                     area_name(invader.map_id),
@@ -110,14 +113,15 @@ class DS2InvaderPanel(DS2NpcPanel):
             and save.slot_lock_reason(slot) is None
         )
         self._render()
+        self._tree.sorter.apply()
 
     def _killed(self, state: InvaderState) -> bool | None:
         return False if state.invader in self._staged else state.killed
 
     def _render(self) -> None:
-        for row, state in zip(self._tree.get_children(), self._states, strict=True):
+        for index, state in enumerate(self._states):
             self._tree.set(
-                row,
+                str(index),
                 "state",
                 marked(_state_text(self._killed(state)), state.invader in self._staged),
             )
