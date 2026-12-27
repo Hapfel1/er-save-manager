@@ -70,43 +70,99 @@ def steamid64_input_error(text: str, field: str) -> str | None:
 STEAM_URL_FORMATS = (
     "Supported formats:\n"
     "  https://steamcommunity.com/profiles/76561198012345678\n"
-    "  https://steamcommunity.com/id/username"
+    "  https://steamcommunity.com/id/username\n"
+    "  https://s.team/p/abcd-efgh (friend code link)"
 )
+
+# Friend codes (s.team/p/..., steamcommunity.com/user/...) spell the hex
+# digits of the account number with these letters, 0 to f, dashes ignored.
+_FRIEND_CODE_LETTERS = "bcdfghjkmnpqrtvw"
+_FRIEND_CODE = re.compile(r"^[bcdfghjkmnpqrtvw]{1,4}(?:-[bcdfghjkmnpqrtvw]{1,4})?$")
+# Custom URL names Steam accepts: letters, digits, "_" and "-"
+_VANITY = re.compile(r"^[A-Za-z0-9_-]{2,32}$")
+_PROFILE_PATH = re.compile(r"(?:^|/)(profiles|id|user|p)/([^/?#]+)", re.IGNORECASE)
+
+
+def _friend_code_steamid64(code: str) -> str | None:
+    code = code.lower()
+    if not _FRIEND_CODE.match(code):
+        return None
+    digits = code.replace("-", "")
+    account = int("".join(f"{_FRIEND_CODE_LETTERS.index(c):x}" for c in digits), 16)
+    return str(_STEAM64_MIN + account) if account else None
 
 
 def parse_steam_input(
     text: str, field: str
 ) -> tuple[str | None, str | None, str | None]:
-    """(SteamID64, vanity name, error) for a SteamID in any format or a
-    Steam profile URL. A /id/ URL gives its vanity name, which
-    fetch_vanity_steamid resolves; exactly one of the three is set."""
-    text = text.strip()
+    """(SteamID64, vanity name, error) for a SteamID in any format, a friend
+    code, a custom URL name or a Steam profile link. A vanity name needs
+    fetch_vanity_steamid; exactly one of the three is set."""
+    import urllib.parse
+
+    text = text.strip().strip("\"'<>").strip()
     if "/" not in text:
         steamid, error = to_steamid64(text, field)
-        return steamid, None, error
-    if match := re.search(r"/profiles/([^/?#]*)", text):
-        steamid = match.group(1)
-        error = steamid64_input_error(steamid, field)
-        return (None, None, error) if error else (steamid, None, None)
-    if match := re.search(r"/id/([^/?#]+)", text):
-        return None, match.group(1), None
+        if steamid:
+            return steamid, None, None
+        # A bare code without dash also reads as a custom URL name
+        if "-" in text and (steamid := _friend_code_steamid64(text)):
+            return steamid, None, None
+        if _VANITY.match(text) and not text.isdigit():
+            return None, text, None
+        return None, None, error
+
+    # A link without scheme ends up whole in path, host included.
+    path = urllib.parse.unquote(urllib.parse.urlsplit(text).path)
+    if match := _PROFILE_PATH.search(path):
+        kind, value = match.group(1).lower(), match.group(2).strip()
+        if kind == "profiles":
+            steamid, error = to_steamid64(value, field)
+            return steamid, None, error
+        if kind == "id":
+            if _VANITY.match(value):
+                return None, value, None
+            return None, None, f"{field}: {value} is not a Steam custom URL name."
+        if steamid := _friend_code_steamid64(value):
+            return steamid, None, None
+        return None, None, f"{field}: {value} is not a Steam friend code."
     return None, None, f"Could not extract SteamID from URL.\n\n{STEAM_URL_FORMATS}"
 
 
 def fetch_vanity_steamid(custom_name: str) -> str | None:
-    """SteamID64 of a vanity profile name, None when Steam has none. Runs a
-    network request; call it off the UI thread."""
-    # Steam's XML profile endpoint requires no API key and returns
-    # a <steamID64> element directly.
+    """SteamID64 of a vanity profile name, None when Steam has none. Runs
+    network requests; call it off the UI thread."""
+    import urllib.error
+    import urllib.parse
     import urllib.request
 
-    xml_url = f"https://steamcommunity.com/id/{custom_name}/?xml=1"
-    req = urllib.request.Request(xml_url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=8) as resp:
-        body = resp.read().decode("utf-8", errors="replace")
-
-    match = re.search(r"<steamID64>(\d{17})</steamID64>", body)
-    return match.group(1) if match else None
+    # The XML endpoint returns <steamID64>; the profile page embeds the
+    # same id as "steamid":"...". Steam rate limits each one separately
+    # (HTTP 429), so the page can answer while the XML endpoint is limited.
+    base = f"https://steamcommunity.com/id/{urllib.parse.quote(custom_name)}/"
+    lookups = (
+        (base + "?xml=1", r"<steamID64>(\d{17})</steamID64>"),
+        (base, r'"steamid":"(\d{17})"'),
+    )
+    rate_limited = False
+    for url, pattern in lookups:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                body = resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as e:
+            if e.code != 429:
+                raise
+            rate_limited = True
+            continue
+        if match := re.search(pattern, body):
+            return match.group(1)
+    if rate_limited:
+        raise RuntimeError(
+            "Steam is limiting profile lookups right now. Try again in a few "
+            "minutes, or enter the SteamID64 or a /profiles/ link."
+        )
+    return None
 
 
 class SteamIDPatcherTab:
