@@ -1,11 +1,11 @@
 {
 "Head of Vengarl":[
-["Summon sign in Aldia's Keep (Guardian Dragon)",null,[[102000,1]]],
-["Gave equipment",null,[[102001,1]]],
+["Summon sign in Dragon Aerie and Frozen Eleum Loyce",null,[[102000,1]]],
+["Gave equipment (Vengarl's Helm)",null,[[102001,1]]],
 ["Vengarl's body defeated",null,[[102010,1]]]
 ],
 "Grave Warden Agdayne":[
-["Gave equipment",null,[[102021,1]]],
+["Gave equipment (Darkdrift and 3 more)",null,[[102021,1]]],
 ["Summon sign in Undead Crypt",null,[[102030,1]]]
 ],
 "Emerald Herald":[
@@ -17,32 +17,32 @@
 ["Gone from Undead Crypt",null,[[102087,1]]],
 ["Gone from Aldia's Keep",null,[[102088,1]]],
 ["Gone from Throne of Want",null,[[102089,1]]],
-["Gave an item (Est Bottle)",null,[[102090,1]]],
-["Gave an item (Aldia's Keep, second)",null,[[102096,1]]]
+["Gave an item (Estus Flask)",null,[[102090,1]]],
+["Gave an item in Aldia's Keep (Aged Feather)",null,[[102096,1]]]
 ],
 "Nashandra":[
 ["Gone",null,[[102140,1]]]
 ],
 "Laddersmith Gilligan":[
-["Ladder placed",null,[[102160,1]]],
+["Ladder placed (Harvest Valley)",null,[[102160,1]]],
 ["Moved to Majula",null,[[102165,1]]],
-["Ladder placed",null,[[102170,1]]],
-["Ladder placed",null,[[102171,1]]],
-["Ladder placed",null,[[102172,1]]],
-["Gave equipment",null,[[102173,1]]]
+["Small ladder placed",null,[[102170,1]]],
+["Medium ladder placed",null,[[102171,1]]],
+["Large ladder placed",null,[[102172,1]]],
+["Gave equipment (Melu Scimitar)",null,[[102173,1]]]
 ],
 "Firekeepers":[
-["Gave equipment",null,[[102180,1]]]
+["Gave equipment (Human Effigy x6)",null,[[102180,1]]]
 ],
 "Chancellor Wellager":[
-["Gave equipment",null,[[102260,1]]]
+["Gave equipment (Royal Dirk and 4 more)",null,[[102260,1]]]
 ],
 "Milibeth":[
-["Gave equipment",null,[[102280,1]]],
+["Gave equipment (Handmaid's Ladle)",null,[[102280,1]]],
 ["Tutorial finished",null,[[102281,1]]]
 ],
 "Captain Drummond":[
-["Gave equipment",null,[[102300,1]]],
+["Gave equipment (Drangleic Helm)",null,[[102300,1]]],
 ["Taught a gesture",null,[[102301,1]]],
 ["Summon sign",null,[[102302,1]]]
 ],
@@ -50,7 +50,7 @@
 ["Gone from Black Gulch",null,[[102315,1]]],
 ["Gone from Drangleic Castle",null,[[102316,1]]],
 ["Gone from Shaded Woods",null,[[102317,1]]],
-["Gave the covenant ring",null,[[102319,1]]],
+["Gave the covenant ring (Abyss Seal)",null,[[102319,1]]],
 ["Gave equipment",null,[[102320,1]]],
 ["Joined the Pilgrims of Dark",null,[[102321,1]]],
 ["Can appear in Black Gulch",null,[[102322,1]]],
@@ -59,9 +59,9 @@
 ["Met in Black Gulch",null,[[102331,1]]],
 ["Met in Drangleic Castle",null,[[102332,1]]],
 ["Met in Shaded Woods",null,[[102333,1]]],
-["Covenant rank 1 reward",null,[[102337,1]]],
-["Covenant rank 2 reward",null,[[102338,1]]],
-["Covenant rank 3 reward",null,[[102339,1]]]
+["Covenant rank 1 reward (Resonant Soul)",null,[[102337,1]]],
+["Covenant rank 2 reward (Great Resonant Soul)",null,[[102338,1]]],
+["Covenant rank 3 reward (Climax and 4 more)",null,[[102339,1]]]
 ],
 "Lonesome Gavlan":[
 ["Moved to Harvest Valley",null,[[102340,1]]],
@@ -70,21 +70,21 @@
 ],
 "Saulden":[
 ["Gave equipment",null,[[102380,1]]],
-["Gave the covenant ring",null,[[102381,1]]],
-["Gave an item",null,[[102382,1]]],
-["Covenant rank 1 reward",null,[[102390,1]]],
-["Covenant rank 2 reward",null,[[102391,1]]],
-["Covenant rank 3 reward",null,[[102392,1]]]
+["Gave the covenant ring (Blue Seal)",null,[[102381,1]]],
+["Gave an item (Soul Vessel)",null,[[102382,1]]],
+["Covenant rank 1 reward (Bloodbite Ring)",null,[[102390,1]]],
+["Covenant rank 2 reward (Hush)",null,[[102391,1]]],
+["Covenant rank 3 reward (Blue Tearstone Ring)",null,[[102392,1]]]
 ],
 "Creighton the Wanderer":[
-["Gave an item",null,[[102400,1]]],
-["Gave equipment",null,[[102401,1]]],
+["Gave an item (Tseldora Den Key)",null,[[102400,1]]],
+["Gave equipment (Creighton's Steel Mask and 3 more)",null,[[102401,1]]],
 ["Taught a gesture",null,[[102403,1]]],
 ["Moved to Shaded Woods",null,[[102405,1]]],
 ["Moved to Brightstone Cove Tseldora",null,[[102406,1]]]
 ],
 "Benhart of Jugo":[
-["Gave equipment",null,[[102420,1]]],
+["Gave equipment (Bluemoon Greatsword and 5 more)",null,[[102420,1]]],
 ["Moved to Drangleic Castle",null,[[102421,1]]],
 ["Moved to Forest of Fallen Giants",null,[[102422,1]]],
 ["Moved to Memory of the giants",null,[[102423,1]]],
@@ -95,10 +95,10 @@
 ["Summoned as a white phantom",null,[[102436,1]]]
 ],
 "Mild-mannered Pate":[
-["Gave an item (Brightstone Cove Tseldora)",null,[[102440,1]]],
-["Gave equipment",null,[[102441,1]]],
+["Gave an item in Brightstone Cove Tseldora (Tseldora Den Key)",null,[[102440,1]]],
+["Gave equipment (Pate's Spear and 6 more)",null,[[102441,1]]],
 ["Summon sign in Forest of Fallen Giants",null,[[102442,1]]],
-["Gave an item (Forest of Fallen Giants)",null,[[102444,1]]],
+["Gave an item in Forest of Fallen Giants (White Sign Soapstone)",null,[[102444,1]]],
 ["Moved to Harvest Valley",null,[[102450,1]]],
 ["Moved to Brightstone Cove Tseldora",null,[[102451,1]]],
 ["Summoned as a white phantom",null,[[102452,1]]]
@@ -106,8 +106,8 @@
 "Cartographer Cale":[
 ["Moved to Majula",null,[[102460,1]]],
 ["Moved to Majula",null,[[102462,1]]],
-["Gave equipment",null,[[102470,1]]],
-["Gave an item",null,[[102471,1]]]
+["Gave equipment (Cale's Helm and 2 more)",null,[[102470,1]]],
+["Gave an item (House Key)",null,[[102471,1]]]
 ],
 "Lucatiel of Mirrah":[
 ["Met in Lost Bastille",null,[[102480,1]]],
@@ -124,9 +124,9 @@
 ["Can appear in No-man's Wharf",null,[[102492,1]]],
 ["Can appear in Black Gulch",null,[[102493,1]]],
 ["Can appear in Aldia's Keep",null,[[102494,1]]],
-["Gave an item (2nd encounter)",null,[[102495,1]]],
-["Met",null,[[102496,1]]],
-["Gave equipment",null,[[102497,1]]],
+["Gave an item at the 2nd encounter (Human Effigy)",null,[[102495,1]]],
+["Gave an item at the 3rd encounter (Ring of Steel Protection+1)",null,[[102496,1]]],
+["Gave equipment (Mirrah Greatsword and 4 more)",null,[[102497,1]]],
 ["Summoned as a white phantom",null,[[102498,1]]],
 ["Summon sign in Lost Bastille",null,[[102500,1]]],
 ["Summon sign in Harvest Valley",null,[[102501,1]]],
@@ -134,54 +134,54 @@
 ["Summon sign in Black Gulch",null,[[102503,1]]]
 ],
 "Bell Keeper":[
-["Gave equipment",null,[[102510,1]]],
-["Gave the covenant ring",null,[[102511,1]]],
-["Covenant rank 1 reward",null,[[102512,1]]],
-["Covenant rank 2 reward",null,[[102513,1]]],
-["Covenant rank 3 reward",null,[[102514,1]]]
+["Gave equipment (Rusted Coin x5)",null,[[102510,1]]],
+["Gave the covenant ring (Bell Keeper's Seal)",null,[[102511,1]]],
+["Covenant rank 1 reward (Titanite Slab)",null,[[102512,1]]],
+["Covenant rank 2 reward (Hidden Weapon)",null,[[102513,1]]],
+["Covenant rank 3 reward (Bell Keeper Helmet and 3 more)",null,[[102514,1]]]
 ],
 "Merchant Hag Melentia":[
-["Gave equipment",null,[[102520,1]]],
+["Gave equipment (Covetous Silver Serpent Ring+1)",null,[[102520,1]]],
 ["Moved to Majula",null,[[102521,1]]]
 ],
 "Milfanito":[
-["Gave equipment",null,[[102550,1]]],
-["Gave an item",null,[[102551,1]]],
-["Gave an item (Rescue of Prisoner Girl)",null,[[102552,1]]],
-["Gave equipment",null,[[102560,1]]],
-["Gave an item",null,[[102561,1]]],
-["Gave an item (Rescue of Prisoner Girl)",null,[[102562,1]]]
+["Gave equipment (Divine Blessing)",null,[[102550,1]]],
+["Gave an item (Smooth & Silky Stone)",null,[[102551,1]]],
+["Gave an item for the captive's rescue (Divine Blessing)",null,[[102552,1]]],
+["Gave equipment (Divine Blessing)",null,[[102560,1]]],
+["Gave an item (Petrified Something)",null,[[102561,1]]],
+["Gave an item for the captive's rescue (Fire Seed)",null,[[102562,1]]]
 ],
 "Milfanito (captive)":[
 ["Rescued",null,[[102580,1]]],
-["Gave an item",null,[[102581,1]]],
+["Gave an item (Ring of the Dead)",null,[[102581,1]]],
 ["Gone",null,[[102582,1]]]
 ],
 "Maughlin the Armourer":[
-["Gave equipment",null,[[102600,1]]]
+["Gave equipment (Helm of Aurous (variant) and 3 more)",null,[[102600,1]]]
 ],
 "Stone Trader Chloanne":[
-["Gave equipment",null,[[102620,1]]],
+["Gave equipment (Twinkling Titanite)",null,[[102620,1]]],
 ["Moved to Majula",null,[[102625,1]]]
 ],
 "Rosabeth of Melfia":[
 ["Unpetrified",null,[[102640,1]]],
 ["Moved on",null,[[102641,1]]],
-["Gave an item",null,[[102642,1]]],
+["Gave an item (Prism Stone)",null,[[102642,1]]],
 ["Moved to Majula",null,[[102650,1]]]
 ],
 "Blacksmith Lenigrast":[
 ["Door unlocked",null,[[102660,1]]],
 ["Door unlocked",null,[[102661,1]]],
-["Gave equipment",null,[[102662,1]]]
+["Gave equipment (Blacksmith's Hammer)",null,[[102662,1]]]
 ],
 "Steady Hand McDuff":[
 ["Given the Fire Seed",null,[[102680,1]]],
-["Gave equipment",null,[[102681,1]]],
+["Gave equipment (Titanite Slab)",null,[[102681,1]]],
 ["Moved on",null,[[102690,1]]]
 ],
 "Carhillion of the Fold":[
-["Gave equipment",null,[[102720,1]]],
+["Gave equipment (Northern Ritual Band+1)",null,[[102720,1]]],
 ["Gone from No-man's Wharf",null,[[102721,1]]],
 ["Moved to Majula",null,[[102722,1]]]
 ],
@@ -191,7 +191,7 @@
 ["Moved on",null,[[102742,1]]]
 ],
 "Licia of Lindeldt":[
-["Gave equipment",null,[[102760,1]]],
+["Gave equipment (Idol's Chime and 4 more)",null,[[102760,1]]],
 ["Three great souls collected",null,[[102761,1]]],
 ["Moved",null,[[102765,1]]]
 ],
@@ -200,10 +200,10 @@
 ],
 "Royal Sorcerer Navlaan":[
 ["Gave equipment",null,[[102800,1]]],
-["First request reward",null,[[102801,1]]],
-["Second request reward",null,[[102802,1]]],
-["Third request reward",null,[[102803,1]]],
-["Fourth request reward",null,[[102804,1]]],
+["First request reward (Dispelling Ring)",null,[[102801,1]]],
+["Second request reward (Simpleton's Spice)",null,[[102802,1]]],
+["Third request reward (Forbidden Sun)",null,[[102803,1]]],
+["Fourth request reward (Unleash Magic)",null,[[102804,1]]],
 ["Unsealed",null,[[102810,1]]],
 ["Summon sign in Aldia's Keep",null,[[102811,1]]]
 ],
@@ -211,18 +211,18 @@
 ["Moved to Brightstone Cove Tseldora",null,[[102841,1]]]
 ],
 "Titchy Gren":[
-["Covenant rank 1 reward",null,[[102881,1]]],
-["Covenant rank 2 reward",null,[[102882,1]]],
-["Covenant rank 3 reward",null,[[102883,1]]],
-["Gave equipment",null,[[102890,1]]]
+["Covenant rank 1 reward (Curved Twinblade)",null,[[102881,1]]],
+["Covenant rank 2 reward (Crescent Sickle)",null,[[102882,1]]],
+["Covenant rank 3 reward (Great Chaos Fireball)",null,[[102883,1]]],
+["Gave equipment (Scythe of Nahr Alma and 2 more)",null,[[102890,1]]]
 ],
 "Cromwell the Pardoner":[
-["Gave equipment",null,[[102900,1]]]
+["Gave equipment (Ring of Resistance)",null,[[102900,1]]]
 ],
 "Blue Sentinel Targray":[
-["Covenant rank 1 reward",null,[[102921,1]]],
-["Covenant rank 2 reward",null,[[102922,1]]],
-["Covenant rank 3 reward",null,[[102923,1]]],
-["Gave equipment",null,[[102930,1]]]
+["Covenant rank 1 reward (Spirit Tree Shield)",null,[[102921,1]]],
+["Covenant rank 2 reward (Wrath of the Gods)",null,[[102922,1]]],
+["Covenant rank 3 reward (Bountiful Sunlight)",null,[[102923,1]]],
+["Gave equipment (Targray's Helm and 3 more)",null,[[102930,1]]]
 ]
 }
