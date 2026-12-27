@@ -134,9 +134,9 @@ def _page(parent, hint: str) -> ctk.CTkFrame:
     """Sub-tab body with the hint line other game pages use."""
     outer = ctk.CTkFrame(parent, fg_color="transparent")
     outer.pack(fill="both", expand=True)
-    ctk.CTkLabel(outer, text=hint, font=("Inter", 11), text_color=_HINT).pack(
-        anchor="w", padx=10, pady=(4, 6)
-    )
+    ds.wrap_to_width(
+        ctk.CTkLabel(outer, text=hint, font=("Inter", 11), text_color=_HINT)
+    ).pack(fill="x", padx=10, pady=(4, 6))
     return outer
 
 
@@ -1599,6 +1599,7 @@ _FLAG_KINDS = {
     "trophy unlock": ("Trophies", "Trophy {}"),
 }
 _OTHER_FLAGS = "Other set flags"
+_UNNAMED = (_OTHER_FLAGS, "No name in the game data", "")
 _ALL_FLAGS = "All categories"
 _FLAG_PAGE = "Event flags"
 _RANGE_PAGE = "Flag range"
@@ -1615,10 +1616,12 @@ def _flag_infos() -> dict[int, tuple[str, str, str]]:
             kind, _, ref = text.partition(": ")
             cat, fmt = _FLAG_KINDS.get(kind, (kind.capitalize(), "{}"))
             if kind == "pickup" and ref.isdigit():
-                # Item lot without a name text; the id without its category bits
-                ref = f"Unnamed item {int(ref) & 0x0FFFFFFF}"
+                # Item lot of an item without a name text
+                continue
             category = category or cat
             names.append(fmt.format(ref))
+        if not names:
+            continue
         name = ", ".join(names[:3])
         if len(names) > 3:
             name += f" and {len(names) - 3} more"
@@ -1646,8 +1649,8 @@ class FlagsTab(_Tab):
         self._checked: int | None = None
         outer = _page(
             self.parent,
-            "Flags the game data names, plus set flags it does not and any flag "
-            "by id. Set and Clear change one flag alone: a pickup flag without "
+            "Flags the game data names, plus set flags it does not name (story, "
+            "garage talk and other script flags) and any flag by id. Set and Clear change one flag alone: a pickup flag without "
             "its item hides the map pickup, a shop flag stocks the shop. Changes "
             "wait for Apply All.",
         )
@@ -1758,9 +1761,9 @@ class FlagsTab(_Tab):
                 for bit in range(8) if byte else ():
                     flag = i * 8 + bit
                     if byte >> (7 - bit) & 1 and flag not in rows:
-                        rows[flag] = (_OTHER_FLAGS, "", "")
+                        rows[flag] = _UNNAMED
             for flag in self.staged:
-                rows.setdefault(flag, (_OTHER_FLAGS, "", ""))
+                rows.setdefault(flag, _UNNAMED)
         query = self.search.get().strip().lower()
         shown = 0
         for flag, (cat, name, full) in sorted(rows.items()):
