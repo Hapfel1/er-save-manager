@@ -17,23 +17,36 @@ to 0011: the entries of a PlayStation memory.dat (no header, no checksums),
 one per file.
 
   Elden Ring (Switch 2)   0-11     0-9 0x280000, 10 0x60000, 11 0x240010
+
+An Xbox save of Elden Ring holds the same entries as files named userdata0000
+to 0011, each followed by the 16-byte MD5 of its data.
+
+  Elden Ring (Xbox)       0-11     0-9 0x280010, 10 0x60010, 11 0x240020
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import struct
 from pathlib import Path
 
 PS4 = "ps4"
 SWITCH2 = "switch2"
+XBOX = "xbox"
+MD5_SIZE = 16
 
 _NAMES: dict[str, re.Pattern[str]] = {
     PS4: re.compile(r"userdata(\d{4})", re.IGNORECASE),
     SWITCH2: re.compile(r"ER_____0000_userdata(\d{4})", re.IGNORECASE),
+    XBOX: re.compile(r"userdata(\d{4})", re.IGNORECASE),
 }
-_FILE_NAME = {PS4: "userdata{:04d}", SWITCH2: "ER_____0000_userdata{:04d}"}
-_FOLDER_LABEL = {PS4: "PS4", SWITCH2: "Switch 2"}
+_FILE_NAME = {
+    PS4: "userdata{:04d}",
+    SWITCH2: "ER_____0000_userdata{:04d}",
+    XBOX: "userdata{:04d}",
+}
+_FOLDER_LABEL = {PS4: "PS4", SWITCH2: "Switch 2", XBOX: "Xbox"}
 
 ENTRY_SIZES: dict[str, tuple[int, ...]] = {
     "dark_souls_3": (0xC0000,) * 10 + (0x60000,),
@@ -45,7 +58,12 @@ SWITCH2_ENTRY_SIZES: dict[str, tuple[int, ...]] = {
     "elden_ring": (0x280000,) * 10 + (0x60000, 0x240010),
 }
 
-_SIZES = {PS4: ENTRY_SIZES, SWITCH2: SWITCH2_ENTRY_SIZES}
+XBOX_ENTRY_SIZES: dict[str, tuple[int, ...]] = {
+    game: tuple(size + MD5_SIZE for size in sizes)
+    for game, sizes in SWITCH2_ENTRY_SIZES.items()
+}
+
+_SIZES = {PS4: ENTRY_SIZES, SWITCH2: SWITCH2_ENTRY_SIZES, XBOX: XBOX_ENTRY_SIZES}
 
 
 def entry_sizes(game: str, platform: str = PS4) -> tuple[int, ...]:
@@ -88,7 +106,7 @@ def userdata_kind(path: str | Path) -> tuple[str, str] | None:
 
 
 def userdata_game(path: str | Path) -> str | None:
-    """Game key of a console userdata file (PS4 or Switch 2), or None."""
+    """Game key of a console userdata file (PS4, Switch 2 or Xbox), or None."""
     kind = userdata_kind(path)
     return kind[0] if kind else None
 
@@ -99,14 +117,24 @@ def is_ps_userdata(path: str | Path, game: str | None = None) -> bool:
     return kind is not None and kind[1] == PS4 and (game is None or kind[0] == game)
 
 
-def is_switch2_userdata(path: str | Path) -> bool:
-    """True for a file of an Elden Ring Switch 2 save."""
+def er_folder_platform(path: str | Path) -> str | None:
+    """SWITCH2 or XBOX for a file of an Elden Ring save folder, or None."""
     kind = userdata_kind(path)
-    return kind is not None and kind[1] == SWITCH2
+    return kind[1] if kind and kind[1] in (SWITCH2, XBOX) else None
+
+
+def unpack_entry(data: bytes, platform: str) -> bytes:
+    """The entry held by a file of platform, without the Xbox MD5."""
+    return data[:-MD5_SIZE] if platform == XBOX else data
+
+
+def pack_entry(entry: bytes, platform: str) -> bytes:
+    """File content for an entry on platform."""
+    return entry + hashlib.md5(entry).digest() if platform == XBOX else entry
 
 
 def is_userdata_file(path: str | Path) -> bool:
-    """True for any console userdata file (PS4 or Switch 2)."""
+    """True for any console userdata file (PS4, Switch 2 or Xbox)."""
     return userdata_kind(path) is not None
 
 

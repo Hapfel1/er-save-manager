@@ -10,7 +10,8 @@ A PlayStation or Switch 2 save holds the same character data in another
 container: memory.dat (Elden Ring, Nightreign), a PS4 userdata folder (Dark
 Souls III, Remastered, II) or a Switch 2 userdata folder (Elden Ring). A copy
 to another platform goes into a chosen folder and is rebuilt in that
-platform's layout. Consoles run the unmodded game. Where a new save of the
+platform's layout. An Xbox userdata folder (Elden Ring) is a source only.
+Consoles run the unmodded game. Where a new save of the
 target platform cannot be built from the source (DS3 PS4 -> PC, DSR PC ->
 PS4), only an existing save there can receive characters.
 
@@ -43,6 +44,7 @@ CHARACTER_SLOTS = 10
 PC = "pc"
 PS = "ps"
 SWITCH2 = "switch2"
+XBOX = "xbox"
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,7 @@ MEMORY_DAT = "memory.dat"
 _PS_MEMORY_DAT = Flavor(MEMORY_DAT, "PlayStation (memory.dat)", False, False, PS)
 _PS4_FOLDER = Flavor("ps4", "PS4 (userdata folder)", False, False, PS)
 _SWITCH2_FOLDER = Flavor("switch2", "Switch 2 (userdata folder)", False, False, SWITCH2)
+_XBOX_FOLDER = Flavor("xbox", "Xbox (userdata folder)", False, False, XBOX)
 
 # Console targets per game, by platform
 CONSOLE_TARGETS: dict[str, dict[str, Flavor]] = {
@@ -101,10 +104,10 @@ def target_extensions(game_key: str) -> list[str]:
 
 
 def source_platform(path: Path) -> str:
-    """PC, PS or SWITCH2 for a save file, by container (not by game)."""
+    """PC, PS, SWITCH2 or XBOX for a save file, by container (not by game)."""
     kind = ps_userdata.userdata_kind(path)
     if kind is not None:
-        return SWITCH2 if kind[1] == ps_userdata.SWITCH2 else PS
+        return PS if kind[1] == ps_userdata.PS4 else kind[1]
     try:
         with Path(path).open("rb") as f:
             magic = f.read(4)
@@ -846,7 +849,11 @@ def make_plan(
     if src_platform == PC:
         src = flavor_of(source, game_key)
     else:
-        src = CONSOLE_TARGETS[game_key][src_platform]
+        src = (
+            _XBOX_FOLDER
+            if src_platform == XBOX
+            else CONSOLE_TARGETS[game_key][src_platform]
+        )
     target_exists = _target_exists(game_key, dst, target)
     if not target_exists and dst.platform != src_platform:
         reason = game.cannot_build(src_platform, dst.platform)

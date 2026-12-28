@@ -150,7 +150,9 @@ class AdvancedToolsTab:
             platform = getattr(save_file, "platform", "pc")
             info.append(
                 "Platform: "
-                + {"ps": "PlayStation", "switch2": "Switch 2"}.get(platform, "PC")
+                + {"ps": "PlayStation", "switch2": "Switch 2", "xbox": "Xbox"}.get(
+                    platform, "PC"
+                )
             )
             info.append(f"Magic: {save_file.magic.hex()}")
 

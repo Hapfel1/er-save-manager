@@ -71,7 +71,7 @@ The "Close <game> First" dialog offers the same choices: **Open Read Only** (whe
 
 **What it does:**
 
-- Shows a per-game warning before a vanilla `.sl2`, PlayStation `memory.dat`, PS4 `userdata` or Switch 2 save is loaded
+- Shows a per-game warning before a vanilla `.sl2`, PlayStation `memory.dat`, PS4 `userdata`, Switch 2 or Xbox save is loaded
 - Lists the edits that can get the account banned online
 - Prevents accidental online play with modified save
 

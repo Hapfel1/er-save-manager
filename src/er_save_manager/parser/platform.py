@@ -1,18 +1,20 @@
 """
-Elden Ring save containers: PC, PlayStation and Switch 2.
+Elden Ring save containers: PC, PlayStation, Switch 2 and Xbox.
 
-All three hold twelve entries: ten character slots (0x280000 each),
+All of them hold twelve entries: ten character slots (0x280000 each),
 USER_DATA_10 (0x60000) and USER_DATA_11 (0x240010).
 
   PC        BND4 file (bnd4.build), each entry prefixed with its MD5.
             An empty character slot is all zero bytes.
   PS        memory.dat: PS_HEADER, then the entries back to back.
   Switch 2  one file per entry, ER_____0000_userdata0000 to 0011.
+  Xbox      one file per entry, userdata0000 to 0011, each followed by its
+            MD5. Read and edited in place, never a convert() target.
 
 Character slots and USER_DATA_11 are the same on every platform. USER_DATA_10
 of a console save lacks PCOptionData (0xB2 bytes after the profile summary);
 everything after it sits 0xB2 bytes earlier. The SteamID fields are zero on
-both consoles.
+every console.
 """
 
 from __future__ import annotations

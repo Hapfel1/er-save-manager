@@ -117,7 +117,7 @@ Restores one character from a backup into the same slot of the current save; eve
 3. Pick the character; the dialog shows which character of the current save it replaces
 4. Click **Restore**
 
-The current save is backed up first, and the game must be closed. Switch 2 backups can be restored from as well. To put a character into a different slot, use Character Management.
+The current save is backed up first, and the game must be closed. Switch 2 and Xbox backups can be restored from as well. To put a character into a different slot, use Character Management.
 
 ### Safety Features
 

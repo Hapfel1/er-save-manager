@@ -93,7 +93,10 @@ Switch 2 saves hold the PlayStation entries without the header, one file per ent
 `ER_____0000_userdata0000` to `0009` (slots, 0x280000 each), `0010` (USER_DATA_10, 0x60000) and `0011`
 (USER_DATA_11, 0x240010). There are no checksums and the SteamID fields are 0.
 
-Everything inside a slot is identical on every platform. The missing checksums shift every file offset, so
+Xbox saves hold the same entries as `userdata0000` to `userdata0011`, each followed by the 0x10-byte MD5 of
+its data (0x280010, 0x60010 and 0x240020 bytes). The SteamID fields are 0.
+
+Everything inside a slot is identical on every platform. The differing checksums shift every file offset, so
 slot positions come from the parse, not from the PC constants.
 
 ### SteamID
@@ -101,7 +104,7 @@ slot positions come from the parse, not from the PC constants.
 The account's Steam64 (range 0x0110000100000000 to 0x01100001FFFFFFFF) is stored as a uint64 in
 USER_DATA_10 right after its uint32 version, and in each slot right after
 [BaseVersion](#baseversion-0x10). Every valid Steam64 has the same upper 4 bytes, so a byte scan for
-`01 00 10 01` finds every copy. On PlayStation and Switch the slot copies are 0.
+`01 00 10 01` finds every copy. On consoles the slot copies are 0.
 
 ---
 

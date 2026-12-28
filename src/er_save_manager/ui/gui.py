@@ -156,7 +156,7 @@ _PS4_SAVE_TEXT = {
 
 # Console save help per game: (button text, dialog title)
 _CONSOLE_LABELS = {
-    "elden_ring": ("PS / Switch Save?", "PS / Switch Saves"),
+    "elden_ring": ("Console Save?", "Console Saves"),
     "nightreign": ("PS Save?", "PlayStation Saves"),
 }
 _PS4_LABELS = ("PS4 Save?", "PS4 Saves")
@@ -210,7 +210,7 @@ _EXTENSION_HELP = {
 _CONSOLE_HELP = {
     "elden_ring": [
         ("memory.dat", "PlayStation (decrypted export)"),
-        ("userdata files", "Switch 2 save folder"),
+        ("userdata files", "Switch 2 or Xbox save folder"),
     ],
     "nightreign": [("memory.dat", "PlayStation (decrypted export)")],
     "dark_souls_3": [("userdata files", "PS4 save folder")],
@@ -3306,8 +3306,9 @@ class SaveManagerGUI:
             text = (
                 "PlayStation saves must be decrypted and exported as memory.dat "
                 "before you can load them. Switch 2 saves are a folder of "
-                "files named ER_____0000_userdata0000 to 0011: open any of "
-                "them and the whole folder is loaded. All 12 files are "
+                "files named ER_____0000_userdata0000 to 0011, exported Xbox "
+                "saves a folder of files named userdata0000 to 0011: open any "
+                "of them and the whole folder is loaded. All 12 files are "
                 "needed. Auto-Find does not find console saves."
             )
         else:
@@ -3372,7 +3373,7 @@ class SaveManagerGUI:
             if profile.key in ("elden_ring", "nightreign"):
                 ext_str += " *.dat"
             if profile.key == "elden_ring":
-                ext_str += " ER_____0000_userdata*"
+                ext_str += " ER_____0000_userdata* userdata*"
             elif profile.key in _PS4_USERDATA_GAMES:
                 ext_str += " userdata*"
             filetypes = [(f"{profile.name} Saves", ext_str), ("All files", "*.*")]
@@ -3771,9 +3772,9 @@ class SaveManagerGUI:
                     self.ds2_management_tab.refresh()
             elif tab_name == "Hex Editor" and self.save_file:
                 try:
-                    # A Switch 2 save spans several files; its _raw_data is
-                    # already the whole save.
-                    if getattr(self.save_file, "platform", "pc") != "switch2":
+                    # A Switch 2 or Xbox save spans several files; its
+                    # _raw_data is already the whole save.
+                    if getattr(self.save_file, "platform", "pc") in ("pc", "ps"):
                         with open(self.save_path, "rb") as f:
                             self.save_file._raw_data = f.read()
                     self.hex_tab.hex_display_at_offset(0)

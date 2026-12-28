@@ -31,23 +31,31 @@ def _backup_bytes(manager: BackupManager, backup_name: str) -> bytes:
             names = zipf.namelist()
             if len(names) == 1:
                 return zipf.read(names[0])
-            return _switch2_bytes(zipf, names)
+            return _folder_bytes(zipf, names)
     if backup_name.endswith(".gz"):
         with gzip.open(path, "rb") as f:
             return f.read()
     return path.read_bytes()
 
 
-def _switch2_bytes(zipf: zipfile.ZipFile, names: list[str]) -> bytes:
-    """A Switch 2 backup's files joined the way Save.from_file reads the
+def _folder_bytes(zipf: zipfile.ZipFile, names: list[str]) -> bytes:
+    """A Switch 2 or Xbox backup's files joined the way Save.from_file reads the
     save folder."""
-    from er_save_manager.games.ps_userdata import SWITCH2, entry_index
+    from er_save_manager.games.ps_userdata import (
+        SWITCH2,
+        XBOX,
+        entry_index,
+        unpack_entry,
+    )
     from er_save_manager.parser.platform import PS_HEADER
 
-    indexed = {entry_index(Path(n).name, SWITCH2): n for n in names}
+    platform = XBOX if entry_index(Path(names[0]).name, XBOX) is not None else SWITCH2
+    indexed = {entry_index(Path(n).name, platform): n for n in names}
     if None in indexed or sorted(indexed) != list(range(len(indexed))):
         raise ValueError("The backup holds files of more than one save.")
-    return PS_HEADER + b"".join(zipf.read(indexed[i]) for i in sorted(indexed))
+    return PS_HEADER + b"".join(
+        unpack_entry(zipf.read(indexed[i]), platform) for i in sorted(indexed)
+    )
 
 
 def _load_backup(manager: BackupManager, backup_name: str):

@@ -29,7 +29,7 @@ Download the [latest release](https://github.com/Hapfel1/er-save-manager/release
   - Supports Steam (standard and Flatpak) and Steam Deck
   - Finds Proton compatdata folders and warns about non-default save locations
   - Uses the desktop's own file dialogs (zenity or kdialog)
-- **PlayStation / Switch**: decrypted console saves: PlayStation `memory.dat` and PS4 `userdata` folders, also Elden Ring Switch 2 `ER_____0000_userdata` folders
+- **PlayStation / Switch / Xbox**: decrypted console saves: PlayStation `memory.dat` and PS4 `userdata` folders, also Elden Ring Switch 2 `ER_____0000_userdata` folders and exported Xbox `userdata` folders
 
 ### Usage
 
@@ -100,7 +100,7 @@ Detects and fixes common save corruption and infinite loading screens:
 - Move characters between slots and copy them between saves
 - Delete a character
 - **Copy to Another Extension**: copy the save to `.sl2`, `.co2` (Seamless Co-op), `.cnv` or `.cnvco2` (Convergence), skipping characters with content the target setup lacks
-- **Console copies**: copy a PC save to PlayStation or Switch 2 and back
+- **Console copies**: copy a PC save to PlayStation or Switch 2 and back, or an Elden Ring Xbox save to PC
 
 </details>
 
