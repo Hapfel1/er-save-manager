@@ -22,7 +22,7 @@ from er_save_manager.games import ps_userdata
 from er_save_manager.games.DS2 import save as ds2
 from er_save_manager.games.DS2.save import DS2Save
 from er_save_manager.games.DSR import character_ops as dsr_ops
-from er_save_manager.games.DSR.save import PS_AES_KEY, DSRCharacter, DSRSave
+from er_save_manager.games.DSR.save import AES_KEY, PS_AES_KEY, DSRCharacter, DSRSave
 from er_save_manager.games.save_identify import identify_game
 
 DSR_SIZES = ps_userdata.ENTRY_SIZES["dark_souls_remastered"]
@@ -43,13 +43,17 @@ def _dsr_plaintext(file_size: int) -> bytearray:
     return plain
 
 
-def _dsr_file(index: int, plain: bytes, encrypted: bool) -> bytes:
+def _dsr_file(index: int, plain: bytes, encrypted: bool, xbox: bool = False) -> bytes:
     iv = bytes([0xD3, 0x1E, index, 0x85]) * 4
+    if xbox:
+        data = bytes(plain[4:-12])
+        body = struct.pack("<I", len(data) + 16) + data + _md5(data) + b"\x0c" * 12
+        return iv + aes_cbc.encrypt(AES_KEY, iv, body)
     ciphertext = aes_cbc.encrypt(PS_AES_KEY, iv, bytes(plain))
     return iv + (ciphertext if encrypted else bytes(plain)) + _md5(iv + ciphertext)
 
 
-def _write_dsr_folder(folder: Path, encrypted: bool) -> None:
+def _write_dsr_folder(folder: Path, encrypted: bool, xbox: bool = False) -> None:
     folder.mkdir(parents=True)
     for i, size in enumerate(DSR_SIZES):
         plain = _dsr_plaintext(size)
@@ -64,17 +68,17 @@ def _write_dsr_folder(folder: Path, encrypted: bool) -> None:
         elif i == 10:
             plain[0x28 - 16 : 0x28 - 16 + len(KEYCONFIG)] = KEYCONFIG
             plain[-0x100:] = b"\xab" * 0x100  # undecoded tail
-        (folder / f"userdata{i:04d}").write_bytes(_dsr_file(i, plain, encrypted))
+        (folder / f"userdata{i:04d}").write_bytes(_dsr_file(i, plain, encrypted, xbox))
 
 
 def _files(folder: Path) -> dict[str, bytes]:
     return {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}
 
 
-@pytest.fixture(params=[True, False], ids=["encrypted", "decrypted"])
+@pytest.fixture(params=["encrypted", "decrypted", "xbox"])
 def dsr_folder(request, tmp_path) -> Path:
     folder = tmp_path / "dsr"
-    _write_dsr_folder(folder, request.param)
+    _write_dsr_folder(folder, request.param == "encrypted", request.param == "xbox")
     return folder
 
 
@@ -117,11 +121,15 @@ def test_dsr_edit_keeps_form_and_md5(dsr_folder):
 
 
 def _plain(path: Path) -> bytes:
-    """IV + plaintext of a DSR PS4 file in either form."""
+    """IV + plaintext of a DSR console file in the PS4 form."""
     data = path.read_bytes()
     iv, body = data[:16], data[16:-16]
     if _md5(data[:-16]) == data[-16:]:
         body = aes_cbc.decrypt(PS_AES_KEY, iv, body)
+    elif struct.unpack_from("<I", body)[0] != len(body) - 16:
+        body = aes_cbc.decrypt(AES_KEY, iv, data[16:])
+        size = struct.unpack_from("<I", body)[0] - 16
+        body = struct.pack("<I", size) + body[4 : 4 + size] + body[-12:]
     return iv + body
 
 
@@ -136,7 +144,7 @@ def test_dsr_directory_lands_after_the_key_config_block(dsr_folder):
     assert data[name_at : name_at + 8].decode("utf-16-le") == "Copy"
     assert data[dsr_ops.ACTIVE_FLAGS_OFFSET + 0x2000 + 3] == 1
     assert data[0x28 : 0x28 + len(KEYCONFIG)] == KEYCONFIG
-    assert data[-0x100:] == b"\xab" * 0x100
+    assert data[-0x100:-12] == b"\xab" * 0xF4
     assert struct.unpack_from("<I", data, 0x10)[0] == DSR_SIZES[10] - 0x30
 
 

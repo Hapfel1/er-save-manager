@@ -239,6 +239,13 @@ _GAME_TEXT["dark_souls_remastered_ps4"] = (
     _GAME_TEXT["dark_souls_remastered"][1],
 )
 
+_GAME_TEXT["dark_souls_remastered_xbox"] = (
+    "Save data is checked when you go online. A soft ban limits "
+    "matchmaking to other banned players and applies to the whole Xbox "
+    "account, not only this save.",
+    _GAME_TEXT["dark_souls_remastered"][1],
+)
+
 
 # PlayStation has no Easy Anti-Cheat; the relic rules are the same.
 _GAME_TEXT["nightreign_ps"] = (
@@ -319,11 +326,16 @@ def is_vanilla_save(save_path: str) -> bool:
 
 def warning_key(game_key: str, save_path: str) -> str:
     """_GAME_TEXT key for a save: PS4 userdata files, PlayStation saves of
-    Elden Ring and Nightreign and Elden Ring Switch 2 and Xbox files get
-    their own text."""
+    Elden Ring and Nightreign and Elden Ring Switch 2 and Xbox files and Dark
+    Souls Remastered Xbox files get their own text."""
     from er_save_manager.games.ps_userdata import er_folder_platform, is_ps_userdata
 
     if is_ps_userdata(save_path, game_key):
+        if game_key == "dark_souls_remastered":
+            from er_save_manager.games.DSR.save import is_xbox_userdata
+
+            if is_xbox_userdata(save_path):
+                return "dark_souls_remastered_xbox"
         return f"{game_key}_ps4"
     if game_key == "nightreign" and _is_nr_ps_save(save_path):
         return "nightreign_ps"

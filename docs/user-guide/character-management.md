@@ -334,7 +334,7 @@ The list also holds the console formats of the game, and a console save lists th
 | Nightreign | PlayStation `memory.dat` |
 | Dark Souls III, Dark Souls Remastered, Dark Souls II | PS4 `userdata` folder |
 
-- An Elden Ring Xbox save (a folder of `userdata0000` to `userdata0011`) can be copied to PC, PlayStation or Switch 2. Copying to Xbox is not available.
+- An Elden Ring Xbox save (a folder of `userdata0000` to `userdata0011`) can be copied to PC, PlayStation or Switch 2. A Dark Souls Remastered Xbox save can be copied to PC. Copying to Xbox is not available.
 - A copy to another platform goes into a folder chosen with **Change Folder** (the save's own folder until then) and is rebuilt in that platform's layout. Consoles count as vanilla, so Seamless Co-op items block a character.
 - A PC copy of a console save needs the Steam account it is for: pick one of the accounts signed in on this PC or choose **Other SteamID...** and enter a SteamID in any format or a Steam profile link. Dark Souls Remastered saves hold no SteamID; the save folder name sets the account.
 - Elden Ring and Nightreign PC copies of a console save get the default PC options (window size and keyboard keys).

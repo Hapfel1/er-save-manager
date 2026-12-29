@@ -12,6 +12,9 @@ sizes tell the games apart:
   Dark Souls II SotFS     0-22     0 0x176C, 1-10 0x1B2BC, 11-20 0x7A8A8,
                                    21 0x200000, 22 0x33B0
 
+A Dark Souls Remastered Xbox save has the PS4 names and sizes; DSR/save.py
+tells them apart by content.
+
 An Elden Ring Switch 2 save is the game's own files ER_____0000_userdata0000
 to 0011: the entries of a PlayStation memory.dat (no header, no checksums),
 one per file.

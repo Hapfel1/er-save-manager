@@ -119,10 +119,10 @@ _CONSOLE_SAVE_GAMES = (
     "dark_souls_remastered",
     "dark_souls_2",
 )
-# Games whose PS4 saves load as a folder of userdata files
+# Games whose console saves load as a folder of userdata files
 _PS4_USERDATA_GAMES = ("dark_souls_3", "dark_souls_remastered", "dark_souls_2")
 
-# PS4 save help text per userdata game
+# Console save help text per userdata game
 _PS4_SAVE_TEXT = {
     "dark_souls_3": (
         "PS4 saves must be decrypted and exported as userdata files "
@@ -133,14 +133,14 @@ _PS4_SAVE_TEXT = {
         "find userdata files."
     ),
     "dark_souls_remastered": (
-        "PS4 saves must be exported from the console as userdata files. Open "
+        "PS4 and Xbox saves must be exported as userdata files. Open "
         "any of them and the whole folder is loaded: userdata0000 to "
         "userdata0009 for the characters and userdata0010 for the load "
         "screen. All 11 files are needed; the backup files the console keeps "
         "next to them are not. Files as copied off the console (encrypted) "
         "and decrypted files both load, and each is saved back in the form "
         "it had. Decrypted files must be encrypted again, with a new MD5 "
-        "hash, before they go back to the console. Auto-Find does not find "
+        "hash, before they go back to the PS4. Auto-Find does not find "
         "userdata files."
     ),
     "dark_souls_2": (
@@ -158,6 +158,7 @@ _PS4_SAVE_TEXT = {
 _CONSOLE_LABELS = {
     "elden_ring": ("Console Save?", "Console Saves"),
     "nightreign": ("PS Save?", "PlayStation Saves"),
+    "dark_souls_remastered": ("Console Save?", "Console Saves"),
 }
 _PS4_LABELS = ("PS4 Save?", "PS4 Saves")
 
@@ -214,7 +215,7 @@ _CONSOLE_HELP = {
     ],
     "nightreign": [("memory.dat", "PlayStation (decrypted export)")],
     "dark_souls_3": [("userdata files", "PS4 save folder")],
-    "dark_souls_remastered": [("userdata files", "PS4 save folder")],
+    "dark_souls_remastered": [("userdata files", "PS4 or Xbox save folder")],
     "dark_souls_2": [("userdata files", "PS4 save folder")],
 }
 

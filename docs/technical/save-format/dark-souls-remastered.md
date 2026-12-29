@@ -21,6 +21,18 @@ Slot: 16-byte IV, then 0x60020 bytes of ciphertext. The IV is also the integrity
 
 Slots 0-9 are characters, slot 10 is system/profile and holds the character select directory. As in DS3, it has to be kept in sync on every character operation. A character slot is empty when decrypted bytes 0x20 to 0x90 are all zero.
 
+### Consoles
+
+PS4 and Xbox saves are a folder of 11 files, `userdata0000` to `userdata0009` (characters, 0x60030 bytes) and `userdata0010` (system, 0x160040 bytes). Each file is a 16-byte IV followed by AES-128-CBC ciphertext.
+
+| | PS4 | Xbox |
+| --- | --- | --- |
+| Key | `20EC4B7519C2BD15E70C1EE4B204B8CB` | same as PC |
+| Plaintext | u32 data size, data, 12 bytes of padding (0x0C) | u32 data size + 0x10, data, md5(data), 12 bytes of padding (0x0C) |
+| End of file | md5(IV + ciphertext) | nothing after the ciphertext |
+
+The data is the same on both. A character's IV, data size and data line up with the decrypted PC slot. The system data has a 0x2000-byte key config block at file offset 0x28 that the PC lacks; what follows sits 0x2000 bytes later than on PC, up to 0x60010.
+
 ## Character data (decrypted)
 
 | Offset | Size | Field |

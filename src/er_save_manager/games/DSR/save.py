@@ -1717,7 +1717,7 @@ def _u32_bits(offset: int) -> set[tuple[int, int]]:
 # --- Save file --------------------------------------------------------------- #
 
 
-# --- PlayStation 4 ----------------------------------------------------------- #
+# --- PlayStation 4 and Xbox ------------------------------------------------------- #
 #
 # A PS4 save folder holds userdata0000-0009 (characters) and userdata0010
 # (system data). On the console every file is
@@ -1734,6 +1734,12 @@ def _u32_bits(offset: int) -> set[tuple[int, int]]:
 # block inserted at +0x28, up to +0x60010 (_ps_system_view maps it). The rest
 # of the file (a character copy and other data) is not decoded and is
 # written back unchanged.
+#
+# An Xbox save has the same file names, sizes and data. Its files are
+#   [IV 16][AES-128-CBC ciphertext]
+# with the PC AES_KEY and the plaintext
+#   [u32 size = data length + 0x10][data][MD5 of data][PKCS7 padding].
+# _PSFile.plaintext holds it in the PS4 form.
 
 PS_AES_KEY = bytes.fromhex("20EC4B7519C2BD15E70C1EE4B204B8CB")
 _PS_IV_SIZE = 16
@@ -1742,8 +1748,25 @@ _PS_SIZE_FIELD_SLACK = 0x10  # plaintext length - u32 size field
 _PS_KEYCONFIG_OFFSET = 0x28
 _PS_KEYCONFIG_SIZE = 0x2000
 _PS_SYSTEM_END = 0x60010
+_PADDING = b"\x0c" * 12
+_XBOX_TRAILER_SIZE = _PS_MD5_SIZE + len(_PADDING)
 _PC_SYSTEM_SIZE_FIELD = 0x10
 _PC_SYSTEM_DATA_SIZE = SLOT_DATA_SIZE - _PS_SIZE_FIELD_SLACK - _PS_IV_SIZE
+
+
+def _is_xbox_file(raw: bytes) -> bool:
+    """True when the first block decrypts with AES_KEY to the size field of
+    an Xbox file."""
+    first = _decrypt(raw[:_PS_IV_SIZE], raw[_PS_IV_SIZE : _PS_IV_SIZE + 16])
+    size = struct.unpack_from("<I", first, 0)[0]
+    return size == len(raw) - _PS_IV_SIZE - _PS_SIZE_FIELD_SLACK
+
+
+def is_xbox_userdata(path: str | Path) -> bool:
+    """True for a file of a DSR Xbox save folder."""
+    return ps_userdata.is_ps_userdata(path, "dark_souls_remastered") and _is_xbox_file(
+        Path(path).read_bytes()
+    )
 
 
 @dataclass
@@ -1756,11 +1779,16 @@ class _PSFile:
     encrypted: bool
     # File bytes as last read or written
     written: bytes
+    xbox: bool = False
 
     @classmethod
     def read(cls, path: Path) -> _PSFile:
         raw = path.read_bytes()
         iv = raw[:_PS_IV_SIZE]
+        if _is_xbox_file(raw):
+            data = _decrypt(iv, raw[_PS_IV_SIZE:])[4:-_XBOX_TRAILER_SIZE]
+            plaintext = bytearray(struct.pack("<I", len(data)) + data + _PADDING)
+            return cls(path, iv, plaintext, True, raw, xbox=True)
         body = raw[_PS_IV_SIZE:-_PS_MD5_SIZE]
         encrypted = _md5(raw[:-_PS_MD5_SIZE]) == raw[-_PS_MD5_SIZE:]
         plaintext = bytearray(
@@ -1769,18 +1797,27 @@ class _PSFile:
         size = struct.unpack_from("<I", plaintext, 0)[0]
         if size != len(plaintext) - _PS_SIZE_FIELD_SLACK:
             raise ValueError(
-                f"{path.name} is not a readable DSR PS4 save file (encrypted "
+                f"{path.name} is not a readable DSR console save file (encrypted "
                 "with another key or damaged)."
             )
         return cls(path, iv, plaintext, encrypted, raw)
 
     def to_bytes(self) -> bytes:
         """File bytes in the form the file was read in, with a valid MD5."""
+        if self.xbox:
+            data = bytes(self.plaintext[4 : -len(_PADDING)])
+            size = struct.pack("<I", len(data) + _PS_MD5_SIZE)
+            return self.iv + _encrypt(self.iv, size + data + _md5(data) + _PADDING)
         ciphertext = aes_cbc.encrypt(PS_AES_KEY, self.iv, bytes(self.plaintext))
         body = ciphertext if self.encrypted else bytes(self.plaintext)
         return self.iv + body + _md5(self.iv + ciphertext)
 
     def checksum_ok(self) -> bool:
+        if self.xbox:
+            plaintext = _decrypt(self.iv, self.written[_PS_IV_SIZE:])
+            data = plaintext[4:-_XBOX_TRAILER_SIZE]
+            stored = plaintext[-_XBOX_TRAILER_SIZE : -len(_PADDING)]
+            return _md5(data) == stored
         ciphertext = aes_cbc.encrypt(PS_AES_KEY, self.iv, bytes(self.plaintext))
         return _md5(self.iv + ciphertext) == self.written[-_PS_MD5_SIZE:]
 
@@ -1815,19 +1852,19 @@ def _ps_apply_system_view(file: _PSFile, view: bytes) -> None:
 @dataclass
 class DSRSave:
     """
-    Complete DSR save: a PC BND4 file or a PS4 userdata folder.
+    Complete DSR save: a PC BND4 file or a PS4 or Xbox userdata folder.
     Provides access to all 10 character slots and the system slot.
     """
 
     _raw: bytearray = field(default_factory=bytearray, repr=False)
     characters: list[DSRCharacter | None] = field(default_factory=list)
     system_data: bytearray = field(default_factory=bytearray, repr=False)
-    # PS4 userdata0000-0010; None for a PC save
+    # PS4 or Xbox userdata0000-0010; None for a PC save
     _ps: list[_PSFile] | None = field(default=None, repr=False)
 
     @classmethod
     def from_file(cls, path: str | Path) -> DSRSave:
-        """Open a PC .sl2/.co2 or any userdata file of a PS4 save folder."""
+        """Open a PC .sl2/.co2 or any userdata file of a PS4 or Xbox folder."""
         if ps_userdata.is_ps_userdata(path, "dark_souls_remastered"):
             return cls._from_ps(path)
         raw = bytearray(Path(path).read_bytes())
@@ -1888,7 +1925,7 @@ class DSRSave:
         self._raw[off + 16 : off + 16 + SLOT_DATA_SIZE] = ciphertext
 
     def save_to_file(self, path: str | Path) -> None:
-        """Re-encrypt modified characters and write the file (PS4: every
+        """Re-encrypt modified characters and write the file (console: every
         changed userdata file)."""
         if self._ps is not None:
             self._save_ps()
@@ -1929,7 +1966,8 @@ class DSRSave:
         """
         Return (slot_index, is_valid) pairs for all slots, including slot 10.
         A PC slot is valid when md5(ciphertext) == stored IV, a PS4 file when
-        md5(IV + ciphertext) == its trailing MD5.
+        md5(IV + ciphertext) == its trailing MD5, an Xbox file when the MD5
+        inside its plaintext matches the data.
         """
         if self._ps is not None:
             return [(i, f.checksum_ok()) for i, f in enumerate(self._ps)]

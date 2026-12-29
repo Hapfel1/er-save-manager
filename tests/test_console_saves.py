@@ -214,6 +214,9 @@ def test_console_labels_and_ban_warnings(sanitized_save, tmp_path):
         key = f"{game}_ps4"
         assert is_vanilla_save(str(path)) and key in _GAME_TEXT
         assert warning_key(game, str(path)) == key
+    _write_dsr_folder(tmp_path / "dsrx", encrypted=True, xbox=True)
+    key = warning_key("dark_souls_remastered", str(tmp_path / "dsrx" / "userdata0010"))
+    assert key == "dark_souls_remastered_xbox" and key in _GAME_TEXT
     assert "PlayStation Network" in _GAME_TEXT["dark_souls_3_ps4"][0]
     # A folder of another game gets that game's plain key
     assert warning_key("dark_souls_2", str(tmp_path / "dsr" / "userdata0001")) == (

@@ -20,15 +20,15 @@ DSR saves hold no SteamID, so there is no SteamID Patcher.
 
 ---
 
-## PlayStation 4 Saves
+## PlayStation 4 and Xbox Saves
 
-A PS4 save is a folder of `userdata` files: `userdata0000` to `userdata0009` hold the ten character slots and `userdata0010` holds the system data with the load-screen character list. Open any of them and the whole folder is loaded; all 11 files must be there (the console's own `backup` files are not needed). When one is missing or has the wrong size, loading stops and names it.
+A PS4 save, or an Xbox save exported from the cloud, is a folder of `userdata` files: `userdata0000` to `userdata0009` hold the ten character slots and `userdata0010` holds the system data with the load-screen character list. Open any of them and the whole folder is loaded; all 11 files must be there (the console's own `backup` files are not needed). When one is missing or has the wrong size, loading stops and names it.
 
-On the console the files are encrypted. Both the files as copied off the console and decrypted files load. Each file is written back in the form it was read in, with a valid checksum, and only files that changed are written. Files in decrypted form must be encrypted again, with a new MD5 hash, before they go back to the console; files in console form can be imported as they are.
+On the console the files are encrypted. The files as copied off the console or exported from Xbox load, and so do decrypted PS4 files. Each file is written back in the form it was read in, with a valid checksum, and only files that changed are written. Files in decrypted form must be encrypted again, with a new MD5 hash, before they go back to the PS4; files in console form can be imported as they are.
 
-Transfer and `.dsrc` export/import also move characters between a PS4 folder and a PC save.
+Transfer and `.dsrc` export/import also move characters between a PS4 or Xbox folder and a PC save, and **Change Extension** makes a new PC save from the folder.
 
-Auto-Find does not find PS4 saves; use **Browse**. The **PS4 Save?** button in the file row repeats these steps.
+Auto-Find does not find console saves; use **Browse**. The **Console Save?** button in the file row repeats these steps.
 
 ---
 
