@@ -386,7 +386,7 @@ class DS3EventFlagsTab:
         if flag is None or char is None:
             text = ""
         elif not stored:
-            text = "Not stored in the save"
+            text = "Not in a known flag range"
         else:
             text = _state_text(self._shown(char, flag))
             if flag in self._staged:
