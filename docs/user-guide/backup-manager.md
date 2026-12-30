@@ -82,6 +82,12 @@ Click the star of a backup to lock it. The backup limit in [Settings](settings.m
 
 Select a backup and click **Delete**. Ctrl+click adds or removes single backups from the selection and Shift+click selects a range, so several backups can be deleted with one confirmation. Locked (starred) backups in the selection are kept. Restore and Details work on one selected backup.
 
+### Convergence Launcher Backups
+
+The Convergence Launcher zips the save into a **Convergence Backups** folder next to it on every launch (`ER0000_Conv_<cnv|co2|cnvco2>_<dd-MM-yyyy_HH-mm-ss>.zip`). The list shows the zips of the loaded save's extension, tagged **Launcher Backup**. They can be restored whole or with **Restore Character**. The launcher prunes its own folder, so the Backup Manager never prunes, deletes or locks these zips.
+
+The wiped slot dialog checks these zips too, newest first, and shows the newest one that still holds the character.
+
 ### Backup Information
 
 Select a backup and click **View Details** to see:
