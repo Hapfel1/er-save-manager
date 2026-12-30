@@ -264,27 +264,32 @@ def build(param_dir: Path, msg_dir: Path) -> dict:
 
 def build_pieces(texture_dir: Path, out: Path) -> int:
     """Pack the alpha channel of every MENU_EmblemPiece_<id> texture as a
-    PIECE_SIZE px greyscale PNG named <id>.png; the textures are white."""
+    PIECE_SIZE px greyscale PNG into the pieces table; the textures are white."""
     import io
     import re
-    import zipfile
+    import sqlite3
 
     from PIL import Image
 
-    count = 0
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
-        for dds in sorted(texture_dir.glob("MENU_EmblemPiece_*.tpf/*.dds")):
-            piece = int(re.search(r"_(\d+)\.tpf", str(dds)).group(1))
-            alpha = Image.open(dds).getchannel("A")
-            w, h = alpha.size
-            alpha = alpha.resize(
-                (PIECE_SIZE, max(1, round(PIECE_SIZE * h / w))), Image.LANCZOS
-            )
-            buf = io.BytesIO()
-            alpha.save(buf, "PNG", optimize=True)
-            z.writestr(f"{piece}.png", buf.getvalue())
-            count += 1
-    return count
+    rows = []
+    for dds in sorted(texture_dir.glob("MENU_EmblemPiece_*.tpf/*.dds")):
+        piece = int(re.search(r"_(\d+)\.tpf", str(dds)).group(1))
+        alpha = Image.open(dds).getchannel("A")
+        w, h = alpha.size
+        alpha = alpha.resize(
+            (PIECE_SIZE, max(1, round(PIECE_SIZE * h / w))), Image.LANCZOS
+        )
+        buf = io.BytesIO()
+        alpha.save(buf, "PNG", optimize=True)
+        rows.append((piece, buf.getvalue()))
+    out.unlink(missing_ok=True)
+    db = sqlite3.connect(out)
+    db.execute("CREATE TABLE pieces (piece_id INTEGER PRIMARY KEY, data BLOB NOT NULL)")
+    db.executemany("INSERT INTO pieces VALUES (?, ?)", sorted(rows))
+    db.commit()
+    db.execute("VACUUM")
+    db.close()
+    return len(rows)
 
 
 def main() -> None:
@@ -299,7 +304,7 @@ def main() -> None:
     )
     args = ap.parse_args()
     if args.pieces:
-        n = build_pieces(args.pieces, args.out.parent / "ac6_emblem_pieces.zip")
+        n = build_pieces(args.pieces, args.out.parent / "ac6_emblem_pieces.db")
         print(f"{n} emblem pieces")
     data = build(args.param_dir, args.msg_dir)
     args.out.parent.mkdir(parents=True, exist_ok=True)

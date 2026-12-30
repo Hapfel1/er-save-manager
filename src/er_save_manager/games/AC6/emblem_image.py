@@ -15,8 +15,8 @@ from __future__ import annotations
 import io
 import math
 import random
+import sqlite3
 import struct
-import zipfile
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -32,7 +32,7 @@ UNITS = 16
 CANVAS = 256 * UNITS
 _NODE = struct.Struct("<HhhhhhBBBBHH")
 _LAYER_TAG = struct.pack("<hh", 3, 1)
-_PIECES = Path(__file__).parent / "data" / "ac6_emblem_pieces.zip"
+_PIECES = Path(__file__).parent / "data" / "ac6_emblem_pieces.db"
 
 
 class EmblemImageError(ValueError):
@@ -140,20 +140,24 @@ def build(layers: list[Node]) -> bytes:
 
 
 @cache
-def _piece_zip() -> zipfile.ZipFile | None:
-    return zipfile.ZipFile(_PIECES) if _PIECES.exists() else None
+def _piece_db() -> sqlite3.Connection | None:
+    if not _PIECES.exists():
+        return None
+    return sqlite3.connect(
+        f"file:{_PIECES.as_posix()}?mode=ro", uri=True, check_same_thread=False
+    )
 
 
 @cache
 def piece_mask(piece: int) -> Image.Image | None:
     """Coverage mask (mode L) of a shape piece, None when not shipped."""
-    pieces = _piece_zip()
-    if pieces is None:
+    db = _piece_db()
+    if db is None:
         return None
-    try:
-        return Image.open(io.BytesIO(pieces.read(f"{piece}.png"))).convert("L")
-    except KeyError:
+    row = db.execute("SELECT data FROM pieces WHERE piece_id = ?", (piece,)).fetchone()
+    if row is None:
         return None
+    return Image.open(io.BytesIO(row[0])).convert("L")
 
 
 def _affine(node: Node) -> tuple[float, float, float, float, float, float]:
@@ -257,7 +261,7 @@ def render(layers: list[Node], size: int = 256) -> Image.Image:
 
 
 def pieces_available() -> bool:
-    return _piece_zip() is not None
+    return _piece_db() is not None
 
 
 # Picture conversion
