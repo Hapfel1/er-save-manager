@@ -125,7 +125,7 @@ Revive a dead or hostile NPC, or mark one dead. Only the NPC's alive/hostile/dea
 
 The list includes the Firelink Shrine Handmaid, Rosaria, the Tower Giant, the Caged Hollow and the Dying Corvian.
 
-**Quest Progress** (NPCs page) lists each NPC's quest states with the current one marked. **Apply** moves the NPC to that state the way the game's events do, including the states between the current one and the chosen one, and clears the NPC's other states. Greirat, Orbeck, Cornyx, Irina and Karla keep their early states set, as the game does for them. A backup is made first.
+**Quest Progress** (NPCs page) lists each NPC's quest states with the current one marked. **Apply** moves the NPC to that state the way the game's events do, including the states between the current one and the chosen one, and clears the NPC's other states. Greirat, Orbeck, Cornyx, Irina and Karla keep their early states set, as the game does for them. A talk or reward flag from later in the quest can make the game leave the chosen state again, such as the healed Dark Sigil for Yuria. When such flags are on, a question lists them: **Yes** clears them too, **No** changes only the quest state, **Cancel** changes nothing. A backup is made first.
 
 ### Bosses
 
@@ -135,7 +135,9 @@ Kill or respawn any boss, including DLC bosses, selected ones or all at once (do
 
 ## Event Flags
 
-The flags the app has names for (playthrough, boss, bonfire, NPC and quest flags), with name, flag id, category, area and state. **Category** filters the list and **Search** matches names and areas. **Set Selected** and **Clear Selected** change the selected flags (double-click toggles one). Any other flag can be read with the **Flag id** row: **Check** shows its state, **Set** and **Clear** change it. This covers global, map, item pickup, talk and shop flags.
+The flags the app has names for (playthrough, boss, bonfire, NPC, quest, quest trigger, item pickup and reward flags), with name, flag id, category, area and state. **Category** filters the list and **Search** matches names and areas. **Set Selected** and **Clear Selected** change the selected flags (double-click toggles one). Any other flag can be read with the **Flag id** row: **Check** shows its state, **Set** and **Clear** change it. This covers global, map, item pickup, talk and shop flags.
+
+**Item pickup** flags are on once the item was taken; clearing one places the item in the map again. **Reward** flags mark items given by NPCs, bosses and covenants. Some NPC quests read them, so clear or set them one at a time.
 
 **Range** lists every flag id from **From** to **To** (at most 10,000 at a time) with its state, named or not, with **Set Selected** and **Clear Selected**. Ids the save does not store are listed as Not stored and cannot be changed.
 
