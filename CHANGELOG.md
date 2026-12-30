@@ -3,6 +3,16 @@
 > A comprehensive changelog for the Elden Ring Save Manager application.
 > All notable changes to this project are documented here.
 
+## 📦 Release 2.10.1
+**Released:** December 30, 2026
+
+
+### 🔧 Bug Fixes
+
+- General: Ship emblem pieces as a SQLite database (#591) ([b4c4cd6](https://github.com/Hapfel1/er-save-manager/commit/b4c4cd6b163c55012d3961c366a8b234564e8e4a))
+
+
+---
 ## 📦 Release 2.10.0
 **Released:** December 30, 2026
 
