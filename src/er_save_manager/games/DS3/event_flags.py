@@ -9,6 +9,9 @@ chr_bits (map mAA_BB uses flag range 1AAB).
 quest_steps.json: a quest flag is named after the first step that sets it.
 quest_triggers.json: a talk or reward flag is named after the first quest step
 that needs it.
+item_pickups.json: one-time item flags (ItemLotParam getItemFlagId) with their
+items. Flags of a map (5AABxxxx) are pickups and drops there, the others are
+rewards of NPCs, bosses and covenants.
 Playthrough flags 50-56: the one-hot lap flags the NG+ counter keeps in step.
 """
 
@@ -25,6 +28,8 @@ _DATA_DIR = Path(__file__).parent / "data"
 
 # Lap flag of NG (50) to NG+6 and later (56)
 _LAP_FLAGS = range(50, 57)
+# 5AABxxxx: flag // 10000 minus this is the map's flag range 1AAB
+_PICKUP_TO_MAP = 4000
 
 
 @dataclass(frozen=True)
@@ -108,5 +113,10 @@ def flag_infos() -> dict[int, FlagInfo]:
         info = infos[state]
         step = info.label.removeprefix(f"{npc}: ")
         add(flag, "Quest trigger", info.area, f'{npc}: needed for "{step}"')
+
+    for key, items in _load("item_pickups.json").items():
+        flag = int(key)
+        area = range_areas.get(flag // 10000 - _PICKUP_TO_MAP)
+        add(flag, "Item pickup" if area else "Reward", area or "", items)
 
     return infos

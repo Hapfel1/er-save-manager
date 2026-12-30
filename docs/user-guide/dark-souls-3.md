@@ -135,7 +135,9 @@ Kill or respawn any boss, including DLC bosses, selected ones or all at once (do
 
 ## Event Flags
 
-The flags the app has names for (playthrough, boss, bonfire, NPC, quest and quest trigger flags), with name, flag id, category, area and state. **Category** filters the list and **Search** matches names and areas. **Set Selected** and **Clear Selected** change the selected flags (double-click toggles one). Any other flag can be read with the **Flag id** row: **Check** shows its state, **Set** and **Clear** change it. This covers global, map, item pickup, talk and shop flags.
+The flags the app has names for (playthrough, boss, bonfire, NPC, quest, quest trigger, item pickup and reward flags), with name, flag id, category, area and state. **Category** filters the list and **Search** matches names and areas. **Set Selected** and **Clear Selected** change the selected flags (double-click toggles one). Any other flag can be read with the **Flag id** row: **Check** shows its state, **Set** and **Clear** change it. This covers global, map, item pickup, talk and shop flags.
+
+**Item pickup** flags are on once the item was taken; clearing one places the item in the map again. **Reward** flags mark items given by NPCs, bosses and covenants. Some NPC quests read them, so clear or set them one at a time.
 
 **Range** lists every flag id from **From** to **To** (at most 10,000 at a time) with its state, named or not, with **Set Selected** and **Clear Selected**. Ids the save does not store are listed as Not stored and cannot be changed.
 

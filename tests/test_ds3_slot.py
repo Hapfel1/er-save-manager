@@ -142,6 +142,11 @@ def test_event_flags(slot, slot_bytes):
     infos = flag_infos()
     assert infos[13000800].category == "Boss"
     assert all(DS3Slot.flag_stored(f) for f in infos)
+    assert infos[53000130].category == "Item pickup"
+    assert "Claymore" in infos[53000130].label
+    assert infos[50002000].category == "Reward"
+    # Quest reward flags are not offered as pickups
+    assert infos[50006193].category == "Quest trigger"
     assert not DS3Slot.flag_stored(99999999)
     assert not DS3Slot.flag_stored(-1)
     # Item pickup flags: map block + 66; talk flags: map block + 132

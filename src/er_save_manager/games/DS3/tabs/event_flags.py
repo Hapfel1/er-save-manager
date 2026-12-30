@@ -77,7 +77,9 @@ class DS3EventFlagsTab:
             ctk.CTkLabel(
                 page,
                 text="Flags the app has names for, plus any other flag by id. "
-                "Set and Clear change one flag; Apply All writes them. Boss "
+                "Set and Clear change one flag; Apply All writes them. "
+                "Clearing an Item pickup flag places the item in the map "
+                "again. NPC quests can read Reward flags. Boss "
                 "kills, NPC states and bonfires are edited as a whole in NPCs "
                 "& Bosses and World State.",
                 font=("Inter", 10),
