@@ -92,7 +92,8 @@ The game keeps total expeditions equal to the sum of the Nightfarer expeditions,
 
 ## Event Flags
 
-- **Event flags** - the flags the game data names, by **Category** (Nightlords, Nightfarers, Chalices, Remembrance) with a search, plus any other flag by id in the **Flag id** row (**Check**, **Set**, **Clear**). **Set Selected** and **Clear Selected** stage the selected flags for **Apply All**.
+- **Event flags** - the flags the game data names, by **Category** (Nightlords, Nightfarers, Remembrance) with a search, plus any other flag by id in the **Flag id** row (**Check**, **Set**, **Clear**). **Set Selected** and **Clear Selected** stage the selected flags for **Apply All**.
+- **Chalices**, **Garbs**, **Gestures** - icon grids of every chalice, garb and gesture with its state, faded while locked. Filter by Nightfarer, search, or show **Locked only**. **Unlock Selected**, **Unlock All Shown** or a double-click stage the unlock for **Apply All**. Owned items can't be locked again. Garbs are worn through the game's Change Garb menu, which opens during normal play.
 - **Flag range** - every flag id from **From** to **To** (at most 10,000 at a time) with its state, named or not.
 
 Only flags whose place in the save is known can be changed; the others show as Not stored. The battle records and each Nightfarer's Remembrance chapter are stored apart and do not follow these flags.
