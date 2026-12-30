@@ -60,14 +60,12 @@ def test_launcher_backups_listed_restored_and_scanned(sanitized_save_path, tmp_p
 
     save_path = tmp_path / "ER0000.cnv"
     shutil.copy(sanitized_save_path, save_path)
-    folder = tmp_path / "ConvergenceBackups"
+    folder = tmp_path / "Convergence Backups"
     folder.mkdir()
-    name = "ER0000_Convergence_cnv_09-10-2026_17-53-05.zip"
+    name = "ER0000_Conv_cnv_09-10-2026_17-53-05.zip"
     with zipfile.ZipFile(folder / name, "w", zipfile.ZIP_DEFLATED) as zipf:
         zipf.write(save_path, arcname=save_path.name)
-    with zipfile.ZipFile(
-        folder / "ER0000_Convergence_co2_09-10-2026_17-53-05.zip", "w"
-    ):
+    with zipfile.ZipFile(folder / "ER0000_Conv_co2_09-10-2026_17-53-05.zip", "w"):
         pass
     pgd = Save.from_file(str(save_path)).character_slots[0].player_game_data
 

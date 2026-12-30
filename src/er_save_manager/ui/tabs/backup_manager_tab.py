@@ -184,7 +184,7 @@ class BackupManagerTab:
             "  Timestamp: YYYY-MM-DD_HH-MM-SS\n"
             "  Location: [save_name].<ext>.backups/\n"
             "  Metadata: Character info, operation type, changes made\n"
-            "  Convergence launcher backups (ConvergenceBackups/) are listed too\n\n"
+            "  Convergence launcher backups (Convergence Backups/) are listed too\n\n"
             "Locked Backups:\n"
             "  Click the star next to a backup in the backup manager window\n"
             "  to lock it. Locked backups are never auto-deleted."

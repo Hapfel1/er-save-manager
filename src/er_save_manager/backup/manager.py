@@ -87,13 +87,13 @@ _BACKUP_EXTENSIONS = (".bak.zip", ".bak.gz", ".bak", ".zip", ".gz")
 # "<stem>_<YYYY-mm-dd_HH-MM-SS>[_<operation and description>]"
 _NAME_STAMP = re.compile(r"_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})(?:_(.*))?$")
 # The Convergence launcher zips the save on launch into this folder next to
-# it, as "<stem>_Convergence_<type>_<dd-MM-yyyy_HH-mm-ss>.zip", type being
+# it, as "<stem>_Conv_<type>_<dd-MM-yyyy_HH-mm-ss>.zip", type being
 # the save extension without its dot, stamp the save's modification time.
-LAUNCHER_FOLDER = "ConvergenceBackups"
+LAUNCHER_FOLDER = "Convergence Backups"
 LAUNCHER_SOURCE = "convergence_launcher"
 _LAUNCHER_TYPES = (".cnv", ".co2", ".cnvco2")
 _LAUNCHER_NAME = re.compile(
-    r"^(?P<stem>.+)_Convergence_(?P<type>cnvco2|cnv|co2)_"
+    r"^(?P<stem>.+)_Conv_(?P<type>cnvco2|cnv|co2)_"
     r"(?P<stamp>\d{2}-\d{2}-\d{4}_\d{2}-\d{2}-\d{2})\.zip$"
 )
 # Temporary name of an unfinished write: "<target name>.tmp<writer pid>".
@@ -237,7 +237,7 @@ class BackupManager:
         ext = ext.lower()
         if self._ps_folder or "." + ext not in _LAUNCHER_TYPES:
             return None
-        return f"{base}_Convergence_{ext}_"
+        return f"{base}_Conv_{ext}_"
 
     def is_launcher_backup(self, backup_name: str) -> bool:
         prefix = self._launcher_prefix()
