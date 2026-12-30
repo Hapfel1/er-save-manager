@@ -22,7 +22,7 @@ _CONTROL = 0x0004
 STAR_COLOR_ON = "#e5b54a"
 STAR_COLOR_ON_OUTLINE = "#a87520"
 STAR_COLOR_OFF = "#8a8a8a"
-LAUNCHER_LABEL = "Convergence launcher"
+LAUNCHER_LABEL = "Convergence Launcher"
 _STAR_IMAGES: dict[bool, ctk.CTkImage] = {}
 
 
