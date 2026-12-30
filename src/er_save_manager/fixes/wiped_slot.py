@@ -88,7 +88,7 @@ def manager_backup_count(save_path: str | Path) -> int:
 def find_launcher_backup(
     save_path: str | Path, slot_index: int
 ) -> tuple[int, RecoverySource | None]:
-    """(number of Convergence launcher zips of the save, the newest one that
+    """(number of Convergence Launcher zips of the save, the newest one that
     still has the slot's character or None). Zips are read newest first
     until one has it."""
     import zipfile

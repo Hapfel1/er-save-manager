@@ -79,11 +79,11 @@ def show_wiped_slot_dialog(
         launcher_count, launcher = find_launcher_backup(save_path, slot_idx)
         if launcher:
             stamp = launcher.modified.strftime("%Y-%m-%d %H:%M")
-            rows.append((f"Convergence launcher backup {stamp}", *_status(launcher)))
+            rows.append((f"Convergence Launcher backup {stamp}", *_status(launcher)))
         elif launcher_count:
             rows.append(
                 (
-                    "Convergence launcher backups",
+                    "Convergence Launcher backups",
                     f"none of {launcher_count} has this character",
                     _MUTED,
                 )
@@ -157,7 +157,7 @@ def show_wiped_slot_dialog(
     if launcher or manager_count:
         hints.append(
             "Backup Manager > Restore Character puts the character back from a "
-            "save manager or Convergence launcher backup."
+            "save manager or Convergence Launcher backup."
         )
     hints.append(
         "To restore only this character, load the older copy and use Character "

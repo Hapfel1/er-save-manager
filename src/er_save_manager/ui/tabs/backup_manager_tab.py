@@ -184,7 +184,7 @@ class BackupManagerTab:
             "  Timestamp: YYYY-MM-DD_HH-MM-SS\n"
             "  Location: [save_name].<ext>.backups/\n"
             "  Metadata: Character info, operation type, changes made\n"
-            "  Convergence launcher backups (Convergence Backups/) are listed too\n\n"
+            "  Convergence Launcher backups (Convergence Backups/) are listed too\n\n"
             "Locked Backups:\n"
             "  Click the star next to a backup in the backup manager window\n"
             "  to lock it. Locked backups are never auto-deleted."
@@ -859,8 +859,8 @@ class BackupManagerTab:
             if launcher and not targets and not locked:
                 CTkMessageBox.showwarning(
                     "Launcher Backup",
-                    "Backups made by the Convergence launcher are not deleted "
-                    "here; the launcher removes its old backups itself.",
+                    "Backups made by the Convergence Launcher are not deleted "
+                    "here; it removes its old backups itself.",
                     parent=dialog,
                 )
                 return
@@ -880,7 +880,7 @@ class BackupManagerTab:
             note = f"\n\n{len(locked)} locked backup(s) will be kept." if locked else ""
             if launcher:
                 note += (
-                    f"\n\n{len(launcher)} Convergence launcher backup(s) will be kept."
+                    f"\n\n{len(launcher)} Convergence Launcher backup(s) will be kept."
                 )
             if not CTkMessageBox.askyesno(
                 "Delete Backup" if len(targets) == 1 else "Delete Backups",
