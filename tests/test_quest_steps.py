@@ -7,10 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from er_save_manager.data.quest_flags_db import QUEST_FLAGS, load_quest_table
+from er_save_manager.data.quest_flags_db import (
+    QUEST_FLAGS,
+    er_quest_moves,
+    load_quest_table,
+)
 from er_save_manager.games.DS2.save import EventFlags
-from er_save_manager.games.DS3.quest_triggers import flags_moving_on, trigger_flags
+from er_save_manager.games.DS3.quest_triggers import quest_moves as ds3_moves
+from er_save_manager.games.DS3.quest_triggers import trigger_flags
 from er_save_manager.games.DS3.slot import DS3Slot
+from er_save_manager.games.DSR.quest_triggers import quest_moves as dsr_moves
 from er_save_manager.ui.quest_progress_dialog import is_tracked, steps_up_to
 
 GAMES = Path(__file__).parent.parent / "src" / "er_save_manager" / "games"
@@ -117,9 +123,14 @@ def test_steps_up_to_applies_the_steps_in_between():
     assert is_tracked(_step((10, 0), (11, 1)))
 
 
+def _move_on(moves, npc, state, *on):
+    on = {state, *on}
+    return moves.move_on(npc, {state: True}, on.__contains__)
+
+
 def test_ds3_flags_that_move_a_quest_on():
     def moving(npc, *on):
-        return flags_moving_on(npc, set(on).__contains__)
+        return _move_on(ds3_moves(), npc, *on).clear
 
     # Healed Dark Sigil: Yuria leaves from both states before and after the
     # wedding. Before it, the wedding reward flag moves her on as well.
@@ -132,8 +143,37 @@ def test_ds3_flags_that_move_a_quest_on():
     # One flag is enough where the event needs several: the tomes stay given.
     tomes = range(73101710, 73101751, 10)
     assert moving("Irina of Carim", 1282, 74000351, *tomes) == [74000351]
-    # A defeated boss cannot be cleared here.
-    assert moving("Hawkwood the Deserter", 1100, 9303) == []
     # Every flag offered can be written, or is skipped when read as off.
     unstored = {f for f, _, _ in trigger_flags() if not DS3Slot.flag_stored(f)}
     assert not unstored
+
+
+@pytest.mark.parametrize(
+    ("moves", "npc", "alive", "state", "boss", "to"),
+    [
+        (ds3_moves, "Hawkwood the Deserter", 1115, 1100, 9303, 1101),
+        (dsr_moves, "Knight Solaire", 1007, 1007, 11410901, 1009),
+        (er_quest_moves, "Knight Bernahl", 3880, 3885, 16000800, 3888),
+    ],
+)
+def test_defeated_boss_moves_a_quest_on(moves, npc, alive, state, boss, to):
+    move = _move_on(moves(), npc, state, alive, boss)
+    assert (move.clear, move.to, move.because) == ([], to, [(boss, True)])
+    assert _move_on(moves(), npc, state, alive).to is None
+
+
+def test_er_block_event_runs_in_order():
+    """A later check of the block event overrules an earlier one, so the state
+    it writes last stays."""
+    rya = (3420, 1038519205, 16009208, 16009319)
+    assert _move_on(er_quest_moves(), "Rya", 3429, *rya).clear == []
+    assert 16009319 in _move_on(er_quest_moves(), "Rya", 3427, *rya).clear
+
+
+def test_moves_name_known_npcs():
+    tables = {ds3_moves: "DS3", dsr_moves: "DSR"}
+    for moves in (ds3_moves, dsr_moves, er_quest_moves):
+        steps = load_quest_table(TABLES[tables[moves]]) if moves in tables else None
+        data = moves().data
+        assert set(data["transitions"]) <= set(steps or QUEST_FLAGS)
+        assert set(data["transitions"]) == set(data["states"])

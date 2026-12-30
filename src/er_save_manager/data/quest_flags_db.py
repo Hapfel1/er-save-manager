@@ -13,7 +13,11 @@ The DS3, DSR and DS2 quest_steps.json tables use the same row format.
 """
 
 import json
+from functools import cache
 from pathlib import Path
+
+from er_save_manager.data.event_flags_db import get_flag_info
+from er_save_manager.data.quest_moves import QuestMoves
 
 _DATA_FILE = Path(__file__).parent / "quest_flags.json"
 
@@ -34,3 +38,20 @@ def load_quest_table(path: Path) -> dict[str, list[dict]]:
 
 
 QUEST_FLAGS: dict[str, list[dict]] = load_quest_table(_DATA_FILE)
+
+
+def _is_talk_flag(flag: int) -> bool:
+    """Map-local flags (AABBnnnn, 10XXYYnnnn, 20XXYYnnnn) from 9000 up are the
+    ones dialogue sets."""
+    return flag >= 10_000_000 and flag % 10_000 >= 9000
+
+
+@cache
+def er_quest_moves() -> QuestMoves:
+    """Steps the Elden Ring map events leave by themselves."""
+    return QuestMoves(Path(__file__).parent / "quest_triggers.json", _is_talk_flag)
+
+
+def er_flag_label(flag: int) -> str:
+    info = get_flag_info(flag)
+    return info["name"] if info else er_quest_moves().label(flag, QUEST_FLAGS)

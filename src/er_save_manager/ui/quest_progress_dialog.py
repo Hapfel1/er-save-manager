@@ -9,6 +9,7 @@ import tkinter as tk
 
 import customtkinter as ctk
 
+from er_save_manager.data.quest_moves import state_name
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui import palette
 from er_save_manager.ui.messagebox import CTkMessageBox
@@ -62,8 +63,8 @@ class QuestProgressDialog:
         apply_steps_between=False,
         undo=False,
         apply_all=True,
-        flags_moving_on=None,
-        flag_label=str,
+        quest_moves=None,
+        flag_label=None,
     ):
         """quest_flags: NPC -> steps table (default: the Elden Ring table).
         commit(description): backs up and writes the save for games other
@@ -78,13 +79,20 @@ class QuestProgressDialog:
         apply_all: show Apply All Steps to Here; it re-applies every step up
         to the furthest complete one, which only helps a table whose steps
         keep their flags as the quest moves on (Elden Ring).
-        flags_moving_on(npc, is_on): flags outside the table that make the
-        game leave the state is_on reports. Apply and Reset ask whether to
-        clear them; flag_label names them in that question."""
+        quest_moves: a QuestMoves that tells when the game leaves the chosen
+        step by itself. Apply and Reset then ask whether to clear the flags
+        behind it, or whether to go on where clearing cannot stop it.
+        flag_label(flag) names those flags (default: from the table)."""
         if quest_flags is None:
-            from er_save_manager.data.quest_flags_db import QUEST_FLAGS
+            from er_save_manager.data.quest_flags_db import (
+                QUEST_FLAGS,
+                er_flag_label,
+                er_quest_moves,
+            )
 
             quest_flags = QUEST_FLAGS
+            quest_moves = er_quest_moves()
+            flag_label = er_flag_label
         QUEST_FLAGS = quest_flags
 
         dialog = ds.create(parent, "Quest Progress")
@@ -304,19 +312,42 @@ class QuestProgressDialog:
             with contextlib.suppress(ValueError, KeyError):
                 event_flag_accessor.set_flag(flag_id, value)
 
+        def _label(flag_id):
+            if flag_label is not None:
+                return flag_label(flag_id)
+            return quest_moves.label(flag_id, QUEST_FLAGS)
+
         def _flags_to_clear(npc_name, states):
             """Flags to clear along with writing states (flag -> on), as the
             user decides. None cancels the whole edit."""
-            if flags_moving_on is None:
+            if quest_moves is None:
                 return []
 
             def is_on(flag_id):
                 return states.get(flag_id, bool(_safe_get_flag(flag_id)))
 
-            flags = flags_moving_on(npc_name, is_on)
-            if not flags:
+            move = quest_moves.move_on(npc_name, states, is_on)
+            if move.to is not None:
+                text = f"The game moves {npc_name} from this step by itself"
+                step = state_name(move.to, QUEST_FLAGS[npc_name])
+                if step:
+                    text += f' to "{step}"'
+                listed = "\n".join(
+                    f"- {_label(f)} ({f}){'' if on else ': off'}"
+                    for f, on in move.because
+                )
+                text += (
+                    f", because of:\n\n{listed}\n\nQuest Progress cannot "
+                    "prevent this. Continue anyway?"
+                )
+                return (
+                    []
+                    if CTkMessageBox.askyesno("Quest Will Move On", text, parent=dialog)
+                    else None
+                )
+            if not move.clear:
                 return []
-            listed = "\n".join(f"- {flag_label(f)} ({f})" for f in flags)
+            listed = "\n".join(f"- {_label(f)} ({f})" for f in move.clear)
             answer = CTkMessageBox.askyesnocancel(
                 "Quest Would Move On",
                 f"The game moves {npc_name} on from this step by itself while "
@@ -326,7 +357,7 @@ class QuestProgressDialog:
             )
             if answer is None:
                 return None
-            return flags if answer else []
+            return move.clear if answer else []
 
         def _apply_step(index, npc_name):
             """Apply a quest step's flags, after the steps in between when
@@ -410,7 +441,7 @@ class QuestProgressDialog:
             steps = QUEST_FLAGS[npc_name]
             states = {f["id"]: False for step in steps for f in step["flags"]}
             # An empty range gets the first state when the game loads.
-            first = {f["id"]: True for f in steps[0]["flags"] if f["value"]}
+            first = quest_moves.first_states(npc_name, steps) if quest_moves else {}
             extra = _flags_to_clear(npc_name, states | first)
             if extra is None:
                 return
