@@ -1,10 +1,11 @@
 """
-Relic and relic effect icons for Nightreign.
+Relic, relic effect, chalice, garb and gesture icons for Nightreign.
 
 Icons are stored in data/nr_icons.db (SQLite): relic icons
 from EquipParamAntique iconId, effect icons from AttachEffectParam
 statusIconId (the game's buff category icons), chalice icons from
-AntiqueStandParam iconId. Images are loaded on demand
+AntiqueStandParam iconId, garb and gesture icons from EquipParamGoods
+iconId. Images are loaded on demand
 and cached in memory. Returns PIL Images; callers size them.
 """
 
@@ -23,6 +24,7 @@ _loaded = False
 _relic_keys: dict[int, int] = {}
 _effect_keys: dict[int, int] = {}
 _vessel_keys: dict[int, int] = {}
+_goods_keys: dict[int, int] = {}
 _cache: dict[int, PILImage.Image | None] = {}
 
 
@@ -38,6 +40,7 @@ def _ensure_loaded() -> bool:
     _relic_keys.update(_db.execute("SELECT relic_id, blob_id FROM relic_icons"))
     _effect_keys.update(_db.execute("SELECT effect_id, blob_id FROM effect_icons"))
     _vessel_keys.update(_db.execute("SELECT vessel_id, blob_id FROM vessel_icons"))
+    _goods_keys.update(_db.execute("SELECT goods_id, blob_id FROM goods_icons"))
     return True
 
 
@@ -94,3 +97,10 @@ def vessel_icon(vessel_id: int) -> PILImage.Image | None:
     if not _ensure_loaded():
         return None
     return _blob(_blob_id("vessel", vessel_id, _vessel_keys))
+
+
+def goods_icon(goods_id: int) -> PILImage.Image | None:
+    """Icon of a garb or gesture, or None when the game has none for it."""
+    if not _ensure_loaded():
+        return None
+    return _blob(_goods_keys.get(goods_id))

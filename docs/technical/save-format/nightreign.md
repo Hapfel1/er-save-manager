@@ -62,7 +62,12 @@ Everything after the item states is relative to where they end (call it S):
 - name + 0x50: online character id, u32. The server keeps one Deep of Night rank per id and account. 0 until the first online login, then the server writes the next free id; it also replaces an id the account never had. Two slots with the same id share a rank.
 - name + 0x5B8: u32 count, then 3065 inventory entries of 14 bytes: u32 handle, u32 amount, u32 acquisition id, u8 favorite, u8 new
 - entries end (E) + 0x6A: next acquisition id, always max(acquisition id) + 1
+- E + 0x11A: gesture list, 64 x u32
 - E + 0x21A: chalice / relic loadout chunk
+
+Gesture list: one value per GestureParam row in param order, row id * 4 + 1 when owned, row id * 4 when not. Bit 1 is set on some gestures, meaning unknown. Unused values are 0xFFFFFFFF.
+
+Garbs (goods 40000-40960) and unlocked chalices (AntiqueStandParam goodsId) are inventory entries: handle 0xB0000000 | goods id, amount 1, no item state. Starting chalices have no entry. Items sold at the Small Jar Bazaar also have the event flag ShopLineupParam eventFlag_forStock, set together with the entry or gesture.
 
 ## Chalice loadout chunk
 

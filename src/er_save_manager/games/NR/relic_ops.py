@@ -153,7 +153,7 @@ def _entry_count_offset(dec: bytearray) -> int:
     return _walk_states_cursor(dec) + 0x94 + 0x5B8
 
 
-def _next_acquisition_id(slot: NightreignSlot) -> int:
+def next_acquisition_id(slot: NightreignSlot) -> int:
     """Next acquisition_id: the stored counter, or past the highest in use."""
     scanned = max(
         (
@@ -271,7 +271,7 @@ def _spawn(
 
     # Read entry_count before expanding the buffer
     old_count = struct.unpack_from("<I", slot.decrypted, slot.entry_count_offset)[0]
-    acq_id = _next_acquisition_id(slot)
+    acq_id = next_acquisition_id(slot)
     item_id = 0x80000000 | (real_item_id & 0x00FFFFFF)
 
     # Insert 72 null bytes at spawn_offset to compensate for the state-loop delta,

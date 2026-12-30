@@ -1,6 +1,7 @@
 """
-Nightreign Event Flags tab: pages Flags (named flags and a lookup by flag id)
-and Range (every id in a typed range).
+Nightreign Event Flags tab: pages Flags (named flags and a lookup by flag id),
+Chalices, Garbs and Gestures (unlocks_page) and Range (every id in a typed
+range).
 
 Set and Clear stage the change; Apply All writes it with the other edits.
 Staging claims the flag id (pending.claim), so the newest staged edit of a
@@ -19,7 +20,9 @@ from er_save_manager.ui.tree_sort import sortable
 from er_save_manager.ui.utils import patch_combo_scroll
 from er_save_manager.validation.numbers import parse_whole
 
-from .event_flags import flag_infos, flag_stored
+from . import unlocks
+from .event_flags import FlagInfo, flag_infos, flag_stored
+from .unlocks_page import UnlocksPage
 
 _ALL_CATEGORIES = "All categories"
 _HINT = ("gray40", "gray60")
@@ -37,7 +40,17 @@ class NREventFlagsTab:
         self._get_nr_save = get_nr_save
         self._register_pending = register_pending
         self._current_slot = -1
-        self._infos = flag_infos()
+        # Named flags by id; the items on the unlock pages are left out of the
+        # Flags list, since their flag alone does not hand out the item
+        self._infos = dict(flag_infos())
+        self._unlock_flags = set()
+        for kind in (unlocks.CHALICE, unlocks.GARB, unlocks.GESTURE):
+            for item in unlocks.unlocks(kind):
+                if item.flag:
+                    self._unlock_flags.add(item.flag)
+                    owner = f"{item.hero_name}: " if kind == unlocks.GARB else ""
+                    name = f"{owner}{item.name} unlocked"
+                    self._infos.setdefault(item.flag, FlagInfo(kind, name))
         # Flag id -> staged state, only for flags that differ from the save
         self._staged: dict[int, bool] = {}
         self._rows: dict[int, str] = {}
@@ -63,6 +76,20 @@ class NREventFlagsTab:
         )
         self._tabs.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         page = self._tabs.add("Flags")
+        self._unlock_pages = []
+        for kind, title in (
+            (unlocks.CHALICE, "Chalices"),
+            (unlocks.GARB, "Garbs"),
+            (unlocks.GESTURE, "Gestures"),
+        ):
+            unlock_page = UnlocksPage(
+                self._tabs.add(title),
+                kind,
+                self._char,
+                self._unavailable_text,
+                show=lambda title=title: self._tabs.set(title),
+            )
+            self._unlock_pages.append(unlock_page)
         self._range = StagedFlagRange(
             self._tabs.add("Range"),
             _RANGE_PAGE,
@@ -87,7 +114,13 @@ class NREventFlagsTab:
         filters = ctk.CTkFrame(page, fg_color="transparent")
         filters.pack(fill="x", padx=10, pady=(0, 6))
         ctk.CTkLabel(filters, text="Category:").pack(side="left", padx=(0, 6))
-        categories = list(dict.fromkeys(info.category for info in self._infos.values()))
+        categories = list(
+            dict.fromkeys(
+                info.category
+                for flag, info in self._infos.items()
+                if flag not in self._unlock_flags
+            )
+        )
         self._category_var = ctk.StringVar(value=_ALL_CATEGORIES)
         category_combo = ctk.CTkComboBox(
             filters,
@@ -189,6 +222,8 @@ class NREventFlagsTab:
                     drop_claims=self._drop_flags,
                 )
             )
+        for unlock_page in self._unlock_pages:
+            unlock_page.setup_ui(self._register_pending)
         self._range.setup_ui()
         self._fill()
 
@@ -205,11 +240,14 @@ class NREventFlagsTab:
             0 <= slot_idx < len(save.slots) and not save.slots[slot_idx].is_empty()
         ):
             slot_idx = -1
-        if slot_idx != self._current_slot:
+        same_slot = slot_idx == self._current_slot
+        if not same_slot:
             self._staged.clear()
         self._current_slot = slot_idx
         self._drop_applied()
         self._fill()
+        for unlock_page in self._unlock_pages:
+            unlock_page.load(keep_staged=same_slot)
         self._range.load_slot(self._current_slot)
 
     def _loaded(self):
@@ -225,6 +263,11 @@ class NREventFlagsTab:
         if slot is None or slot.flags_error:
             return None
         return slot
+
+    def _unavailable_text(self) -> str:
+        slot = self._loaded()
+        error = slot.flags_error if slot is not None else None
+        return f"Unavailable: {error}." if error else "No character loaded."
 
     def _range_flags(self):
         slot = self._loaded()
@@ -255,12 +298,8 @@ class NREventFlagsTab:
         self._rows = {}
         char = self._char()
         if char is None:
-            slot = self._loaded()
-            error = slot.flags_error if slot is not None else None
             self._count_label.configure(text="")
-            self._status.configure(
-                text=f"Unavailable: {error}." if error else "No character loaded."
-            )
+            self._status.configure(text=self._unavailable_text())
             self._update_buttons()
             self._update_id()
             return
@@ -268,6 +307,8 @@ class NREventFlagsTab:
         category = self._category_var.get()
         query = self._search_var.get().strip().lower()
         for flag, info in self._infos.items():
+            if flag in self._unlock_flags:
+                continue
             if category != _ALL_CATEGORIES and info.category != category:
                 continue
             if query and query not in info.name.lower() and query != str(flag):
@@ -287,6 +328,8 @@ class NREventFlagsTab:
         self._drop_applied()
         self._refresh_states()
         self._range.view.refresh_states()
+        for unlock_page in self._unlock_pages:
+            unlock_page.refresh_states()
 
     def _refresh_states(self) -> None:
         char = self._char()
