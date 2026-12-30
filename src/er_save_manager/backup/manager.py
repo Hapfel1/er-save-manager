@@ -46,6 +46,9 @@ class BackupMetadata:
     file_size: int = 0
     compressed: bool = False
     favorite: bool = False
+    # LAUNCHER_SOURCE for a zip in the Convergence Launcher's folder; such
+    # entries are listed from disk and never written to metadata.json.
+    source: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -83,6 +86,16 @@ class BackupHistory:
 _BACKUP_EXTENSIONS = (".bak.zip", ".bak.gz", ".bak", ".zip", ".gz")
 # "<stem>_<YYYY-mm-dd_HH-MM-SS>[_<operation and description>]"
 _NAME_STAMP = re.compile(r"_(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})(?:_(.*))?$")
+# The Convergence Launcher zips the save on launch into this folder next to
+# it, as "<stem>_Conv_<type>_<dd-MM-yyyy_HH-mm-ss>.zip", type being
+# the save extension without its dot, stamp the save's modification time.
+LAUNCHER_FOLDER = "Convergence Backups"
+LAUNCHER_SOURCE = "convergence_launcher"
+_LAUNCHER_TYPES = (".cnv", ".co2", ".cnvco2")
+_LAUNCHER_NAME = re.compile(
+    r"^(?P<stem>.+)_Conv_(?P<type>cnvco2|cnv|co2)_"
+    r"(?P<stamp>\d{2}-\d{2}-\d{4}_\d{2}-\d{2}-\d{2})\.zip$"
+)
 # Temporary name of an unfinished write: "<target name>.tmp<writer pid>".
 _TMP_NAME = re.compile(r"^(.+)\.tmp(\d+)$")
 
@@ -153,6 +166,7 @@ _FIELD_TYPES = {
     "file_size": int,
     "compressed": bool,
     "favorite": bool,
+    "source": str,
 }
 
 
@@ -213,7 +227,63 @@ class BackupManager:
         self._ps_folder = is_userdata_file(self.save_path)
         stem = "userdata" if self._ps_folder else self.save_path.name
         self.backup_folder = self.save_path.parent / (stem + self.BACKUP_FOLDER_SUFFIX)
+        self.launcher_folder = self.save_path.parent / LAUNCHER_FOLDER
         self._history: BackupHistory | None = None
+
+    def _launcher_prefix(self) -> str | None:
+        """Name start of the launcher zips of this save, None when the
+        launcher does not back up its extension."""
+        base, _, ext = self.save_path.name.partition(".")
+        ext = ext.lower()
+        if self._ps_folder or "." + ext not in _LAUNCHER_TYPES:
+            return None
+        return f"{base}_Conv_{ext}_"
+
+    def is_launcher_backup(self, backup_name: str) -> bool:
+        prefix = self._launcher_prefix()
+        return (
+            prefix is not None
+            and backup_name.startswith(prefix)
+            and _LAUNCHER_NAME.match(backup_name) is not None
+        )
+
+    def launcher_backups(self) -> list[BackupMetadata]:
+        """The Convergence Launcher's zips of this save, newest first."""
+        if self._launcher_prefix() is None:
+            return []
+        try:
+            paths = list(self.launcher_folder.iterdir())
+        except OSError:
+            return []
+        found = []
+        for path in paths:
+            if not self.is_launcher_backup(path.name):
+                continue
+            stamp = _LAUNCHER_NAME.match(path.name)["stamp"]
+            try:
+                when = datetime.strptime(stamp, "%d-%m-%Y_%H-%M-%S")
+                size = path.stat().st_size
+            except (ValueError, OSError):
+                continue
+            found.append(
+                BackupMetadata(
+                    filename=path.name,
+                    original_file=self.save_path.name,
+                    timestamp=when.isoformat(),
+                    operation="convergence_launcher",
+                    file_size=size,
+                    compressed=True,
+                    source=LAUNCHER_SOURCE,
+                )
+            )
+        found.sort(key=lambda b: b.timestamp, reverse=True)
+        return found
+
+    def backup_path(self, backup_name: str) -> Path:
+        """Path of a backup listed by list_backups."""
+        if self.is_launcher_backup(backup_name):
+            return self.launcher_folder / backup_name
+        return self.backup_folder / backup_name
 
     def _save_files(self) -> list[Path]:
         """Files one backup of this save contains."""
@@ -606,10 +676,20 @@ class BackupManager:
         """
         List all backups for this save file.
 
+        The Convergence Launcher's zips of the save are included; pruning,
+        deleting and locking leave them alone.
+
         Returns:
             List of BackupMetadata sorted by timestamp (newest first)
         """
-        return self.history.backups
+        launcher = self.launcher_backups()
+        if not launcher:
+            return self.history.backups
+        return sorted(
+            [*self.history.backups, *launcher],
+            key=lambda b: b.timestamp,
+            reverse=True,
+        )
 
     def restore_backup(self, backup_name: str) -> bool:
         """
@@ -624,7 +704,7 @@ class BackupManager:
         Returns:
             True if successful
         """
-        backup_path = self.backup_folder / backup_name
+        backup_path = self.backup_path(backup_name)
         if not backup_path.exists():
             raise FileNotFoundError(f"Backup not found: {backup_name}")
 
@@ -670,7 +750,7 @@ class BackupManager:
         Returns:
             True if successful
         """
-        backup_path = self.backup_folder / backup_name
+        backup_path = self.backup_path(backup_name)
         if not backup_path.exists():
             raise FileNotFoundError(f"Backup not found: {backup_name}")
 
@@ -702,6 +782,10 @@ class BackupManager:
         Returns:
             True if successful
         """
+        if self.is_launcher_backup(backup_name):
+            raise ValueError(
+                f"{backup_name} belongs to the Convergence Launcher and is kept."
+            )
         backup_path = self.backup_folder / backup_name
         if backup_path.exists():
             backup_path.unlink()
@@ -800,7 +884,7 @@ class BackupManager:
         Returns:
             BackupMetadata or None if not found
         """
-        for backup in self.history.backups:
+        for backup in self.list_backups():
             if backup.filename == backup_name:
                 return backup
         return None

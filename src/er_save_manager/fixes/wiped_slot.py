@@ -85,6 +85,36 @@ def manager_backup_count(save_path: str | Path) -> int:
         return 0
 
 
+def find_launcher_backup(
+    save_path: str | Path, slot_index: int
+) -> tuple[int, RecoverySource | None]:
+    """(number of Convergence Launcher zips of the save, the newest one that
+    still has the slot's character or None). Zips are read newest first
+    until one has it."""
+    import zipfile
+
+    from er_save_manager.backup.manager import BackupManager
+    from er_save_manager.parser import Save
+
+    try:
+        manager = BackupManager(Path(save_path))
+        backups = manager.launcher_backups()
+    except Exception:
+        return 0, None
+    for backup in backups:
+        path = manager.backup_path(backup.filename)
+        character = None
+        with contextlib.suppress(Exception), zipfile.ZipFile(path) as zipf:
+            names = zipf.namelist()
+            if len(names) == 1:
+                save = Save.from_bytes(zipf.read(names[0]))
+                character = _slot_character(save, slot_index)
+        if character:
+            modified = datetime.fromisoformat(backup.timestamp)
+            return len(backups), RecoverySource(path, character, modified)
+    return len(backups), None
+
+
 # Shadow copy devices are numbered from 1 and never reused; numbers of
 # deleted copies leave gaps, so every index up to the limit is probed.
 _SHADOW_COPY_LIMIT = 512

@@ -22,6 +22,7 @@ _CONTROL = 0x0004
 STAR_COLOR_ON = "#e5b54a"
 STAR_COLOR_ON_OUTLINE = "#a87520"
 STAR_COLOR_OFF = "#8a8a8a"
+LAUNCHER_LABEL = "Convergence Launcher"
 _STAR_IMAGES: dict[bool, ctk.CTkImage] = {}
 
 
@@ -182,7 +183,8 @@ class BackupManagerTab:
             "Backup Format:\n"
             "  Timestamp: YYYY-MM-DD_HH-MM-SS\n"
             "  Location: [save_name].<ext>.backups/\n"
-            "  Metadata: Character info, operation type, changes made\n\n"
+            "  Metadata: Character info, operation type, changes made\n"
+            "  Convergence Launcher backups (Convergence Backups/) are listed too\n\n"
             "Locked Backups:\n"
             "  Click the star next to a backup in the backup manager window\n"
             "  to lock it. Locked backups are never auto-deleted."
@@ -486,12 +488,14 @@ class BackupManagerTab:
                 )
                 item_frame.pack(fill=tk.X, padx=5, pady=3)
 
+                # The launcher's zips are pruned by the launcher, so they
+                # get no lock star.
                 star_label = ctk.CTkLabel(
                     item_frame,
                     text="",
-                    image=get_star_image(backup.favorite),
+                    image=None if backup.source else get_star_image(backup.favorite),
                     width=STAR_SIZE + 8,
-                    cursor="hand2",
+                    cursor="" if backup.source else "hand2",
                 )
                 star_label.pack(side=tk.RIGHT, padx=(6, 12))
 
@@ -507,7 +511,10 @@ class BackupManagerTab:
                     justify=tk.LEFT,
                 ).pack(anchor=tk.W)
 
-                info_text = f"{ts}  |  {backup.operation or 'manual'}  |  {backup.description or ''}  |  {size_mb}"
+                if backup.source:
+                    info_text = f"{ts}  |  {LAUNCHER_LABEL}  |  {size_mb}"
+                else:
+                    info_text = f"{ts}  |  {backup.operation or 'manual'}  |  {backup.description or ''}  |  {size_mb}"
                 ctk.CTkLabel(
                     content_frame,
                     text=info_text,
@@ -537,9 +544,11 @@ class BackupManagerTab:
 
                     return _toggle
 
-                star_label.bind(
-                    "<Button-1>", make_toggle_lock(backup.filename, backup, star_label)
-                )
+                if not backup.source:
+                    star_label.bind(
+                        "<Button-1>",
+                        make_toggle_lock(backup.filename, backup, star_label),
+                    )
 
                 backup_items[backup.filename] = {
                     "frame": item_frame,
@@ -844,8 +853,17 @@ class BackupManagerTab:
             if not selected:
                 notify(dialog, "Select one or more backups to delete.", "warning")
                 return
+            launcher = [fn for fn in selected if backup_items[fn]["metadata"].source]
             locked = [fn for fn in selected if backup_items[fn]["metadata"].favorite]
-            targets = [fn for fn in selected if fn not in locked]
+            targets = [fn for fn in selected if fn not in locked and fn not in launcher]
+            if launcher and not targets and not locked:
+                CTkMessageBox.showwarning(
+                    "Launcher Backup",
+                    "Backups made by the Convergence Launcher are not deleted "
+                    "here; it removes its old backups itself.",
+                    parent=dialog,
+                )
+                return
             if not targets:
                 CTkMessageBox.showwarning(
                     "Backup Locked",
@@ -860,6 +878,10 @@ class BackupManagerTab:
                 else f"{len(targets)} backups"
             )
             note = f"\n\n{len(locked)} locked backup(s) will be kept." if locked else ""
+            if launcher:
+                note += (
+                    f"\n\n{len(launcher)} Convergence Launcher backup(s) will be kept."
+                )
             if not CTkMessageBox.askyesno(
                 "Delete Backup" if len(targets) == 1 else "Delete Backups",
                 f"Delete {what}?{note}\n\nThis cannot be undone.",
@@ -904,13 +926,21 @@ class BackupManagerTab:
             ds.button_row(main_frame, [{"text": "Close", "command": dd.destroy}])
             ds.header(main_frame, info.filename)
 
-            rows = [
-                ("Created", info.timestamp[:19].replace("T", " ")),
-                ("Operation", info.operation or "manual"),
-                ("Description", info.description or ""),
-                ("Size", f"{info.file_size / (1024 * 1024):.2f} MB"),
-                ("Folder", str(manager.backup_folder)),
-            ]
+            if info.source:
+                rows = [
+                    ("Save modified", info.timestamp[:19].replace("T", " ")),
+                    ("Made by", LAUNCHER_LABEL),
+                    ("Size", f"{info.file_size / (1024 * 1024):.2f} MB"),
+                    ("Folder", str(manager.launcher_folder)),
+                ]
+            else:
+                rows = [
+                    ("Created", info.timestamp[:19].replace("T", " ")),
+                    ("Operation", info.operation or "manual"),
+                    ("Description", info.description or ""),
+                    ("Size", f"{info.file_size / (1024 * 1024):.2f} MB"),
+                    ("Folder", str(manager.backup_folder)),
+                ]
             box = ds.box(main_frame, pady=(12, 0))
             box.grid_columnconfigure(1, weight=1)
             for i, (label, value) in enumerate(rows):
