@@ -686,4 +686,6 @@ class DSRNPCTab:
             commit=commit,
             apply_all=False,
             quest_moves=quest_moves(),
+            boss_names={b["id"]: b["name"] for b in self._bosses},
+            boss_page="NPCs & Bosses > Bosses",
         )

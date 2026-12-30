@@ -72,6 +72,8 @@ def flag_infos() -> dict[int, FlagInfo]:
         area, name = boss["area"], boss["name"]
         add(boss["dead_flag"], "Boss", area, f"{name} defeated")
         add(boss.get("progress_flag"), "Boss", area, f"{name} defeated (story)")
+        for flag in boss["quest_flags"]:
+            add(flag, "Boss", area, f"{name} defeated (quests)")
 
     for bonfire in _load("bonfires.json"):
         flags = bonfire["flags"]

@@ -282,7 +282,7 @@ class DS3NpcsTab:
     def _open_quests(self) -> None:
         from er_save_manager.data.quest_flags_db import load_quest_table
         from er_save_manager.games.DS3.event_flags import flag_infos
-        from er_save_manager.games.DS3.quest_triggers import quest_moves
+        from er_save_manager.games.DS3.quest_triggers import boss_names, quest_moves
         from er_save_manager.ui.quest_progress_dialog import QuestProgressDialog
 
         # The dialog writes the file itself; unapplied edits of any page
@@ -338,6 +338,8 @@ class DS3NpcsTab:
             apply_all=False,
             quest_moves=moves,
             flag_label=flag_label,
+            boss_names=boss_names(),
+            boss_page="NPCs & Bosses > Bosses",
         )
 
     def _stage_selected(self, revive: bool) -> None:

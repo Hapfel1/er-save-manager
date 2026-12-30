@@ -13,9 +13,10 @@ from er_save_manager.data.quest_flags_db import (
     load_quest_table,
 )
 from er_save_manager.games.DS2.save import EventFlags
+from er_save_manager.games.DS3.quest_triggers import boss_names, trigger_flags
 from er_save_manager.games.DS3.quest_triggers import quest_moves as ds3_moves
-from er_save_manager.games.DS3.quest_triggers import trigger_flags
 from er_save_manager.games.DS3.slot import DS3Slot
+from er_save_manager.games.DS3.tabs.bosses import _set_boss
 from er_save_manager.games.DSR.quest_triggers import quest_moves as dsr_moves
 from er_save_manager.ui.quest_progress_dialog import is_tracked, steps_up_to
 
@@ -177,3 +178,32 @@ def test_moves_name_known_npcs():
         data = moves().data
         assert set(data["transitions"]) <= set(steps or QUEST_FLAGS)
         assert set(data["transitions"]) == set(data["states"])
+
+
+def test_reviving_the_boss_keeps_the_step():
+    def bosses(npc, state, *on):
+        return ds3_moves().bosses_to_revive(
+            npc, {state: True}, {state, *on}.__contains__, boss_names()
+        )
+
+    assert bosses("Hawkwood the Deserter", 1100, 9303, 9306) == [
+        "Curse-rotted Greatwood",
+        "Crystal Sage",
+    ]
+    # The lit bonfire moves Leonhard on without Vordt as well.
+    assert bosses("Ringfinger Leonhard", 1140, 9301, 13000005) == []
+
+
+def test_ds3_boss_respawn_clears_the_quest_flags():
+    class Char(set):
+        get_flag = set.__contains__
+
+        def set_flag(self, flag, on):
+            (self.add if on else self.discard)(flag)
+
+    boss = {"dead_flag": 1, "progress_flag": None, "quest_flags": [2, 3]}
+    char = Char()
+    _set_boss(char, boss, True)
+    assert char == {1, 2, 3}
+    _set_boss(char, boss, False)
+    assert not char

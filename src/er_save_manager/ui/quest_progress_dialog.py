@@ -65,6 +65,8 @@ class QuestProgressDialog:
         apply_all=True,
         quest_moves=None,
         flag_label=None,
+        boss_names=None,
+        boss_page="",
     ):
         """quest_flags: NPC -> steps table (default: the Elden Ring table).
         commit(description): backs up and writes the save for games other
@@ -82,10 +84,12 @@ class QuestProgressDialog:
         quest_moves: a QuestMoves that tells when the game leaves the chosen
         step by itself. Apply and Reset then ask whether to clear the flags
         behind it, or whether to go on where clearing cannot stop it.
-        flag_label(flag) names those flags (default: from the table)."""
+        flag_label(flag) names those flags (default: from the table).
+        boss_names: boss defeat flag -> name, for bosses boss_page revives."""
         if quest_flags is None:
             from er_save_manager.data.quest_flags_db import (
                 QUEST_FLAGS,
+                er_boss_names,
                 er_flag_label,
                 er_quest_moves,
             )
@@ -93,6 +97,8 @@ class QuestProgressDialog:
             quest_flags = QUEST_FLAGS
             quest_moves = er_quest_moves()
             flag_label = er_flag_label
+            boss_names = er_boss_names()
+            boss_page = "Event Flags > Boss Respawn"
         QUEST_FLAGS = quest_flags
 
         dialog = ds.create(parent, "Quest Progress")
@@ -313,6 +319,8 @@ class QuestProgressDialog:
                 event_flag_accessor.set_flag(flag_id, value)
 
         def _label(flag_id):
+            if boss_names and flag_id in boss_names:
+                return f"{boss_names[flag_id]} defeated"
             if flag_label is not None:
                 return flag_label(flag_id)
             return quest_moves.label(flag_id, QUEST_FLAGS)
@@ -328,17 +336,26 @@ class QuestProgressDialog:
 
             move = quest_moves.move_on(npc_name, states, is_on)
             if move.to is not None:
-                text = f"The game moves {npc_name} from this step by itself"
                 step = state_name(move.to, QUEST_FLAGS[npc_name])
-                if step:
-                    text += f' to "{step}"'
+                target = f' to "{step}"' if step else " on"
                 listed = "\n".join(
                     f"- {_label(f)} ({f}){'' if on else ': off'}"
                     for f, on in move.because
                 )
-                text += (
-                    f", because of:\n\n{listed}\n\nQuest Progress cannot "
-                    "prevent this. Continue anyway?"
+                bosses = quest_moves.bosses_to_revive(
+                    npc_name, states, is_on, boss_names or {}
+                )
+                if bosses:
+                    advice = (
+                        f"If you don't want this, revive {' and '.join(bosses)} "
+                        f"first ({boss_page})."
+                    )
+                else:
+                    advice = "Quest Progress cannot prevent this."
+                text = (
+                    f"{npc_name} will not stay at this step. The game moves the "
+                    f"quest{target} because of:\n\n{listed}\n\n{advice}\n\n"
+                    "Continue anyway?"
                 )
                 return (
                     []

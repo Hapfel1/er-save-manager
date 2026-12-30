@@ -7,6 +7,7 @@ not describe.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
@@ -38,3 +39,10 @@ def trigger_names() -> dict[int, tuple[str, str]]:
     """flag -> (NPC, label) of the flags with a label of their own."""
     names = quest_moves().data["names"]
     return {int(f): (npc, label) for f, (npc, label) in names.items()}
+
+
+def boss_names() -> dict[int, str]:
+    """Boss defeat flag quests read -> boss."""
+    path = Path(__file__).parent / "data" / "bosses.json"
+    bosses = json.loads(path.read_text(encoding="utf-8"))
+    return {flag: b["name"] for b in bosses for flag in b["quest_flags"]}

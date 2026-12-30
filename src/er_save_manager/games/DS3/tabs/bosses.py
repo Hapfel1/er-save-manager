@@ -3,10 +3,11 @@ DS3 Bosses tab - boss defeat state editing.
 
 Each boss has a "dead" event flag (the one the game's boss scripts check),
 and the main-story bosses also have a "Defeated X" progression flag that
-Firelink Shrine and NPC scripts read. Kill sets both, Respawn clears both;
-no other flag in the block is touched. Flag ids come from bosses.json,
+Firelink Shrine and NPC scripts read. The boss's death event also sets the
+quest_flags, which NPC quests read and no event clears. Kill sets them all,
+Respawn clears them all; no other flag in the block is touched. Flag ids come from bosses.json,
 generated from the game's event scripts. Kill and Respawn stage the change
-(rows marked " *"); Apply All writes it. Staging claims the two flags
+(rows marked " *"); Apply All writes it. Staging claims these flags
 (pending.claim).
 """
 
@@ -28,13 +29,13 @@ _PAGE = "Bosses"
 
 
 def _set_boss(char, boss: dict, defeated: bool) -> None:
-    char.set_flag(boss["dead_flag"], defeated)
-    if boss.get("progress_flag"):
-        char.set_flag(boss["progress_flag"], defeated)
+    for flag in _boss_flags(boss):
+        char.set_flag(flag, defeated)
 
 
 def _boss_flags(boss: dict) -> set[int]:
-    return {f for f in (boss["dead_flag"], boss.get("progress_flag")) if f}
+    flags = (boss["dead_flag"], boss.get("progress_flag"), *boss["quest_flags"])
+    return {f for f in flags if f}
 
 
 def _boss_noop(char, boss: dict, defeated: bool) -> bool:

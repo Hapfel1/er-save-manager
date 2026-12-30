@@ -198,3 +198,22 @@ class QuestMoves:
                     return MoveOn(to=max(end), because=because)
                 break
         return out
+
+    def bosses_to_revive(
+        self, npc: str, states: dict[int, bool], is_on: IsOn, bosses: dict[int, str]
+    ) -> list[str]:
+        """Bosses (bosses: defeat flag -> name) that keep the quest at states
+        when revived, empty when that is not enough."""
+        revived: list[int] = []
+
+        def now(flag: int) -> bool:
+            return flag not in revived and is_on(flag)
+
+        while True:
+            move = self.move_on(npc, states, now)
+            if move.to is None:
+                return list(dict.fromkeys(bosses[f] for f in revived))
+            found = [f for f, on in move.because if on and f in bosses]
+            if not found:
+                return []
+            revived += found

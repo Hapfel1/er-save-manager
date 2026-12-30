@@ -16,6 +16,7 @@ import json
 from functools import cache
 from pathlib import Path
 
+from er_save_manager.data.boss_data import BOSSES
 from er_save_manager.data.event_flags_db import get_flag_info
 from er_save_manager.data.quest_moves import QuestMoves
 
@@ -55,3 +56,15 @@ def er_quest_moves() -> QuestMoves:
 def er_flag_label(flag: int) -> str:
     info = get_flag_info(flag)
     return info["name"] if info else er_quest_moves().label(flag, QUEST_FLAGS)
+
+
+def er_boss_names() -> dict[int, str]:
+    """Boss defeat flag -> boss, for the flags Boss Respawn clears."""
+    return {
+        flag: name
+        for name, boss in BOSSES.items()
+        for flag in boss["flags"]
+        if 9100 <= flag < 9200
+        or flag == 9412  # Radahn
+        or (flag >= 10_000_000 and flag % 1000 in (800, 850))
+    }
