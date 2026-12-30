@@ -7,6 +7,11 @@ npcs.json: the common NPC state range (alive, hostile, provoked, dead). The
 area is that of the NPC's first quest step, else that of its first map in
 chr_bits (map mAA_BB uses flag range 1AAB).
 quest_steps.json: a quest flag is named after the first step that sets it.
+quest_triggers.json: a talk or reward flag is named after the first quest step
+that needs it.
+item_pickups.json: one-time item flags (ItemLotParam getItemFlagId) with their
+items. Flags of a map (5AABxxxx) are pickups and drops there, the others are
+rewards of NPCs, bosses and covenants.
 Playthrough flags 50-56: the one-hot lap flags the NG+ counter keeps in step.
 """
 
@@ -17,10 +22,14 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from er_save_manager.games.DS3.quest_triggers import trigger_flags, trigger_names
+
 _DATA_DIR = Path(__file__).parent / "data"
 
 # Lap flag of NG (50) to NG+6 and later (56)
 _LAP_FLAGS = range(50, 57)
+# 5AABxxxx: flag // 10000 minus this is the map's flag range 1AAB
+_PICKUP_TO_MAP = 4000
 
 
 @dataclass(frozen=True)
@@ -97,5 +106,17 @@ def flag_infos() -> dict[int, FlagInfo]:
             for flag, value in states:
                 if value:
                     add(flag, "Quest", area, f"{npc}: {step}")
+
+    for flag, (npc, label) in trigger_names().items():
+        add(flag, "Quest trigger", quests[npc][0][1], f"{npc}: {label}")
+    for flag, npc, state in trigger_flags():
+        info = infos[state]
+        step = info.label.removeprefix(f"{npc}: ")
+        add(flag, "Quest trigger", info.area, f'{npc}: needed for "{step}"')
+
+    for key, items in _load("item_pickups.json").items():
+        flag = int(key)
+        area = range_areas.get(flag // 10000 - _PICKUP_TO_MAP)
+        add(flag, "Item pickup" if area else "Reward", area or "", items)
 
     return infos

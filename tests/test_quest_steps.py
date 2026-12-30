@@ -9,6 +9,8 @@ import pytest
 
 from er_save_manager.data.quest_flags_db import QUEST_FLAGS, load_quest_table
 from er_save_manager.games.DS2.save import EventFlags
+from er_save_manager.games.DS3.quest_triggers import flags_moving_on, trigger_flags
+from er_save_manager.games.DS3.slot import DS3Slot
 from er_save_manager.ui.quest_progress_dialog import is_tracked, steps_up_to
 
 GAMES = Path(__file__).parent.parent / "src" / "er_save_manager" / "games"
@@ -113,3 +115,25 @@ def test_steps_up_to_applies_the_steps_in_between():
     # Steps that only clear flags are not tracked
     assert not is_tracked(_step((10, 0), (11, 0)))
     assert is_tracked(_step((10, 0), (11, 1)))
+
+
+def test_ds3_flags_that_move_a_quest_on():
+    def moving(npc, *on):
+        return flags_moving_on(npc, set(on).__contains__)
+
+    # Healed Dark Sigil: Yuria leaves from both states before and after the
+    # wedding. Before it, the wedding reward flag moves her on as well.
+    assert moving("Yuria of Londor", 1041, 74000124) == [74000124]
+    assert moving("Yuria of Londor", 1042, 50006193) == []
+    assert set(moving("Yuria of Londor", 1041, 74000124, 50006193)) == {
+        74000124,
+        50006193,
+    }
+    # One flag is enough where the event needs several: the tomes stay given.
+    tomes = range(73101710, 73101751, 10)
+    assert moving("Irina of Carim", 1282, 74000351, *tomes) == [74000351]
+    # A defeated boss cannot be cleared here.
+    assert moving("Hawkwood the Deserter", 1100, 9303) == []
+    # Every flag offered can be written, or is skipped when read as off.
+    unstored = {f for f, _, _ in trigger_flags() if not DS3Slot.flag_stored(f)}
+    assert not unstored
