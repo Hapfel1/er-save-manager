@@ -35,8 +35,7 @@ from er_save_manager.ui.pending import (
     var_state,
     write_failed,
 )
-from er_save_manager.ui.scrollable_frame import ScrollableFrame
-from er_save_manager.ui.utils import game_blocks_write
+from er_save_manager.ui.utils import bind_mousewheel, game_blocks_write
 from er_save_manager.validation.names import name_problem
 from er_save_manager.validation.numbers import parse_whole
 
@@ -238,8 +237,9 @@ class DS2EditorTab:
             self.equipment_panel.reload_if_unchanged()
 
     def _build_stats_tab(self, parent) -> None:
-        body = ScrollableFrame(parent, fg_color="transparent")
+        body = ctk.CTkScrollableFrame(parent, fg_color="transparent")
         body.pack(fill="both", expand=True)
+        bind_mousewheel(body)
 
         fields = ctk.CTkFrame(body, fg_color="transparent")
         fields.pack(fill="x", padx=10, pady=(10, 5))

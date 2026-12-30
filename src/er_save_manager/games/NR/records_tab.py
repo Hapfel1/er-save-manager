@@ -26,7 +26,7 @@ from er_save_manager.ui.pending import (
     StageError,
     var_state,
 )
-from er_save_manager.ui.scrollable_frame import ScrollableFrame
+from er_save_manager.ui.utils import bind_mousewheel
 
 from .parser import LEGACY_HINT
 from .records import (
@@ -223,8 +223,9 @@ class NRRecordsTab:
         )
         self._totals_label.pack(side="right", padx=(0, 10))
 
-        self._body = ScrollableFrame(outer, fg_color="transparent")
+        self._body = ctk.CTkScrollableFrame(outer, fg_color="transparent")
         self._body.pack(fill="both", expand=True, padx=6, pady=(0, 6))
+        bind_mousewheel(self._body)
         self._locked = ds.wrap_to_width(
             ctk.CTkLabel(
                 self._body,
@@ -401,7 +402,6 @@ class NRRecordsTab:
             return
         self._locked.pack_forget()
         self._build_tables(rec)
-        self._body.refit()
         self._vars[_PLAY_TIME].set(_fmt_time(slot.play_time_ms))
         for f in SUMMARY_FIELDS + NORMAL_ALL + NORMAL_BEST + DEPTHS_ALL + DEPTHS_BEST:
             value = rec.values[f.key]
