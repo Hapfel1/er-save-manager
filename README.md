@@ -29,7 +29,7 @@ Download the [latest release](https://github.com/Hapfel1/er-save-manager/release
   - Supports Steam (standard and Flatpak) and Steam Deck
   - Finds Proton compatdata folders and warns about non-default save locations
   - Uses the desktop's own file dialogs (zenity or kdialog)
-- **PlayStation / Switch**: decrypted console saves: PlayStation `memory.dat` and PS4 `userdata` folders, also Elden Ring Switch 2 `ER_____0000_userdata` folders
+- **PlayStation / Switch / Xbox**: decrypted console saves: PlayStation `memory.dat` and PS4 `userdata` folders, also Elden Ring Switch 2 `ER_____0000_userdata` folders and exported Xbox `userdata` folders (Elden Ring, Dark Souls Remastered)
 
 ### Usage
 
@@ -56,7 +56,7 @@ Download the [latest release](https://github.com/Hapfel1/er-save-manager/release
 |------|----------|
 | **Elden Ring** | Save Fixer, Character Management, Character, Inventory, Equipment and Appearance Editors, World Map and Teleportation, Bosses, NPCs, Quests, Event Flags, community characters and presets, Backup Manager, SteamID Patcher, Troubleshooter. Supports Seamless Co-op and Convergence |
 | **Nightreign** | Relic spawning and editing with game icons and the game's roll rules, invalid relic checks, Chalice Loadouts and Presets, Battle Records, Murk and Sovereign Sigils, Event Flags, Character Management, Save Fixer, decrypted PlayStation saves, Daybreak saves (`.db2`) |
-| **Dark Souls Remastered** | Stats, Equipment, Appearance, Item Spawning, Character Management, Save Fixer, Bosses, NPCs, Quests, Bonfires and Teleport, Doors, Shortcuts, Item Pickups, Event Flags, PS4 saves, Seamless Co-op |
+| **Dark Souls Remastered** | Stats, Equipment, Appearance, Item Spawning, Character Management, Save Fixer, Bosses, NPCs, Quests, Bonfires and Teleport, Doors, Shortcuts, Item Pickups, Event Flags, PS4 and Xbox saves, Seamless Co-op |
 | **Dark Souls II SotFS** | Stats, Equipment, Appearance, Item Spawning, Souls Planner build import, Character Management, Save Fixer, Bonfires and Teleport, Bosses, NPCs, Invaders, Quests, Doors, Item Pickups, Event Flags, PS4 saves, Seamless Co-op |
 | **Dark Souls III** | Stats, Equipment, Appearance, Item Spawning, Character Management, Save Fixer, Bosses, NPCs, Quests, Bonfires and Teleport, Gestures, Event Flags, PS4 saves. Supports Convergence, Cinders and Seamless Co-op |
 | **Sekiro** | Character Management, Item Spawning and Inventory Editing, Backup Manager, SteamID Patcher. Supports Seamless Co-op |
@@ -100,7 +100,7 @@ Detects and fixes common save corruption and infinite loading screens:
 - Move characters between slots and copy them between saves
 - Delete a character
 - **Copy to Another Extension**: copy the save to `.sl2`, `.co2` (Seamless Co-op), `.cnv` or `.cnvco2` (Convergence), skipping characters with content the target setup lacks
-- **Console copies**: copy a PC save to PlayStation or Switch 2 and back
+- **Console copies**: copy a PC save to PlayStation or Switch 2 and back, or an Xbox save (Elden Ring, Dark Souls Remastered) to PC
 
 </details>
 
@@ -292,7 +292,7 @@ Checks your game installation, your save file and software that could cause issu
 - Event Flags: named flags with a flag id row, open or close doors, mark levers used, respawn item pickups and chests
 - NG+ cycle editing
 - Community character and preset browsers
-- PS4 saves (decrypted `userdata` folders), including transfer between PS4 and PC
+- PS4 and Xbox saves (`userdata` folders), including transfer between console and PC
 
 </details>
 

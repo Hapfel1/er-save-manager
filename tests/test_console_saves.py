@@ -5,11 +5,14 @@ games/ps_userdata.py and games/*/platform.py).
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 from pathlib import Path
 
 import pytest
 
+from er_save_manager.backup.character_restore import backup_characters
+from er_save_manager.backup.manager import BackupManager
 from er_save_manager.games import extension_copy as ec
 from er_save_manager.games import ps_userdata
 from er_save_manager.games.ds2_dsr_steamid import detect_steamid
@@ -37,6 +40,13 @@ def _write_switch(save: Save, folder: Path) -> Path:
     for name, data in plat.switch2_files(plat.convert(save, plat.SWITCH2)).items():
         (folder / name).write_bytes(data)
     return folder / "ER_____0000_userdata0000"
+
+
+def _write_xbox(save: Save, folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    for i, data in enumerate(plat.convert(save, plat.SWITCH2)):
+        (folder / f"userdata{i:04d}").write_bytes(data + hashlib.md5(data).digest())
+    return folder / "userdata0000"
 
 
 def test_er_pc_ps_round_trip(sanitized_save):
@@ -77,6 +87,34 @@ def test_switch2_folder(sanitized_save, tmp_path):
     (first.parent / "ER_____0000_userdata0007").unlink()
     with pytest.raises(ps_userdata.IncompleteFolderError, match="userdata0007"):
         Save.from_file(str(first))
+
+
+def test_xbox_folder(sanitized_save, tmp_path):
+    first = _write_xbox(sanitized_save, tmp_path / "xbox")
+    assert identify_game(first) == "elden_ring"
+    before = _files(first.parent)
+    save = Save.from_file(str(first))
+    slots = _slots(sanitized_save)
+    assert save.platform == "xbox" and _slots(save) == slots
+
+    manager = BackupManager(first)
+    manager.create_backup("test", "test", save)
+    backup = manager.list_backups()[0].filename
+    assert [c.slot for c in backup_characters(manager, backup)] == slots
+
+    save._raw_data[save._user_data_11_offset] ^= 0xFF
+    save.to_file(str(first))
+    after = _files(first.parent)
+    assert [n for n in after if after[n] != before[n]] == ["userdata0011"]
+    data = after["userdata0011"]
+    assert hashlib.md5(data[:-16]).digest() == data[-16:]
+
+    (tmp_path / "pc").mkdir()
+    plan = ec.make_plan("elden_ring", first, ".sl2", tmp_path / "pc")
+    ec.write_copy(plan, [c.slot for c in plan.copyable], STEAM_ID)
+    pc = Save.from_file(str(plan.target))
+    assert _slots(pc) == [c.slot for c in plan.copyable]
+    assert pc.user_data_10_parsed.steam_id == STEAM_ID
 
 
 def test_er_copy_between_platforms(sanitized_save_path, tmp_path):
@@ -151,7 +189,7 @@ def test_console_labels_and_ban_warnings(sanitized_save, tmp_path):
     )
     from er_save_manager.ui.gui import _console_labels
 
-    assert _console_labels("elden_ring")[0] == "PS / Switch Save?"
+    assert _console_labels("elden_ring")[0] == "Console Save?"
     assert _console_labels("nightreign")[0] == "PS Save?"
     assert _console_labels("dark_souls_2")[0] == "PS4 Save?"
 
@@ -159,6 +197,7 @@ def test_console_labels_and_ban_warnings(sanitized_save, tmp_path):
     ps.write_bytes(plat.ps_bytes(plat.convert(sanitized_save, plat.PS)))
     for path, key in (
         (_write_switch(sanitized_save, tmp_path / "sw"), "elden_ring_switch2"),
+        (_write_xbox(sanitized_save, tmp_path / "xbox"), "elden_ring_xbox"),
         (ps, "elden_ring_ps"),
     ):
         assert is_vanilla_save(str(path)) and key in _GAME_TEXT
@@ -175,6 +214,9 @@ def test_console_labels_and_ban_warnings(sanitized_save, tmp_path):
         key = f"{game}_ps4"
         assert is_vanilla_save(str(path)) and key in _GAME_TEXT
         assert warning_key(game, str(path)) == key
+    _write_dsr_folder(tmp_path / "dsrx", encrypted=True, xbox=True)
+    key = warning_key("dark_souls_remastered", str(tmp_path / "dsrx" / "userdata0010"))
+    assert key == "dark_souls_remastered_xbox" and key in _GAME_TEXT
     assert "PlayStation Network" in _GAME_TEXT["dark_souls_3_ps4"][0]
     # A folder of another game gets that game's plain key
     assert warning_key("dark_souls_2", str(tmp_path / "dsr" / "userdata0001")) == (

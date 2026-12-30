@@ -76,10 +76,11 @@ class Save:
     _user_data_10_offset: int = 0
     _user_data_11_offset: int = 0
     _slot_offsets: list[int] = field(default_factory=list)
-    # Switch 2 save: file name of each entry, and each entry as last read
-    # or written. None for a PC or PS file.
-    _switch2_names: list[str] | None = None
-    _switch2_written: list[bytes] | None = None
+    # Switch 2 or Xbox save: its platform, the file name of each entry, and
+    # each entry as last read or written. None for a PC or PS file.
+    _folder_platform: str | None = None
+    _folder_names: list[str] | None = None
+    _folder_written: list[bytes] | None = None
 
     # Note: _raw_data and _original_filepath are set dynamically in from_file()
     # They are not dataclass fields to avoid type conversion issues
@@ -107,9 +108,9 @@ class Save:
 
     @property
     def platform(self) -> str:
-        """ "pc", "ps" (memory.dat) or "switch2" (userdata folder)."""
-        if self._switch2_names is not None:
-            return "switch2"
+        """ "pc", "ps" (memory.dat), "switch2" or "xbox" (userdata folder)."""
+        if self._folder_platform is not None:
+            return self._folder_platform
         return "ps" if self.is_ps else "pc"
 
     @property
@@ -139,16 +140,16 @@ class Save:
         """
         from er_save_manager.games import ps_userdata
 
-        if ps_userdata.is_switch2_userdata(filepath):
+        platform = ps_userdata.er_folder_platform(filepath)
+        if platform is not None:
             from er_save_manager.parser.platform import PS_HEADER
 
-            files = ps_userdata.require_folder(
-                filepath, "elden_ring", ps_userdata.SWITCH2
-            )
-            parts = [p.read_bytes() for p in files]
+            files = ps_userdata.require_folder(filepath, "elden_ring", platform)
+            parts = [ps_userdata.unpack_entry(p.read_bytes(), platform) for p in files]
             obj = cls.from_bytes(PS_HEADER + b"".join(parts), filepath)
-            obj._switch2_names = [p.name for p in files]
-            obj._switch2_written = parts
+            obj._folder_platform = platform
+            obj._folder_names = [p.name for p in files]
+            obj._folder_written = parts
             return obj
 
         with open(filepath, "rb") as file:
@@ -420,8 +421,8 @@ class Save:
 
         self.prepare_write()
 
-        if self._switch2_names is not None:
-            self._write_switch2(Path(filepath))
+        if self._folder_platform is not None:
+            self._write_folder(Path(filepath))
             return
         atomic_write(filepath, self._raw_data, loaded=True)
 
@@ -432,9 +433,10 @@ class Save:
         self._refresh_player_data_hashes()
         self._sync_profile_summaries(edited)
 
-    def _write_switch2(self, filepath: Path) -> None:
-        """Write each changed entry of a Switch 2 save to its file in
+    def _write_folder(self, filepath: Path) -> None:
+        """Write each changed entry of a Switch 2 or Xbox save to its file in
         filepath's folder; into another folder every entry is written."""
+        from er_save_manager.games.ps_userdata import pack_entry
         from er_save_manager.own_writes import check_loaded
         from er_save_manager.parser.platform import entries
 
@@ -443,11 +445,15 @@ class Save:
             Path(self._original_filepath).resolve().parent == filepath.resolve().parent
         )
         for i, part in enumerate(entries(self)):
-            if same_folder and part == self._switch2_written[i]:
+            if same_folder and part == self._folder_written[i]:
                 continue
-            atomic_write(filepath.parent / self._switch2_names[i], part, loaded=True)
+            atomic_write(
+                filepath.parent / self._folder_names[i],
+                pack_entry(part, self._folder_platform),
+                loaded=True,
+            )
             if same_folder:
-                self._switch2_written[i] = part
+                self._folder_written[i] = part
 
     def get_active_slots(self) -> list[int]:
         """

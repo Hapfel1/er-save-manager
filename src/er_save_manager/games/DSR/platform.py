@@ -1,8 +1,8 @@
 """
-Dark Souls Remastered PS4 userdata folder -> PC save.
+Dark Souls Remastered PS4 or Xbox userdata folder -> PC save.
 
-Character slots are the PC decrypted slot layout on both platforms.
-userdata0010 holds the PC system data plus a PS4 key config block and an
+Character slots are the PC decrypted slot layout on every platform.
+userdata0010 holds the PC system data plus a console key config block and an
 undecoded tail; only the PC part (_ps_system_view) goes into the PC file.
 The undecoded tail has no PC source, so a PC save cannot be turned into a
 new PS4 folder. DSR saves hold no SteamID.
