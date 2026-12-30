@@ -281,6 +281,8 @@ class DS3NpcsTab:
 
     def _open_quests(self) -> None:
         from er_save_manager.data.quest_flags_db import load_quest_table
+        from er_save_manager.games.DS3.event_flags import flag_infos
+        from er_save_manager.games.DS3.quest_triggers import flags_moving_on
         from er_save_manager.ui.quest_progress_dialog import QuestProgressDialog
 
         # The dialog writes the file itself; unapplied edits of any page
@@ -328,6 +330,8 @@ class DS3NpcsTab:
             commit=commit,
             apply_steps_between=True,
             apply_all=False,
+            flags_moving_on=flags_moving_on,
+            flag_label=lambda flag: flag_infos()[flag].label,
         )
 
     def _stage_selected(self, revive: bool) -> None:
