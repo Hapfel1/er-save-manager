@@ -175,7 +175,12 @@ common.emevd event 700 sets lap flag 50 + cycle for NG to NG+5 and 56 for NG+6 a
 | 1510 | 24 | Ringed City |
 | 1511 | 25 | Filianore's Rest |
 
-One-time item pickup flags (ItemLotParam getItemFlagId) 5000xxxx sit in block 66 (the global block + 66); 5AABxxxx sit in the block of map 1AAB + 66.
+Two more id ranges have their own blocks, placed at the block of map 1AAB plus an offset. The map-independent ids use a fixed block:
+
+| Flags | Block | Map-independent ids |
+| --- | --- | --- |
+| 5AABxxxx, one-time item pickups (ItemLotParam getItemFlagId) | map block + 66 | 5000xxxx in block 67 |
+| 7AABxxxx, talk and shop flags (ShopLineupParam eventFlag) | map block + 132 | 7000xxxx in block 133 |
 
 NPC state block from base B: B+15 alive, B+16 / B+17 hostile, B+18 dead (common_func 20006000-2).
 

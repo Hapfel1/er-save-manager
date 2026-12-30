@@ -104,8 +104,10 @@ upgrading an Estus Flask leaves the record's handle at the old flask.
 Flags live in 1280-byte blocks of 10 groups x 128 bytes; each group holds
 1000 flags as u32 little-endian words with the lowest flag in the most
 significant bit. Block 0 holds global flags 0-9999; map flags
-(1AAB0000-1AAB9999) use the per-map block in _EVENT_FLAG_BLOCKS; item
-pickup flags (5000xxxx, 5AABxxxx) the matching block + 66.
+(1AAB0000-1AAB9999) use the per-map block in _EVENT_FLAG_BLOCKS. Item
+pickup flags (5AABxxxx) and talk and shop flags (7AABxxxx) use the map's
+block + 66 and + 132; the map-independent 5000xxxx and 7000xxxx use blocks
+67 and 133.
 
 === CHARACTER DEATH STATE ===
 
@@ -321,11 +323,13 @@ _EVENT_FLAG_BLOCKS = {
     1511: 25,  # Filianore's Rest
 }
 _GLOBAL_FLAG_LIMIT = 10000
-# One-time item pickup flags (ItemLotParam getItemFlagId): 5000xxxx and
-# 5AABxxxx sit in the block of global flags or of map 1AAB, plus this offset.
-_PICKUP_BLOCK_OFFSET = 66
-_PICKUP_GLOBAL_KEY = 5000
-_PICKUP_TO_MAP_KEY = 4000
+# Flags that belong to a map but have their own block: the block of map 1AAB
+# plus an offset, by leading digit of the id. 5AABxxxx are one-time item
+# pickups (ItemLotParam getItemFlagId), 7AABxxxx talk and shop flags.
+_MAP_BLOCK_OFFSETS = {5: 66, 7: 132}
+# 5000xxxx and 7000xxxx use this block plus the same offset. It is not the
+# block of flags 0-9999.
+_MAP_INDEPENDENT_BLOCK = 1
 
 
 def _flag_block(flag_id: int) -> int | None:
@@ -335,12 +339,14 @@ def _flag_block(flag_id: int) -> int | None:
     key = flag_id // 10000
     if key in _EVENT_FLAG_BLOCKS:
         return _EVENT_FLAG_BLOCKS[key]
-    if key == _PICKUP_GLOBAL_KEY:
-        return _PICKUP_BLOCK_OFFSET
-    block = _EVENT_FLAG_BLOCKS.get(key - _PICKUP_TO_MAP_KEY)
-    if block is None or flag_id < 0:
+    kind, area = divmod(key, 1000)
+    offset = _MAP_BLOCK_OFFSETS.get(kind)
+    if offset is None:
         return None
-    return block + _PICKUP_BLOCK_OFFSET
+    if area == 0:
+        return _MAP_INDEPENDENT_BLOCK + offset
+    block = _EVENT_FLAG_BLOCKS.get(1000 + area)
+    return None if block is None else block + offset
 
 
 # --- Character death state --------------------------------------------------- #
@@ -807,8 +813,8 @@ class DS3Slot:
 
     @staticmethod
     def flag_stored(flag_id: int) -> bool:
-        """True when the save holds flag_id (global, map or item pickup
-        block)."""
+        """True when the block of flag_id is known (global, map, item pickup
+        or talk and shop flags)."""
         return _flag_block(flag_id) is not None
 
     def get_flag(self, flag_id: int) -> bool:
