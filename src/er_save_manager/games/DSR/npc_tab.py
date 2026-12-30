@@ -641,7 +641,7 @@ class DSRNPCTab:
 
     def _open_quests(self) -> None:
         from er_save_manager.data.quest_flags_db import load_quest_table
-        from er_save_manager.games.DSR.quest_triggers import quest_moves
+        from er_save_manager.games.DSR.quest_triggers import quest_fixes, quest_moves
         from er_save_manager.ui.quest_progress_dialog import QuestProgressDialog
 
         # The dialog writes the file itself; unapplied edits of any page
@@ -686,6 +686,5 @@ class DSRNPCTab:
             commit=commit,
             apply_all=False,
             quest_moves=quest_moves(),
-            boss_names={b["id"]: b["name"] for b in self._bosses},
-            boss_page="NPCs & Bosses > Bosses",
+            quest_fixes=quest_fixes(),
         )

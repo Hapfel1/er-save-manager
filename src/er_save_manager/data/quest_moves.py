@@ -35,6 +35,17 @@ class MoveOn:
     because: list[tuple[int, bool]] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class Fix:
+    """An edit that turns a condition of a move off."""
+
+    # What it does, such as "Revive Vordt"
+    text: str
+    # Flags it clears
+    flags: tuple[int, ...]
+    boss: bool = False
+
+
 def leaves(cond) -> Iterator[list[int]]:
     """[flag, value] parts of a condition."""
     if cond is None:
@@ -199,21 +210,30 @@ class QuestMoves:
                 break
         return out
 
-    def bosses_to_revive(
-        self, npc: str, states: dict[int, bool], is_on: IsOn, bosses: dict[int, str]
-    ) -> list[str]:
-        """Bosses (bosses: defeat flag -> name) that keep the quest at states
-        when revived, empty when that is not enough."""
-        revived: list[int] = []
+    def fixes_for(
+        self,
+        npc: str,
+        states: dict[int, bool],
+        is_on: IsOn,
+        fixes: dict[int, Fix],
+    ) -> tuple[list[Fix], list[int]] | None:
+        """(fixes, talk flags to clear) that keep the quest at states, None
+        when they cannot. fixes: flag -> what turns it off."""
 
-        def now(flag: int) -> bool:
-            return flag not in revived and is_on(flag)
+        def move_with(chosen: list[Fix]) -> MoveOn:
+            off = {f for fix in chosen for f in fix.flags} - set(states)
+            return self.move_on(npc, states, lambda f: f not in off and is_on(f))
 
-        while True:
-            move = self.move_on(npc, states, now)
-            if move.to is None:
-                return list(dict.fromkeys(bosses[f] for f in revived))
-            found = [f for f, on in move.because if on and f in bosses]
+        chosen: list[Fix] = []
+        while (move := move_with(chosen)).to is not None:
+            found = [fixes[f] for f, on in move.because if on and f in fixes]
+            found = [fix for fix in found if fix not in chosen]
             if not found:
-                return []
-            revived += found
+                return None
+            # A condition can need several flags; one of them off is enough.
+            chosen.append(min(found, key=lambda fix: fix.boss))
+        for fix in list(chosen):
+            rest = [other for other in chosen if other is not fix]
+            if move_with(rest).to is None:
+                chosen = rest
+        return chosen, move_with(chosen).clear

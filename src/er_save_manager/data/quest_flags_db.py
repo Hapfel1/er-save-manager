@@ -18,7 +18,7 @@ from pathlib import Path
 
 from er_save_manager.data.boss_data import BOSSES
 from er_save_manager.data.event_flags_db import get_flag_info
-from er_save_manager.data.quest_moves import QuestMoves
+from er_save_manager.data.quest_moves import Fix, QuestMoves
 
 _DATA_FILE = Path(__file__).parent / "quest_flags.json"
 
@@ -58,13 +58,17 @@ def er_flag_label(flag: int) -> str:
     return info["name"] if info else er_quest_moves().label(flag, QUEST_FLAGS)
 
 
-def er_boss_names() -> dict[int, str]:
-    """Boss defeat flag -> boss, for the flags Boss Respawn clears."""
-    return {
-        flag: name
-        for name, boss in BOSSES.items()
-        for flag in boss["flags"]
-        if 9100 <= flag < 9200
-        or flag == 9412  # Radahn
-        or (flag >= 10_000_000 and flag % 1000 in (800, 850))
-    }
+@cache
+def er_quest_fixes() -> dict[int, Fix]:
+    """Boss defeat flag -> its revival, which clears what Boss Respawn does."""
+    fixes = {}
+    for name, boss in BOSSES.items():
+        fix = Fix(f"Revive {name}", tuple(boss["flags"]), boss=True)
+        for flag in boss["flags"]:
+            if (
+                9100 <= flag < 9200
+                or flag == 9412  # Radahn
+                or (flag >= 10_000_000 and flag % 1000 in (800, 850))
+            ):
+                fixes[flag] = fix
+    return fixes

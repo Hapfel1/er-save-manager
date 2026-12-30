@@ -13,10 +13,12 @@ from er_save_manager.data.quest_flags_db import (
     load_quest_table,
 )
 from er_save_manager.games.DS2.save import EventFlags
-from er_save_manager.games.DS3.quest_triggers import boss_names, trigger_flags
+from er_save_manager.games.DS3.quest_triggers import quest_fixes as ds3_fixes
 from er_save_manager.games.DS3.quest_triggers import quest_moves as ds3_moves
+from er_save_manager.games.DS3.quest_triggers import trigger_flags
 from er_save_manager.games.DS3.slot import DS3Slot
 from er_save_manager.games.DS3.tabs.bosses import _set_boss
+from er_save_manager.games.DSR.quest_triggers import quest_fixes as dsr_fixes
 from er_save_manager.games.DSR.quest_triggers import quest_moves as dsr_moves
 from er_save_manager.ui.quest_progress_dialog import is_tracked, steps_up_to
 
@@ -180,18 +182,25 @@ def test_moves_name_known_npcs():
         assert set(data["transitions"]) == set(data["states"])
 
 
-def test_reviving_the_boss_keeps_the_step():
-    def bosses(npc, state, *on):
-        return ds3_moves().bosses_to_revive(
-            npc, {state: True}, {state, *on}.__contains__, boss_names()
-        )
+def test_fixes_that_keep_the_step():
+    def fixes(moves, fixes, npc, state, *on):
+        plan = moves().fixes_for(npc, {state: True}, {state, *on}.__contains__, fixes())
+        return plan and ([fix.text for fix in plan[0]], plan[1])
 
-    assert bosses("Hawkwood the Deserter", 1100, 9303, 9306) == [
-        "Curse-rotted Greatwood",
-        "Crystal Sage",
-    ]
-    # The lit bonfire moves Leonhard on without Vordt as well.
-    assert bosses("Ringfinger Leonhard", 1140, 9301, 13000005) == []
+    # Either boss is enough for the move, so both have to be revived.
+    assert fixes(ds3_moves, ds3_fixes, "Hawkwood the Deserter", 1100, 9303, 9306) == (
+        ["Revive Curse-rotted Greatwood", "Revive Crystal Sage"],
+        [],
+    )
+    assert fixes(ds3_moves, ds3_fixes, "Ringfinger Leonhard", 1140, 9301, 13000005) == (
+        ["Unlight the Tower on the Wall bonfire", "Revive Vordt of the Boreal Valley"],
+        [],
+    )
+    door = fixes(dsr_moves, dsr_fixes, "Griggs of Vinheim", 1110, 11010181)
+    assert door[0][0].startswith("Close the door: Lower Undead Burg cell door")
+    # Both bells are rung: no page undoes that.
+    bells = (11010700, 11400200)
+    assert fixes(dsr_moves, dsr_fixes, "Domhnall of Zena", 1430, *bells) is None
 
 
 def test_ds3_boss_respawn_clears_the_quest_flags():
