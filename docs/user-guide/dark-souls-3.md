@@ -125,11 +125,11 @@ Revive a dead or hostile NPC, or mark one dead. Only the NPC's alive/hostile/dea
 
 The list includes the Firelink Shrine Handmaid, Rosaria, the Tower Giant, the Caged Hollow and the Dying Corvian.
 
-**Quest Progress** (NPCs page) lists each NPC's quest states with the current one marked. **Apply** moves the NPC to that state the way the game's events do, including the states between the current one and the chosen one, and clears the NPC's other states. Greirat, Orbeck, Cornyx, Irina and Karla keep their early states set, as the game does for them. A talk or reward flag from later in the quest can make the game leave the chosen state again, such as the healed Dark Sigil for Yuria. When such flags are on, a question lists them: **Yes** clears them too, **No** changes only the quest state, **Cancel** changes nothing. A backup is made first.
+**Quest Progress** (NPCs page) lists each NPC's quest states with the current one marked. **Apply** moves the NPC to that state the way the game's events do, including the states between the current one and the chosen one, and clears the NPC's other states. Greirat, Orbeck, Cornyx, Irina and Karla keep their early states set, as the game does for them. A defeated boss or a talk flag from later in the quest can make the game leave the chosen state again. When that would happen, a warning names the cause and the state the NPC ends up in: **Apply with Fix** also revives the boss, unlights the bonfire or clears the talk flag behind it, **Apply Anyway** changes only the quest state, **Cancel** changes nothing. Causes without such a fix, such as story events, are named as well. A backup is made first.
 
 ### Bosses
 
-Kill or respawn any boss, including DLC bosses, selected ones or all at once (double-click toggles one). This sets or clears the boss's defeat flag and, for main story bosses, the "defeated" progression flag other scripts read. Boss souls are not given or taken.
+Kill or respawn any boss, including DLC bosses, selected ones or all at once (double-click toggles one). This sets or clears the boss's defeat flag and, for main story bosses, the "defeated" progression flag other scripts read, plus the defeat flag NPC quests read. Boss souls are not given or taken.
 
 ---
 

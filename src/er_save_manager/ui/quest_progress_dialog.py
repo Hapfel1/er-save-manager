@@ -9,6 +9,7 @@ import tkinter as tk
 
 import customtkinter as ctk
 
+from er_save_manager.data.quest_moves import state_name
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui import palette
 from er_save_manager.ui.messagebox import CTkMessageBox
@@ -62,8 +63,9 @@ class QuestProgressDialog:
         apply_steps_between=False,
         undo=False,
         apply_all=True,
-        flags_moving_on=None,
-        flag_label=str,
+        quest_moves=None,
+        flag_label=None,
+        quest_fixes=None,
     ):
         """quest_flags: NPC -> steps table (default: the Elden Ring table).
         commit(description): backs up and writes the save for games other
@@ -78,13 +80,23 @@ class QuestProgressDialog:
         apply_all: show Apply All Steps to Here; it re-applies every step up
         to the furthest complete one, which only helps a table whose steps
         keep their flags as the quest moves on (Elden Ring).
-        flags_moving_on(npc, is_on): flags outside the table that make the
-        game leave the state is_on reports. Apply and Reset ask whether to
-        clear them; flag_label names them in that question."""
+        quest_moves: a QuestMoves that tells when the game leaves the chosen
+        step by itself. Apply and Reset then warn, and offer to turn off what
+        causes it where that is possible.
+        flag_label(flag) names those flags (default: from the table).
+        quest_fixes: flag -> Fix that turns it off (boss, bonfire, door)."""
         if quest_flags is None:
-            from er_save_manager.data.quest_flags_db import QUEST_FLAGS
+            from er_save_manager.data.quest_flags_db import (
+                QUEST_FLAGS,
+                er_flag_label,
+                er_quest_fixes,
+                er_quest_moves,
+            )
 
             quest_flags = QUEST_FLAGS
+            quest_moves = er_quest_moves()
+            flag_label = er_flag_label
+            quest_fixes = er_quest_fixes()
         QUEST_FLAGS = quest_flags
 
         dialog = ds.create(parent, "Quest Progress")
@@ -170,6 +182,8 @@ class QuestProgressDialog:
         # across NPCs and re-renders
         step_rows = []
         render_job = [None]
+        # Bosses revived by the edit being written
+        revived = []
 
         def _safe_get_flag(flag_id):
             try:
@@ -304,29 +318,76 @@ class QuestProgressDialog:
             with contextlib.suppress(ValueError, KeyError):
                 event_flag_accessor.set_flag(flag_id, value)
 
-        def _flags_to_clear(npc_name, states):
+        def _label(flag_id):
+            fix = (quest_fixes or {}).get(flag_id)
+            if fix and fix.boss:
+                return f"{fix.text.removeprefix('Revive ')} defeated"
+            if flag_label is not None:
+                return flag_label(flag_id)
+            return quest_moves.label(flag_id, QUEST_FLAGS)
+
+        def _flags_to_clear(npc_name, states, action):
             """Flags to clear along with writing states (flag -> on), as the
-            user decides. None cancels the whole edit."""
-            if flags_moving_on is None:
+            user decides. None cancels the whole edit. action: Apply or
+            Reset, for the buttons."""
+            if quest_moves is None:
                 return []
 
             def is_on(flag_id):
                 return states.get(flag_id, bool(_safe_get_flag(flag_id)))
 
-            flags = flags_moving_on(npc_name, is_on)
-            if not flags:
+            move = quest_moves.move_on(npc_name, states, is_on)
+            if move.to is None and not move.clear:
                 return []
-            listed = "\n".join(f"- {flag_label(f)} ({f})" for f in flags)
-            answer = CTkMessageBox.askyesnocancel(
-                "Quest Would Move On",
-                f"The game moves {npc_name} on from this step by itself while "
-                f"these flags are on:\n\n{listed}\n\nClear them too? Dialogue or "
-                "rewards tied to them can become available again.",
-                parent=dialog,
+            step = state_name(move.to, QUEST_FLAGS[npc_name])
+            target = f' to "{step}"' if step else " on"
+            because = move.because or [(f, True) for f in move.clear]
+            listed = "\n".join(
+                f"- {_label(f)} ({f}){'' if on else ': off'}" for f, on in because
+            )
+            text = (
+                f"{npc_name} will not stay at this step. The game moves the "
+                f"quest{target} because of:\n\n{listed}\n\n"
+            )
+            plan = quest_moves.fixes_for(npc_name, states, is_on, quest_fixes or {})
+            if plan is None:
+                go_on = CTkMessageBox._create_dialog(
+                    dialog,
+                    "Quest Will Move On",
+                    text + "Quest Progress cannot prevent this.",
+                    icon_type="question",
+                    buttons=[(f"{action} Anyway", True), ("Cancel", False)],
+                )
+                return [] if go_on else None
+            fixes, clear = plan
+            edits = [fix.text for fix in fixes]
+            edits += [f"Clear flag {f}: {_label(f)}" for f in clear]
+            text += f"{action} with Fix also does this to keep the step:\n\n"
+            text += "\n".join(f"- {edit}" for edit in edits)
+            if clear:
+                text += (
+                    "\n\nDialogue or rewards tied to a cleared flag can become "
+                    "available again."
+                )
+            if commit is None and any(fix.boss for fix in fixes):
+                text += "\n\nThe character is moved to Roundtable Hold."
+            answer = CTkMessageBox._create_dialog(
+                dialog,
+                "Quest Will Move On",
+                text,
+                icon_type="question",
+                buttons=[
+                    (f"{action} with Fix", True),
+                    (f"{action} Anyway", False),
+                    ("Cancel", None),
+                ],
             )
             if answer is None:
                 return None
-            return flags if answer else []
+            if not answer:
+                return []
+            revived.extend(fix for fix in fixes if fix.boss)
+            return [f for fix in fixes for f in fix.flags] + clear
 
         def _apply_step(index, npc_name):
             """Apply a quest step's flags, after the steps in between when
@@ -339,13 +400,13 @@ class QuestProgressDialog:
                 else [step]
             )
             states = {f["id"]: bool(f["value"]) for s in chain for f in s["flags"]}
-            extra = _flags_to_clear(npc_name, states)
+            extra = _flags_to_clear(npc_name, states, "Apply")
             if extra is None:
                 return
-            for flag_id, on in states.items():
-                _safe_set_flag(flag_id, on)
             for flag_id in extra:
                 _safe_set_flag(flag_id, False)
+            for flag_id, on in states.items():
+                _safe_set_flag(flag_id, on)
             if len(chain) > 1:
                 toast = f"Applied {len(chain)} steps up to: {step['description'][:50]}"
             else:
@@ -410,8 +471,8 @@ class QuestProgressDialog:
             steps = QUEST_FLAGS[npc_name]
             states = {f["id"]: False for step in steps for f in step["flags"]}
             # An empty range gets the first state when the game loads.
-            first = {f["id"]: True for f in steps[0]["flags"] if f["value"]}
-            extra = _flags_to_clear(npc_name, states | first)
+            first = quest_moves.first_states(npc_name, steps) if quest_moves else {}
+            extra = _flags_to_clear(npc_name, states | first, "Reset")
             if extra is None:
                 return
             for flag_id in [*states, *extra]:
@@ -452,6 +513,13 @@ class QuestProgressDialog:
                 off = slot.event_flags_offset
                 size = 0x1BF99F
                 save_file._raw_data[off : off + size] = slot.event_flags
+
+            # The character may stand in the arena of a revived boss.
+            if revived:
+                from er_save_manager.fixes.teleport import TeleportFix
+
+                revived.clear()
+                TeleportFix("roundtable").apply(save_file, slot_idx)
 
             save_file.recalculate_checksums()
             if save_path and save_path.is_file():

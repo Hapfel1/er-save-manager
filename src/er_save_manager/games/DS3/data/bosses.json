@@ -4,6 +4,7 @@
     "area": "High Wall of Lothric",
     "dead_flag": 13000800,
     "progress_flag": 6105,
+    "quest_flags": [9301],
     "bonfire_flag": 13000002,
     "dlc": false
   },
@@ -12,6 +13,7 @@
     "area": "High Wall of Lothric",
     "dead_flag": 13000830,
     "progress_flag": null,
+    "quest_flags": [9302],
     "bonfire_flag": 13000001,
     "dlc": false
   },
@@ -20,6 +22,7 @@
     "area": "High Wall of Lothric",
     "dead_flag": 13000890,
     "progress_flag": 6110,
+    "quest_flags": [],
     "bonfire_flag": 13000004,
     "dlc": false
   },
@@ -28,6 +31,7 @@
     "area": "Lothric Castle",
     "dead_flag": 13010800,
     "progress_flag": 6111,
+    "quest_flags": [9308],
     "bonfire_flag": 13010001,
     "dlc": false
   },
@@ -36,6 +40,7 @@
     "area": "Undead Settlement",
     "dead_flag": 13100800,
     "progress_flag": null,
+    "quest_flags": [9303],
     "bonfire_flag": 13100001,
     "dlc": false
   },
@@ -44,6 +49,7 @@
     "area": "Archdragon Peak",
     "dead_flag": 13200800,
     "progress_flag": null,
+    "quest_flags": [9305],
     "bonfire_flag": null,
     "dlc": false
   },
@@ -52,6 +58,7 @@
     "area": "Archdragon Peak",
     "dead_flag": 13200850,
     "progress_flag": null,
+    "quest_flags": [9304],
     "bonfire_flag": 13200001,
     "dlc": false
   },
@@ -60,6 +67,7 @@
     "area": "Road of Sacrifices / Farron Keep",
     "dead_flag": 13300800,
     "progress_flag": 6100,
+    "quest_flags": [9307],
     "bonfire_flag": 13300001,
     "dlc": false
   },
@@ -68,6 +76,7 @@
     "area": "Road of Sacrifices / Farron Keep",
     "dead_flag": 13300850,
     "progress_flag": 6106,
+    "quest_flags": [9306],
     "bonfire_flag": 13300002,
     "dlc": false
   },
@@ -76,6 +85,7 @@
     "area": "Grand Archives",
     "dead_flag": 13410830,
     "progress_flag": 6103,
+    "quest_flags": [9309],
     "bonfire_flag": 13410000,
     "dlc": false
   },
@@ -84,6 +94,7 @@
     "area": "Cathedral of the Deep",
     "dead_flag": 13500800,
     "progress_flag": 6107,
+    "quest_flags": [9311],
     "bonfire_flag": 13500001,
     "dlc": false
   },
@@ -92,6 +103,7 @@
     "area": "Irithyll / Anor Londo",
     "dead_flag": 13700800,
     "progress_flag": 6109,
+    "quest_flags": [9314, 8260],
     "bonfire_flag": 13700002,
     "dlc": false
   },
@@ -100,6 +112,7 @@
     "area": "Irithyll / Anor Londo",
     "dead_flag": 13700850,
     "progress_flag": 6102,
+    "quest_flags": [9313],
     "bonfire_flag": 13700001,
     "dlc": false
   },
@@ -108,6 +121,7 @@
     "area": "Catacombs / Smouldering Lake",
     "dead_flag": 13800800,
     "progress_flag": 6108,
+    "quest_flags": [9315],
     "bonfire_flag": 13800000,
     "dlc": false
   },
@@ -116,6 +130,7 @@
     "area": "Catacombs / Smouldering Lake",
     "dead_flag": 13800830,
     "progress_flag": null,
+    "quest_flags": [9317],
     "bonfire_flag": 13800004,
     "dlc": false
   },
@@ -124,6 +139,7 @@
     "area": "Irithyll Dungeon / Profaned Capital",
     "dead_flag": 13900800,
     "progress_flag": 6101,
+    "quest_flags": [9318],
     "bonfire_flag": 13900001,
     "dlc": false
   },
@@ -132,6 +148,7 @@
     "area": "Cemetery of Ash / Firelink Shrine / Untended Graves",
     "dead_flag": 14000800,
     "progress_flag": 6104,
+    "quest_flags": [9319],
     "bonfire_flag": 14000002,
     "dlc": false
   },
@@ -140,6 +157,7 @@
     "area": "Cemetery of Ash / Firelink Shrine / Untended Graves",
     "dead_flag": 14000830,
     "progress_flag": null,
+    "quest_flags": [9320],
     "bonfire_flag": 14000004,
     "dlc": false
   },
@@ -148,6 +166,7 @@
     "area": "Kiln of the First Flame",
     "dead_flag": 14100800,
     "progress_flag": null,
+    "quest_flags": [9321],
     "bonfire_flag": null,
     "dlc": false
   },
@@ -156,6 +175,7 @@
     "area": "Painted World of Ariandel",
     "dead_flag": 14500800,
     "progress_flag": null,
+    "quest_flags": [9322],
     "bonfire_flag": 14500000,
     "dlc": true
   },
@@ -164,6 +184,7 @@
     "area": "Painted World of Ariandel",
     "dead_flag": 14500860,
     "progress_flag": null,
+    "quest_flags": [9323],
     "bonfire_flag": 14500006,
     "dlc": true
   },
@@ -172,6 +193,7 @@
     "area": "The Dreg Heap",
     "dead_flag": 15000800,
     "progress_flag": null,
+    "quest_flags": [9324],
     "bonfire_flag": 15000000,
     "dlc": true
   },
@@ -180,6 +202,7 @@
     "area": "The Ringed City",
     "dead_flag": 15100800,
     "progress_flag": null,
+    "quest_flags": [9325],
     "bonfire_flag": null,
     "dlc": true
   },
@@ -188,6 +211,7 @@
     "area": "The Ringed City",
     "dead_flag": 15100850,
     "progress_flag": null,
+    "quest_flags": [9326],
     "bonfire_flag": 15100001,
     "dlc": true
   },
@@ -196,6 +220,7 @@
     "area": "Filianore's Rest",
     "dead_flag": 15110800,
     "progress_flag": null,
+    "quest_flags": [9327],
     "bonfire_flag": 15110000,
     "dlc": true
   }

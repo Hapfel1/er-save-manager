@@ -135,7 +135,7 @@ Shows the current NG+ cycle and sets it to any value 0-7 (0 = NG, 1 = NG+, 2 = N
 - **NPCs**: **Revive Selected** or **Kill Selected** (double-click toggles one). Only the NPC's alive/hostile/dead state changes, the way the game's own NPC death event does it; quest progress is kept.
 - **Bosses**: **Respawn Selected** or **Kill Selected** (double-click toggles one). Defeat flags are per playthrough, so bosses show as alive again after starting NG+.
 - **NPC States**: the individual quest-state flags of every major NPC; select a row and click **Toggle Selected**.
-- **Quest Progress** (tab header): each NPC's quest states (where they are, which path they took) with the current one marked. **Apply** moves the NPC to that state the way the game's events do: the NPC's other states are cleared. A backup is made first.
+- **Quest Progress** (tab header): each NPC's quest states (where they are, which path they took) with the current one marked. **Apply** moves the NPC to that state the way the game's events do: the NPC's other states are cleared. A defeated boss or a talk flag from later in the quest can make the game leave the chosen state again. When that would happen, a warning names the cause and the state the NPC ends up in: **Apply with Fix** also revives the boss, closes the door or clears the talk flag behind it, **Apply Anyway** changes only the quest state, **Cancel** changes nothing. Causes without such a fix, such as story events, are named as well. A backup is made first.
 - Kingseeker Frampt and Darkstalker Kaathe cannot be killed. Attacking them makes them leave (shown as Hostile); Revive brings them back.
 
 ---
