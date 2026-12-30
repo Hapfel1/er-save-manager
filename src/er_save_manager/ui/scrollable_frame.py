@@ -34,13 +34,6 @@ class ScrollableFrame(ctk.CTkScrollableFrame):
                 height=max(self._parent_canvas.winfo_height(), self.winfo_reqheight()),
             )
 
-    def refit(self) -> None:
-        """Resize the content to its current requested height. The content
-        height is fixed on canvas resize only, so widgets added later are
-        clipped until this runs."""
-        self.update_idletasks()
-        self._fit_frame_dimensions_to_canvas(None)
-
     def _mouse_wheel_all(self, event) -> None:
         if isinstance(event.widget, ttk.Treeview):
             return

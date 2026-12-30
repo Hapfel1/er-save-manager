@@ -43,7 +43,7 @@ from er_save_manager.games.DS2.soulsplanner import (
 from er_save_manager.ui import dialog_style as ds
 from er_save_manager.ui.messagebox import CTkMessageBox
 from er_save_manager.ui.pending import save_writable, write_failed
-from er_save_manager.ui.scrollable_frame import ScrollableFrame
+from er_save_manager.ui.utils import bind_mousewheel
 from er_save_manager.validation.numbers import parse_whole
 
 _TITLE = "Import Soulsplanner Build"
@@ -242,8 +242,9 @@ def _ask_mode(
         ).pack(side="bottom", anchor="w", pady=(10, 0))
 
     _heading(main, f"Build {build.build_id} ({build.class_name})")
-    body = ScrollableFrame(main, fg_color="transparent")
+    body = ctk.CTkScrollableFrame(main, fg_color="transparent")
     body.pack(fill="both", expand=True, pady=(8, 0))
+    bind_mousewheel(body)
 
     def section(title: str) -> None:
         ctk.CTkLabel(body, text=title, font=ds.BOLD).pack(
@@ -425,8 +426,9 @@ def _ask_amounts(parent, character, upgradable, stacking):
             anchor="w",
         ).pack(fill="x", pady=(6, 0))
 
-    body = ScrollableFrame(main, fg_color="transparent")
+    body = ctk.CTkScrollableFrame(main, fg_color="transparent")
     body.pack(fill="both", expand=True, pady=(8, 0))
+    bind_mousewheel(body)
     images: list[ctk.CTkImage] = []
     row = 0
     for item in upgradable:
