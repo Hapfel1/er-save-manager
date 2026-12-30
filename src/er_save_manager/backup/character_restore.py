@@ -23,7 +23,7 @@ class BackupCharacter:
 
 
 def _backup_bytes(manager: BackupManager, backup_name: str) -> bytes:
-    path = manager.backup_folder / backup_name
+    path = manager.backup_path(backup_name)
     if not path.exists():
         raise FileNotFoundError(f"Backup not found: {backup_name}")
     if backup_name.endswith(".zip"):

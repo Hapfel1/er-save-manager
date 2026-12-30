@@ -66,7 +66,7 @@ class SettingsTab:
         try:
             from er_save_manager.backup.manager import BackupManager
 
-            return len(BackupManager(save_path).list_backups())
+            return len(BackupManager(save_path).history.backups)
         except Exception:
             return 0
 

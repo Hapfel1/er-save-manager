@@ -11,6 +11,7 @@ from er_save_manager.fixes.wiped_slot import (
     RecoverySource,
     extract_copy,
     find_game_backups,
+    find_launcher_backup,
     find_shadow_copies,
     manager_backup_count,
     windows_sources_available,
@@ -58,19 +59,35 @@ def show_wiped_slot_dialog(
     # (label, status text, status color)
     rows: list[tuple[str, str, tuple[str, str]]] = []
     shadows: list[RecoverySource] = []
+    launcher: RecoverySource | None = None
+    manager_count = 0
     if save_path:
         baks = find_game_backups(save_path, slot_idx)
         rows.extend((f"Game backup {bak.path.name}", *_status(bak)) for bak in baks)
         if not baks:
             rows.append(("Game backup (.bak)", "none next to the save", _MUTED))
-        count = manager_backup_count(save_path)
+        manager_count = manager_backup_count(save_path)
         rows.append(
             (
                 "Save manager backups",
-                f"{count} in the Backup Manager" if count else "none for this save",
-                _FOUND if count else _MUTED,
+                f"{manager_count} in the Backup Manager"
+                if manager_count
+                else "none for this save",
+                _FOUND if manager_count else _MUTED,
             )
         )
+        launcher_count, launcher = find_launcher_backup(save_path, slot_idx)
+        if launcher:
+            stamp = launcher.modified.strftime("%Y-%m-%d %H:%M")
+            rows.append((f"Convergence launcher backup {stamp}", *_status(launcher)))
+        elif launcher_count:
+            rows.append(
+                (
+                    "Convergence launcher backups",
+                    f"none of {launcher_count} has this character",
+                    _MUTED,
+                )
+            )
         if windows_sources_available():
             shadows = find_shadow_copies(save_path, slot_idx)
             for shadow in shadows:
@@ -136,6 +153,11 @@ def show_wiped_slot_dialog(
         hints.append(
             "Right-click the save folder > Properties > Previous Versions also "
             "lists File History copies, if File History covers that folder."
+        )
+    if launcher or manager_count:
+        hints.append(
+            "Backup Manager > Restore Character puts the character back from a "
+            "save manager or Convergence launcher backup."
         )
     hints.append(
         "To restore only this character, load the older copy and use Character "
