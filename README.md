@@ -2,7 +2,7 @@
 
 # Elden Ring Save Manager
 
-A save editor, backup manager and corruption fixer for **Elden Ring**, **Nightreign**, **Dark Souls Remastered**, **Dark Souls II: Scholar of the First Sin**, **Dark Souls III** and **Sekiro**, with community character and preset browsers, ItemGib and more.
+A save editor, backup manager and corruption fixer for **Elden Ring**, **Nightreign**, **Dark Souls Remastered**, **Dark Souls II: Scholar of the First Sin**, **Dark Souls III**, **Sekiro** and **Armored Core 6**, with community character and preset browsers, ItemGib and more.
 
 [User Guide](https://elden-ring-save-manager.readthedocs.io/en/main/) | [Technical Docs](https://elden-ring-save-manager.readthedocs.io/en/main/technical/save-format/) | [Download Latest Release](https://github.com/Hapfel1/er-save-manager/releases/latest) | [Discord](https://discord.gg/ZJ9wZksZ3k) | [Nexus Mods](https://www.nexusmods.com/eldenring/mods/9271) | [Support me on Ko-fi](https://ko-fi.com/hapfell)
 
@@ -47,6 +47,8 @@ Download the [latest release](https://github.com/Hapfel1/er-save-manager/release
 - Offers to patch a save from another Steam account to your SteamID
 - UI scale setting (Auto, 100% to 300%). On Windows the app ignores the Windows display scale by default so it fits on screen
 - Online ban warning before a vanilla save is loaded, adjusted for each game, listing the edits that can get you banned online
+- While the game runs: wait for it to close, open the save read-only, or skip the check
+- Sortable tables and search boxes in the lists
 
 ---
 
@@ -55,12 +57,12 @@ Download the [latest release](https://github.com/Hapfel1/er-save-manager/release
 | Game | Features |
 |------|----------|
 | **Elden Ring** | Save Fixer, Character Management, Character, Inventory, Equipment and Appearance Editors, World Map and Teleportation, Bosses, NPCs, Quests, Event Flags, community characters and presets, Backup Manager, SteamID Patcher, Troubleshooter. Supports Seamless Co-op and Convergence |
-| **Nightreign** | Relic spawning and editing with game icons and the game's roll rules, invalid relic checks, Chalice Loadouts and Presets, Battle Records, Murk and Sovereign Sigils, Event Flags, Character Management, Save Fixer, decrypted PlayStation saves, Daybreak saves (`.db2`) |
+| **Nightreign** | Relic spawning and editing with game icons and the game's roll rules, invalid relic checks, relic filters and favorites, Chalice Loadouts and Presets with loadout copies, Battle Records, Murk and Sovereign Sigils, Event Flags, Character Management, Save Fixer, decrypted PlayStation saves, Daybreak saves (`.db2`) |
 | **Dark Souls Remastered** | Stats, Equipment, Appearance, Item Spawning, Character Management, Save Fixer, Bosses, NPCs, Quests, Bonfires and Teleport, Doors, Shortcuts, Item Pickups, Event Flags, PS4 and Xbox saves, Seamless Co-op |
 | **Dark Souls II SotFS** | Stats, Equipment, Appearance, Item Spawning, Souls Planner build import, Character Management, Save Fixer, Bonfires and Teleport, Bosses, NPCs, Invaders, Quests, Doors, Item Pickups, Event Flags, PS4 saves, Seamless Co-op |
 | **Dark Souls III** | Stats, Equipment, Appearance, Item Spawning, Character Management, Save Fixer, Bosses, NPCs, Quests, Bonfires and Teleport, Gestures, Event Flags, PS4 saves. Supports Convergence, Cinders and Seamless Co-op |
 | **Sekiro** | Character Management, Item Spawning and Inventory Editing, Backup Manager, SteamID Patcher. Supports Seamless Co-op |
-| **Armored Core 6** | Backup Manager and SteamID Patcher |
+| **Armored Core 6** | COAM, Missions and Ranks, Parts, Archives and Combat Logs, OS Tuning, AC Data and Emblem import and export, Arena, Event Flags, Backup Manager, SteamID Patcher. Supports Seamless Co-op |
 
 ---
 
@@ -194,7 +196,7 @@ Detects and fixes common save corruption and infinite loading screens:
 
 - **Bosses**: check boss status, respawn or kill any main game or DLC boss, Convergence supported
 - **NPCs**: respawn NPCs
-- **Quests**: check NPC quest progress, change steps or reset progress
+- **Quests**: check NPC quest progress, change steps or reset progress. Warns when something in the save would move the quest on from the chosen step and offers to undo it
 
 </details>
 
@@ -233,12 +235,13 @@ Detects and fixes common save corruption and infinite loading screens:
 - Auto-backup on game launch and at an interval while the game runs
 - Restore a save that was deleted or moved from its backup folder
 - Restore one Elden Ring character from a backup into its slot, keeping the other characters
+- Lists the Convergence launcher's own backups, to restore whole or per character
 - Also for Nightreign, Armored Core 6, Sekiro, Dark Souls III, Dark Souls II SotFS and Dark Souls Remastered
 
 **SteamID Patcher**
 
 - Move saves between Steam accounts
-- Patch the SteamID by ID or by resolving a custom profile link
+- Patch the SteamID by ID, profile link, custom URL name or friend code
 - Accepts SteamID64, SteamID3, SteamID2 and Steam32 IDs
 - Also for Nightreign, Armored Core 6, Sekiro, Dark Souls III and Dark Souls II SotFS (Dark Souls Remastered saves hold no SteamID)
 
@@ -260,16 +263,20 @@ Checks your game installation, your save file and software that could cause issu
 <details>
 <summary><b>Nightreign</b></summary>
 
-- **Relics tab**: icon grid of the character's relics with color and Deep filters, full effect texts, relic spawning and editing with icon pickers
+- **Relics tab**: icon grid of the character's relics with color, Deep, equipped, favorite and effect filters and sorting, full effect texts, relic spawning and editing with icon pickers
+- Favorite relics with a star, see which chalices and presets a relic is equipped in
+- **Check Roll**: check whether the game can roll a set of effects and on which relics
 - Item Gib opens the relic spawner
 - Copy a relic to the spawner, JSON import and export of relics
 - Relic checks against the game's roll tables: relics the game can't roll can't be spawned, imported or edited in. Invalid relics are marked in the grid, and the Save Inspector offers to remove them
 - **Loadouts tab**: chalice and preset icon grid per hero, one card per relic slot, custom presets, including modded and over-capacity loadouts
-- **Records tab**: every value of the Visual Codex Battle Record pages, expeditions and wins per Nightfarer, victories per Nightlord
+- Edit a loadout's relics in place, copy loadouts to another character, another save or a JSON file
+- **Records tab**: every value of the Visual Codex Battle Record pages, expeditions and wins per Nightfarer, victories per Nightlord, JSON export and import
 - Daybreak saves (`.db2`), with the mod's relics, effects and icons
 - Murk and Sovereign Sigils
-- Event Flags (Nightlords, Nightfarers, Chalices, Remembrance)
-- Character Management
+- Event Flags (Nightlords, Nightfarers, Chalices, Remembrance), unlock chalices, garbs and gestures
+- Character Management, copied characters get their own Deep of Night rank
+- Characters from older game versions open read-only
 - Save Fixer (checksums, leftover bytes from older relic spawns, wiped slots reported and kept as stored)
 - Decrypted PlayStation `memory.dat` saves, including transfer between PlayStation and PC
 
@@ -287,7 +294,7 @@ Checks your game installation, your save file and software that could cause issu
 - Item Spawning, Seamless Co-op items for `.co2` saves
 - Visual Item Picker and Visual Inventory Editor, batch editing of quantity, upgrade level, infusion, removal and repair
 - Equipped items are protected from removal, cut content hidden by default but included
-- Boss Revival, NPC Revival (kill or revive, quest progress kept), NPC quest-state flags, Quest Progress per NPC
+- Boss Revival, NPC Revival (kill or revive, quest progress kept), NPC quest-state flags, Quest Progress per NPC, with a warning when the game would move a quest on
 - Bonfires: light or unlight (keeps kindling), kindle level, teleport to any lit bonfire in any map
 - Event Flags: named flags with a flag id row, open or close doors, mark levers used, respawn item pickups and chests
 - NG+ cycle editing
@@ -335,11 +342,11 @@ Checks your game installation, your save file and software that could cause issu
 - Visual Item Picker and Visual Inventory Editor with infused weapon badges
 - Batch spawning and editing: quantity, upgrade level, infusion, moving between inventory and storage box, removal
 - Equipped items are protected from removal, cut content hidden by default but included
-- Boss Revival, NPC Revival (revive or kill), Quest Progress per NPC
+- Boss Revival, NPC Revival (revive or kill), Quest Progress per NPC, with a warning when the game would move a quest on
 - Matchmaking weapon level shown in Stats and kept in step with upgrade edits
 - Soul Memory shown in Stats and the Save Inspector
 - Bonfires: light or unlight by area, teleport to any bonfire
-- Event Flags (named flags by category, flag id row), Gestures (unlock or lock), NG+ cycle editing
+- Event Flags (named flags by category, including quest triggers, item pickups and rewards, flag id row), Gestures (unlock or lock), NG+ cycle editing
 - Community character and preset browsers
 - PS4 saves (decrypted `userdata` folders), including transfer between PS4 and PC
 
@@ -355,7 +362,19 @@ Checks your game installation, your save file and software that could cause issu
 
 </details>
 
-**Work in progress:** save editing for other FromSoftware games (AC6)
+<details>
+<summary><b>Armored Core 6</b></summary>
+
+- COAM and cleared cycles
+- Missions: best rank and cleared state of every mission
+- Add parts, archives and combat logs
+- OS Tuning levels, limited to the OST chips the save has earned
+- AC Data and Emblems: export and import, turn a picture into an emblem
+- Arena: mark fights won, with their OST chips and first-win COAM, unlock fights
+- Event Flags with names and an id range
+- Supports Seamless Co-op
+
+</details>
 
 ---
 

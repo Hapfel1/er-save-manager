@@ -41,11 +41,15 @@ Lists every character as a card with slot, Murk, play time, Sovereign Sigils and
 
 A slot whose data is all zero bytes is listed as **Wiped slot** (and as **(wiped)** in the Character bar). Its data is not in the file, so it is reported as not fixable and kept as stored on every write; only an older copy of the save restores it.
 
+A character saved by an older game version opens read-only, and the Inspector lists it as an older save layout. Load the character in game once to update it to the current layout.
+
 ---
 
 ## Character Management
 
 Copy, transfer, swap, export, import and delete character slots, within a save or between two saves.
+
+A copied, transferred or imported character gets its own Deep of Night rank. When it overwrites a character, **Keep this slot's Deep of Night rank** keeps the rank of the slot it replaces.
 
 ---
 
@@ -57,12 +61,22 @@ The character overview: player name, Murk and Sovereign Sigils.
 
 ## Relics
 
-The character's relics as an icon grid, with a color and **Deep** filter and a search by name or ID. Selecting a relic shows its full effect texts in the detail pane, each with a status icon, and each deep relic curse below its effect.
+The character's relics as an icon grid, with a search by name or effect and these filters:
+
+- **Color**: a relic color, **Deep** or **Not Deep**
+- **Equipped**: **Not Equipped**, **Any Nightfarer** or one Nightfarer (relics in their chalices or presets)
+- **Favorites only**
+- **Effects...**: relics that have all chosen effects or curses. The list only offers effects that relics with the chosen ones also have.
+
+**Sort** orders the grid by name, acquisition, color or favorites, either way.
+
+Selecting a relic shows its full effect texts in the detail pane, each with a status icon, and each deep relic curse below its effect. The star next to the name favorites the relic, and favorites get a star on their tile. **Equipped in** lists the chalices and presets the relic is equipped in; clicking a line opens that loadout.
 
 - **Edit**: change the relic type, effects and curses with the pickers, then **Apply Edit**. **Remove** deletes the relic, **Copy to New Relic** loads it into the spawner.
 - **New Relic** switches the detail pane to the spawner: pick the relic type from an icon grid (color, **Deep** and **Fixed** filters), then its effects and curses, and click **Spawn**.
 - **Item Gib** (top bar) opens Relics in new-relic mode.
-- **JSON** exports the character's relics or imports a list of relics.
+- **Export JSON...** and **Import JSON...** export the character's relics or import a list of relics.
+- **Check Roll...** checks whether the game can roll up to three effects (with curses for a deep relic), optionally on a chosen relic type, and lists the relics that can roll them or why none can. It uses the loaded save's rules, so Daybreak's for a `.db2`. **Create Relic...** opens New Relic with the effects filled in.
 
 **Roll rules**: relics are checked against the game's own roll tables. Each effect slot has its own effect pool, no effect appears twice, a relic holds at most one hero-specific effect, and on deep relics an effect from the curse pool carries a curse while other effects carry none. The pickers mark which effects and curses fit each slot. You can't spawn or import a relic the game can't roll, and an edit has to leave the relic valid.
 
@@ -72,7 +86,9 @@ The character's relics as an icon grid, with a color and **Deep** filter and a s
 
 ## Loadouts
 
-Each hero's chalices and custom presets as an icon grid (pick the hero above it). Selecting one shows a card per relic slot: click a slot to pick from the character's relics that fit the slot's color and type, or clear it. Presets can be renamed, saved as a new preset or deleted.
+Each hero's chalices and custom presets as an icon grid (pick the hero above it). Selecting one shows a card per relic slot: click a slot to pick from the character's relics that fit the slot's color and type, or clear it. The picker filters by color for slots that take any color, and by where relics are equipped. **Edit...** on a relic card opens the relic editor for that relic. Presets can be renamed, saved as a new preset or deleted.
+
+**Copy Loadouts...** copies the chosen chalices and presets to another character, another save or a `.json` file. Relics the target character lacks are created there. A chalice replaces the relics of the same chalice; a preset replaces the target hero's preset of the same name, or is added.
 
 Loadouts with modded vessels or more presets than the game's loadout block holds are supported. A note above the grid shows when the block is missing, modded or over capacity.
 
@@ -86,7 +102,7 @@ The character's Visual Codex battle record, laid out like the game's Battle Reco
 - **Battle Record** and **Battle Record (Depths)** - all-time totals and personal bests, ending reached and greatest Depth conquered
 - **Character Usage and Victories** - expeditions and wins per Nightfarer, victories per Nightlord
 
-The game keeps total expeditions equal to the sum of the Nightfarer expeditions, and wins equal to both the Nightfarer wins and the Nightlord victories. The header shows the table sums; **Match Totals** sets total expeditions and wins from the Nightfarer table. Applying totals that differ from the sums asks first. Play time is also written to the load screen.
+The game keeps total expeditions equal to the sum of the Nightfarer expeditions, and wins equal to both the Nightfarer wins and the Nightlord victories. The header shows the table sums; **Match Totals** sets total expeditions and wins from the Nightfarer table. Applying totals that differ from the sums asks first. Play time is also written to the load screen. **Export JSON...** saves the page to a file and **Import JSON...** fills the fields from one, to apply with **Apply All**.
 
 ---
 

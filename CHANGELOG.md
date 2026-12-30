@@ -3,6 +3,61 @@
 > A comprehensive changelog for the Elden Ring Save Manager application.
 > All notable changes to this project are documented here.
 
+## 📦 Release 2.10.0
+**Released:** December 30, 2026
+
+
+### ✨ New Features
+
+- Armored Core 6: Save editor: COAM and cleared cycles, mission ranks and cleared missions, parts, archives and combat logs, OS tuning, AC data and emblem export and import (a picture can become an emblem), arena wins with their OST chips and first-win COAM, and event flags (#573)
+
+- General: While the game runs, a Game running setting picks what a load does: wait for the game to close, open the save read-only until it closes, or skip the check. An orange Read only chip in the status bar allows edits (#574)
+
+- General: Xbox saves of Elden Ring and Dark Souls Remastered (the userdata folder from the Xbox cloud) open, edit and copy to PC (#581)
+
+- ER, DSR, DS3: Quest Progress names what would make the game move a quest on from the chosen step, such as a defeated boss or a talk flag, and can undo it along with the step. Respawning a DS3 boss also clears the defeat flag quests read (#585, #588)
+
+- DS3: Event Flags name quest triggers, item pickups by item and area, and NPC, boss and covenant rewards. Clearing a pickup flag places the item in the map again (#585)
+
+- ER: The Backup Manager lists the Convergence Launcher's own backups, to restore whole or per character, and the wiped slot dialog checks them (#587)
+
+- Nightreign: Event Flags Chalices, Garbs and Gestures pages unlock items with their shop flags (#586)
+
+- General: Table headings sort on click in the DS2, DS3, DSR, Nightreign and Sekiro tabs and the shared dialogs, and more lists get a search box (#576)
+
+- Nightreign: Relics tab filters by equipped Nightfarer, favorites, Not Deep and effects, and sorts by name, acquisition, color or favorites. A star favorites a relic, and the relic pane lists the chalices and presets it is equipped in (#568, #569, #571, #572)
+
+- Nightreign: Check Roll tells whether the game can roll a set of effects and on which relics, and creates the relic (#566)
+
+- Nightreign: Copy loadouts to another character, another save or a JSON file, and edit a loadout's relics in place (#562)
+
+- Nightreign: Records export to JSON and import (#569)
+
+
+### 🔧 Bug Fixes
+
+- Nightreign: Copied, transferred or imported characters get their own Deep of Night rank instead of sharing the original's (#567)
+
+- Nightreign: Player names no longer show leftover letters of an older, longer name, and characters from older game versions open read-only instead of as unreadable (#562)
+
+- Nightreign: Hexer's Sangraal shows its Daybreak art (#563)
+
+- Nightreign: The Records tab shows every Nightfarer and Nightlord row instead of the first five (#577, #589)
+
+- DS3: Talk and shop flags (7xxxxxxx) can be checked and changed instead of showing as not stored, item pickup flags 5000xxxx are read from the right block, and Yuria's "Gave the Dark Sigil" step is renamed (#582)
+
+- DS2: The Stats tab no longer cuts off its last row on short windows when Fix Cycle Soul Memory shows (#589)
+
+- DS2: Quest step and event flag labels name the items, bosses and covenant ranks the game ties them to, and boss fog gates show their boss (#579)
+
+- General: The SteamID Patcher reads friend codes, custom URL names and any SteamID in a profile link, and falls back to the profile page when Steam limits lookups (#575)
+
+- General: Popups open centered on their window (#576)
+
+- Sekiro: Adding an item that is already at its limit says so instead of reporting it added (#573)
+
+
+---
 ## 📦 Release 2.9.1
 **Released:** December 22, 2026
 

@@ -45,7 +45,11 @@ Supported formats:
 ```
 https://steamcommunity.com/profiles/76561198012345678
 https://steamcommunity.com/id/username
+https://steamcommunity.com/user/abcd-efgh
+https://s.team/p/abcd-efgh
 ```
+
+A custom URL name (`username`) or a friend code (`abcd-efgh`) works without the rest of the link, and a `/profiles/` link can hold any SteamID format.
 
 ### Method 3 - Manual Entry
 
@@ -95,7 +99,7 @@ The folder name must match the new SteamID. Launch the game on the target accoun
 Verify the number. SteamID64 is always 17 digits and starts with `7656119`.
 
 **Custom `/id/` URL didn't resolve**  
-The lookup requires internet access. Use a `/profiles/` URL instead, or enter the ID manually.
+The lookup requires internet access. When Steam limits lookups (HTTP 429), the profile page is tried before a rate limit message is shown; wait a few minutes, use a `/profiles/` URL, or enter the ID manually.
 
 **Game still won't load the save after patching**  
 Check that the save file is placed in the folder named after the new SteamID, not the original one.
