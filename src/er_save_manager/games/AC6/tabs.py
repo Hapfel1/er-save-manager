@@ -49,6 +49,12 @@ _PICTURE_FILES = [
 _EMBLEM_PAGES = (1, 2, 3, 4)
 # Picture detail: (max layers, max shapes). The game's limits are not known.
 _SHAPE_CHOICES = (32, 64, 128)
+_BACKGROUNDS = {
+    "Automatic": EI.AUTO,
+    "Keep": EI.KEEP,
+    "Remove outside": EI.REMOVE_OUTSIDE,
+    "Remove everywhere": EI.REMOVE_ALL,
+}
 _BAY_NOTE = "Needs Weapon Bay (OS Tuning)"
 
 
@@ -1214,15 +1220,20 @@ class EmblemsTab(_Tab):
 
 
 class _PictureDialog:
-    """Shape count choice with a preview of the converted emblem. The
-    conversion runs in a worker thread; a newer one replaces an older."""
+    """Shape count and background choice next to the picture and a preview
+    of the converted emblem. The conversion runs in a worker thread; a newer
+    one replaces an older."""
+
+    _SIDE = 256
 
     def __init__(self, parent, picture) -> None:
         self.picture = picture
         self.result: list[EI.Node] | None = None
-        self._layers: list[EI.Node] | None = None
+        self._best: EI.Conversion | None = None
+        self._colour: tuple[int, int, int] | None = None
         self._run = 0
-        self._outcome = None
+        self._tries = 0
+        self._state = None
         self.dialog = ds.create(parent, "Import Picture")
         main = ctk.CTkFrame(self.dialog, fg_color="transparent")
         main.pack(fill="both", expand=True, padx=20, pady=16)
@@ -1230,27 +1241,68 @@ class _PictureDialog:
         ctk.CTkLabel(
             main,
             text=f"The picture is rebuilt from up to {EI.MAX_SHAPES} shapes, the "
-            "most an emblem can hold.",
+            "most an emblem can hold.\nClick the picture to pick the colour to "
+            "remove.",
             font=ds.SMALL,
             text_color=ds.MUTED,
             anchor="w",
+            justify="left",
         ).pack(fill="x", pady=(2, 10))
         row = ctk.CTkFrame(main, fg_color="transparent")
         row.pack(fill="x")
         ctk.CTkLabel(row, text="Shapes").pack(side="left", padx=(0, 6))
-        self.count = _combo(row, [str(n) for n in _SHAPE_CHOICES], width=90)
+        self.count = _combo(row, [str(n) for n in _SHAPE_CHOICES], width=80)
         self.count.set(str(EI.MAX_SHAPES))
         self.count.configure(command=lambda _v: self._convert())
         self.count.pack(side="left")
-        self.preview = ctk.CTkLabel(
-            main, text="", width=256, height=256, fg_color=ds.BOX, corner_radius=8
+        ctk.CTkLabel(row, text="Background").pack(side="left", padx=(16, 6))
+        self.background = _combo(row, list(_BACKGROUNDS), width=170)
+        self.background.set("Automatic")
+        self.background.configure(command=self._background_chosen)
+        self.background.pack(side="left")
+        self.swatch = ctk.CTkLabel(row, text="", width=24, height=24, corner_radius=4)
+        self.swatch.pack(side="left", padx=(8, 0))
+        row = ctk.CTkFrame(main, fg_color="transparent")
+        row.pack(fill="x", pady=(8, 0))
+        ctk.CTkLabel(row, text="Background tolerance").pack(side="left", padx=(0, 6))
+        self.tolerance = ctk.CTkSlider(row, from_=0, to=120, width=200)
+        self.tolerance.set(EI.TOLERANCE)
+        self.tolerance.bind("<ButtonRelease-1>", lambda _e: self._tolerance_set())
+        self.tolerance.pack(side="left")
+        row = ctk.CTkFrame(main, fg_color="transparent")
+        row.pack(pady=10)
+        side = self._SIDE
+        thumb = picture.copy()
+        thumb.thumbnail((side, side))
+        self._thumb = thumb
+        self._source_image = ctk.CTkImage(
+            light_image=thumb, dark_image=thumb, size=thumb.size
         )
-        self.preview.pack(pady=10)
+        self.source = ctk.CTkLabel(
+            row,
+            text="",
+            image=self._source_image,
+            width=side,
+            height=side,
+            fg_color=ds.BOX,
+            corner_radius=0,
+            cursor="crosshair",
+        )
+        self.source.pack(side="left", padx=(0, 10))
+        self.source.bind("<Button-1>", self._pick)
+        self.preview = ctk.CTkLabel(
+            row, text="", width=side, height=side, fg_color=ds.BOX, corner_radius=0
+        )
+        self.preview.pack(side="left")
+        self.bar = ctk.CTkProgressBar(main, height=8)
+        self.bar.set(0)
+        self.bar.pack(fill="x", pady=(0, 4))
         self.note = tk.StringVar(value="")
         ctk.CTkLabel(main, textvariable=self.note, font=ds.SMALL).pack(anchor="w")
-        _, (_, self.add_button) = ds.button_row(
+        _, (self.again_button, _, self.add_button) = ds.button_row(
             main,
             [
+                {"text": "Try Again", "command": self._again, "primary": False},
                 {"text": "Cancel", "command": self._close, "primary": False},
                 {"text": "Add Emblem", "command": self._accept},
             ],
@@ -1259,45 +1311,118 @@ class _PictureDialog:
         self._convert()
         ds.finish(self.dialog, parent)
 
-    def _convert(self) -> None:
+    def _background_chosen(self, _value) -> None:
+        if _BACKGROUNDS[self.background.get()] in (EI.AUTO, EI.KEEP):
+            self._set_colour(None)
+        self._convert()
+
+    def _set_colour(self, colour) -> None:
+        self._colour = colour
+        self.swatch.configure(
+            fg_color="transparent" if colour is None else "#" + bytes(colour).hex()
+        )
+
+    def _tolerance_set(self) -> None:
+        if _BACKGROUNDS[self.background.get()] != EI.KEEP:
+            self._convert()
+
+    def _pick(self, event) -> None:
+        # The event comes from the label's inner widget, the picture is centred
+        widget, thumb = event.widget, self._thumb
+        scale = widget.winfo_width() / self._SIDE
+        x = int(((event.x - widget.winfo_width() / 2) / scale) + thumb.width / 2)
+        y = int(((event.y - widget.winfo_height() / 2) / scale) + thumb.height / 2)
+        if not (0 <= x < thumb.width and 0 <= y < thumb.height):
+            return
+        pixel = thumb.getpixel((x, y))
+        if pixel[3] < 128:
+            return
+        self._set_colour(pixel[:3])
+        if _BACKGROUNDS[self.background.get()] in (EI.AUTO, EI.KEEP):
+            self.background.set("Remove everywhere")
+        self._convert()
+
+    def _again(self) -> None:
+        self._convert(self._best)
+
+    def _convert(self, best: EI.Conversion | None = None) -> None:
         import threading
 
         self._run += 1
-        run, shapes = self._run, int(self.count.get())
-        self._layers = None
-        self.add_button.configure(state="disabled")
-        self.note.set("Converting...")
+        run = self._run
+        self._tries = self._tries + 1 if best else 0
+        seed = self._tries + 1 if best else 0
+        options = {
+            "shapes": int(self.count.get()),
+            "background": _BACKGROUNDS[self.background.get()],
+            "colour": self._colour,
+            "tolerance": round(self.tolerance.get()),
+            "cancelled": lambda: run != self._run,
+        }
+        # Written by the worker, read by _poll: share done, newest version with
+        # its preview, error text, finished
+        state = self._state = {"share": 0.0, "found": None, "error": "", "done": False}
+        if best is None:
+            self._best = None
+            self.add_button.configure(state="disabled")
+        self.again_button.configure(state="disabled")
 
         def work() -> None:
             try:
-                outcome = EI.from_picture(
-                    self.picture, shapes, cancelled=lambda: run != self._run
-                )
+                for found in EI.versions(
+                    self.picture,
+                    best,
+                    seed,
+                    lambda share: state.update(share=share),
+                    **options,
+                ):
+                    state["found"] = found, EI.render(found.layers, self._SIDE)
             except EI.EmblemImageError as exc:
-                outcome = exc
-            if run == self._run:
-                self._outcome = (run, outcome)
+                state["error"] = str(exc)
+            state["done"] = True
 
         threading.Thread(target=work, daemon=True).start()
-        self.dialog.after(100, self._poll, run)
+        self._poll(run, retry=best is not None)
 
-    def _poll(self, run: int) -> None:
+    def _poll(self, run: int, retry: bool) -> None:
+        from PIL import Image
+
         if run != self._run or not self.dialog.winfo_exists():
             return
-        if self._outcome is None or self._outcome[0] != run:
-            self.dialog.after(100, self._poll, run)
+        state = self._state
+        done, found = state["done"], state["found"]
+        if found is not None and found[0] is not self._best:
+            self._show(*found)
+        self.bar.set(1 if done else state["share"])
+        if not done:
+            share = f"{state['share']:.0%}"
+            self.note.set(
+                f"{self._best.shapes} shapes, looking for a closer version... {share}"
+                if self._best
+                else f"Converting... {share}"
+            )
+            self.dialog.after(100, self._poll, run, retry)
             return
-        outcome = self._outcome[1]
-        self._outcome = None
-        if isinstance(outcome, EI.EmblemImageError):
-            self.preview.configure(image=None)
-            self.note.set(str(outcome))
+        if state["error"]:
+            self.bar.set(0)
+            blank = Image.new("RGBA", (1, 1))
+            self._image = ctk.CTkImage(light_image=blank, dark_image=blank, size=(1, 1))
+            self.preview.configure(image=self._image)
+            self.note.set(state["error"])
             return
-        self._layers = outcome.layers
-        image = EI.render(outcome.layers, 256)
-        self._image = ctk.CTkImage(light_image=image, dark_image=image, size=(256, 256))
+        self.again_button.configure(state="normal")
+        text = f"{self._best.shapes} shapes"
+        if retry and found is None:
+            text += ", the new version was not closer and is not used"
+        self.note.set(text)
+
+    def _show(self, found: EI.Conversion, image) -> None:
+        self._best = found
+        side = self._SIDE
+        self._image = ctk.CTkImage(
+            light_image=image, dark_image=image, size=(side, side)
+        )
         self.preview.configure(image=self._image)
-        self.note.set(f"{outcome.shapes} shapes")
         self.add_button.configure(state="normal")
 
     def _close(self) -> None:
@@ -1305,9 +1430,9 @@ class _PictureDialog:
         self.dialog.destroy()
 
     def _accept(self) -> None:
-        if self._layers is None:
+        if self._best is None:
             return
-        self.result = self._layers
+        self.result = self._best.layers
         self._close()
 
     def show(self) -> list[EI.Node] | None:

@@ -14,14 +14,13 @@ from __future__ import annotations
 
 import io
 import math
-import random
 import sqlite3
 import struct
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageStat
+from PIL import Image, ImageChops, ImageDraw
 
 GROUP = 0x3F00
 FLAG = 0x4000
@@ -160,10 +159,15 @@ def piece_mask(piece: int) -> Image.Image | None:
     return Image.open(io.BytesIO(row[0])).convert("L")
 
 
+def piece_ids() -> list[int]:
+    db = _piece_db()
+    if db is None:
+        return []
+    return [r[0] for r in db.execute("SELECT piece_id FROM pieces ORDER BY piece_id")]
+
+
 def _affine(node: Node) -> tuple[float, float, float, float, float, float]:
     """Node transform in canvas units: unit square (-0.5..0.5) to canvas."""
-    import math
-
     rad = math.radians(node.angle)
     cos, sin = math.cos(rad), math.sin(rad)
     sx, sy = node.scale_x / UNITS, node.scale_y / UNITS
@@ -266,28 +270,22 @@ def pieces_available() -> bool:
 
 # Picture conversion
 
-# Shape pieces the conversion uses, as outlines in the unit square (y down).
-CIRCLE = 102
-TRIANGLE = 106
-_OUTLINES = {
-    SQUARE: ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)),
-    CIRCLE: tuple(
-        (0.5 * math.cos(t * math.pi / 16), 0.5 * math.sin(t * math.pi / 16))
-        for t in range(32)
-    ),
-    TRIANGLE: ((-0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)),
-}
-_KINDS = (SQUARE, SQUARE, CIRCLE, TRIANGLE)
-_WORK = 64
-_TRIES = 60
-_CLIMBS = 40
-_MISSES = 6
 _PER_GROUP = 32
+# Largest side of the picture the conversion reads
+_READ = 512
+# Colour distance up to which a pixel is background, and the soft edge after it
+TOLERANCE = 24
+_SOFT = 48
+_WHITE = 240
+AUTO, KEEP, REMOVE_OUTSIDE, REMOVE_ALL = "auto", "keep", "outside", "all"
 
 
 @dataclass
 class Conversion:
     layers: list[Node]
+    # Colour error left, comparable between versions of the same picture
+    error: int = 0
+    features: frozenset = frozenset()
 
     @property
     def shapes(self) -> int:
@@ -298,113 +296,93 @@ def total_shapes(layers: list[Node]) -> int:
     return sum(n.count() for n in layers)
 
 
-class _Fit:
-    """Greedy shape fit on a _WORK px copy of the picture. Each step tries
-    random shapes inside the opaque area, hill-climbs the best one and keeps
-    it when it lowers the colour error; the colour is the mean of the
-    picture under the shape. Covering a transparent pixel costs as much as
-    the largest colour error."""
+def _border_colours(rgba: Image.Image) -> list[tuple[int, tuple]]:
+    """(count, RGBA) of the pixels along the edge of the picture."""
+    w, h = rgba.size
+    border = Image.new("RGBA", (2 * (w + h), 1))
+    x = 0
+    for box in ((0, 0, w, 1), (0, h - 1, w, h)):
+        border.paste(rgba.crop(box), (x, 0))
+        x += w
+    for box in ((0, 0, 1, h), (w - 1, 0, w, h)):
+        border.paste(rgba.crop(box).transpose(Image.Transpose.ROTATE_90), (x, 0))
+        x += h
+    return border.getcolors(border.width)
 
-    def __init__(self, picture: Image.Image, seed: int) -> None:
-        size = _WORK
-        rgba = picture.convert("RGBA")
-        side = max(rgba.size)
-        square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-        square.paste(rgba, ((side - rgba.width) // 2, (side - rgba.height) // 2))
-        small = square.resize((size, size), Image.LANCZOS)
-        self.target = small.convert("RGB")
-        self.opaque = small.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
-        self.clear = ImageChops.invert(self.opaque)
-        self.has_clear = self.clear.getbbox() is not None
-        self.error = Image.new("RGB", (size, size), (255, 255, 255))
-        self.error.paste((0, 0, 0), mask=self.clear)
-        self.points = [
-            (x + 0.5, y + 0.5)
-            for y in range(size)
-            for x in range(size)
-            if self.opaque.getpixel((x, y))
-        ]
-        box = self.opaque.getbbox() or (0, 0, size, size)
-        self.span = max(box[2] - box[0], box[3] - box[1])
-        self.rnd = random.Random(seed)
 
-    def _mask(self, shape) -> Image.Image:
-        kind, cx, cy, w, h, angle = shape
-        rad = math.radians(angle)
-        cos, sin = math.cos(rad), math.sin(rad)
-        outline = [
-            (cx + cos * w * u - sin * h * v, cy + sin * w * u + cos * h * v)
-            for u, v in _OUTLINES[kind]
-        ]
-        mask = Image.new("L", (_WORK, _WORK), 0)
-        ImageDraw.Draw(mask).polygon(outline, fill=255)
-        return mask
+def has_white_background(picture: Image.Image) -> bool:
+    """Whether the picture sits on an opaque white or nearly white page."""
+    colours = _border_colours(picture.convert("RGBA"))
+    white = sum(n for n, c in colours if min(c) >= _WHITE)
+    return white >= 0.98 * sum(n for n, _c in colours)
 
-    def score(self, shape):
-        """(error removed, colour, mask) of painting shape now."""
-        mask = self._mask(shape)
-        inside = ImageChops.multiply(mask, self.opaque)
-        stat = ImageStat.Stat(self.target, inside)
-        if stat.count[0] == 0:
-            return -1.0, None, mask
-        rgb = tuple(round(v) for v in stat.mean)
-        solid = Image.new("RGB", (_WORK, _WORK), rgb)
-        after = sum(
-            ImageStat.Stat(ImageChops.difference(self.target, solid), inside).sum
-        )
-        if self.has_clear:
-            after += 765 * ImageStat.Stat(self.clear, mask).sum[0] / 255
-        before = sum(ImageStat.Stat(self.error, mask).sum)
-        return before - after, rgb, mask
 
-    def paint(self, rgb, mask) -> None:
-        solid = Image.new("RGB", (_WORK, _WORK), rgb)
-        inside = ImageChops.multiply(mask, self.opaque)
-        self.error.paste(ImageChops.difference(self.target, solid), mask=inside)
-        if self.has_clear:
-            self.error.paste(
-                (255, 255, 255), mask=ImageChops.multiply(mask, self.clear)
+def _unmix(rgba: Image.Image, cover: Image.Image, colour) -> None:
+    """Take the share of colour out of the soft pixels of cover."""
+    pixels = rgba.load()
+    for at, share in enumerate(cover.tobytes()):
+        if 0 < share < 255:
+            y, x = divmod(at, rgba.width)
+            *rgb, alpha = pixels[x, y]
+            clean = (
+                max(0, min(255, round(b + (v - b) * 255 / share)))
+                for v, b in zip(rgb, colour[:3], strict=True)
             )
-
-    def random_shape(self, progress: float):
-        top = max(2.0, self.span * (1 - 0.85 * progress))
-        rnd = self.rnd
-        return [
-            rnd.choice(_KINDS),
-            *rnd.choice(self.points),
-            rnd.uniform(1.5, top),
-            rnd.uniform(1.5, top),
-            rnd.randrange(360),
-        ]
-
-    def mutate(self, shape):
-        shape = list(shape)
-        rnd = self.rnd
-        field_ = rnd.randrange(5)
-        if field_ < 2:
-            shape[1 + field_] += rnd.gauss(0, _WORK / 20)
-        elif field_ < 4:
-            shape[1 + field_] = max(1.0, shape[1 + field_] * rnd.uniform(0.7, 1.4))
-        else:
-            shape[5] = (shape[5] + rnd.randint(-20, 20)) % 360
-        return shape
+            pixels[x, y] = (*clean, alpha)
 
 
-def _node(shape, rgb) -> Node:
-    kind, cx, cy, w, h, angle = shape
-    unit = 256 * UNITS / _WORK
+def remove_background(
+    picture: Image.Image, everywhere: bool, colour=None, tolerance: int = TOLERANCE
+) -> Image.Image:
+    """Clear colour, by default the most common one of the picture's border:
+    only where it connects to the border, or everywhere. The rest is trimmed
+    to its size."""
+    rgba = picture.convert("RGBA")
+    w, h = rgba.size
+    if colour is None:
+        colour = max(_border_colours(rgba))[1]
+    if len(colour) == 3 or colour[3] >= 128:
+        far = tolerance + _SOFT
+        solid = Image.new("RGB", rgba.size, tuple(colour[:3]))
+        red, green, blue = ImageChops.difference(rgba.convert("RGB"), solid).split()
+        distance = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+        # Pixels that are transparent already count as background
+        distance.paste(0, mask=rgba.getchannel("A").point(lambda v: 255 * (v < 128)))
+        cover = distance.point(
+            lambda v: max(0, min(255, round((v - tolerance) * 255 / _SOFT)))
+        )
+        if not everywhere:
+            # One extra pixel around the picture joins all of its border
+            near = Image.new("L", (w + 2, h + 2), 0)
+            near.paste(distance.point(lambda v: 0 if v < far else 1), (1, 1))
+            ImageDraw.floodfill(near, (0, 0), 2)
+            inside = near.crop((1, 1, w + 1, h + 1)).point(
+                lambda v: 0 if v == 2 else 255
+            )
+            cover = ImageChops.lighter(cover, inside)
+        _unmix(rgba, cover, colour)
+        rgba.putalpha(ImageChops.multiply(cover, rgba.getchannel("A")))
+    box = rgba.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
+    if box is None:
+        raise EmblemImageError("Nothing is left without the background.")
+    return rgba.crop(box)
+
+
+def _node(shape, rgb, gradient: int) -> Node:
+    piece, cx, cy, w, h, angle = shape
 
     def scale(v: float) -> int:
-        return max(1, min(0x7FFF, round(v * unit)))
+        return max(1, min(0x7FFF, round(v * CANVAS)))
 
     return Node(
-        kind,
-        x=round(cx * unit) - CANVAS // 2,
-        y=round(cy * unit) - CANVAS // 2,
+        piece,
+        x=round(cx * CANVAS) - CANVAS // 2,
+        y=round(cy * CANVAS) - CANVAS // 2,
         scale_x=scale(w),
         scale_y=scale(h),
         angle=int(angle),
         rgba=(*rgb, 100),
+        gradient=gradient,
     )
 
 
@@ -412,42 +390,65 @@ def from_picture(
     picture: Image.Image,
     shapes: int = MAX_SHAPES,
     *,
+    background: str = KEEP,
+    colour=None,
+    tolerance: int = TOLERANCE,
+    features=None,
     seed: int = 0,
-    cancelled=lambda: False,
+    cancelled=None,
+    progress=None,
 ) -> Conversion:
     """Emblem of at most shapes shapes that approximates picture, painted
-    bottom up in groups of _PER_GROUP. An opaque picture starts with a full
-    background square in its mean colour."""
-    fit = _Fit(picture, seed)
-    if not fit.points:
-        raise EmblemImageError("The picture is fully transparent.")
-    layers: list[Node] = []
-    if not fit.has_clear:
-        rgb = tuple(round(v) for v in ImageStat.Stat(fit.target).mean)
-        whole = [SQUARE, _WORK / 2, _WORK / 2, _WORK, _WORK, 0]
-        fit.paint(rgb, fit._mask(whole))
-        layers.append(_node(whole, rgb))
-    misses = 0
-    while len(layers) < shapes and misses < _MISSES and not cancelled():
-        progress = len(layers) / shapes
-        (gain, rgb, mask), shape = max(
-            (
-                (fit.score(g), g)
-                for g in (fit.random_shape(progress) for _ in range(_TRIES))
-            ),
-            key=lambda t: t[0][0],
-        )
-        for _ in range(_CLIMBS):
-            other = fit.mutate(shape)
-            result = fit.score(other)
-            if result[0] > gain:
-                shape, (gain, rgb, mask) = other, result
-        if gain <= 0:
-            misses += 1
-            continue
-        misses = 0
-        fit.paint(rgb, mask)
-        layers.append(_node(shape, rgb))
+    bottom up in groups of _PER_GROUP. features limits what emblem_fit may
+    use, progress gets the done share, 0-1."""
+    from . import emblem_fit
+
+    if features is None:
+        features = emblem_fit.FEATURES
+    rgba = picture.convert("RGBA")
+    rgba.thumbnail((_READ, _READ), Image.LANCZOS)
+    if background == AUTO:
+        background = REMOVE_OUTSIDE if has_white_background(rgba) else KEEP
+    if background != KEEP:
+        rgba = remove_background(rgba, background == REMOVE_ALL, colour, tolerance)
+    side = max(rgba.size)
+    square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    square.paste(rgba, ((side - rgba.width) // 2, (side - rgba.height) // 2))
+    found, error, used = emblem_fit.fit(
+        square, shapes, seed, cancelled, progress, features
+    )
+    layers = [_node(*s) for s in found]
+    if not layers and not (cancelled and cancelled()):
+        raise EmblemImageError("The picture has no visible shapes.")
     # Groups keep the layer list short, as in emblems the game writes
     groups = [layers[i : i + _PER_GROUP] for i in range(0, len(layers), _PER_GROUP)]
-    return Conversion([Node(GROUP, children=g) if len(g) > 1 else g[0] for g in groups])
+    return Conversion(
+        [Node(GROUP, children=g) if len(g) > 1 else g[0] for g in groups],
+        error,
+        used,
+    )
+
+
+def versions(picture: Image.Image, best=None, seed=0, progress=None, **options):
+    """Convert picture and yield each version closer than the ones before.
+    Without best: one version with the features the picture calls for and, if
+    there are any, one without them. With best, a version from an earlier
+    call: one more of its kind."""
+    from .emblem_fit import FEATURES
+
+    kinds = [FEATURES, frozenset()] if best is None else [best.features]
+    for index, features in enumerate(kinds):
+
+        def share(v: float, done=index) -> None:
+            if progress:
+                progress((done + v) / len(kinds))
+
+        found = from_picture(
+            picture, features=features, seed=seed + index, progress=share, **options
+        )
+        if best is None or found.error < best.error:
+            best = found
+            yield found
+        if not found.features:
+            # Without features to compare, a second version is only luck
+            return

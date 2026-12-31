@@ -155,6 +155,28 @@ def test_picture_conversion_fits_limits():
     centre = rendered.getpixel((32, 32))[:3]
     assert all(abs(a - b) <= 4 for a, b in zip(centre, (20, 20, 220), strict=True))
 
+    # A white ring hole stays with "outside" and goes with "all"
+    ring = Image.new("RGB", (60, 60), "white")
+    ring.paste((0, 90, 0), (10, 10, 50, 50))
+    ring.paste((255, 255, 255), (20, 20, 40, 40))
+    outside = EI.remove_background(ring, False)
+    assert outside.size == (40, 40) and outside.getpixel((20, 20))[3] == 255
+    assert EI.remove_background(ring, True).getpixel((20, 20))[3] == 0
+    assert EI.has_white_background(ring)
+
+    # A picture of a game symbol becomes that symbol
+    wolf = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+    wolf.paste((20, 30, 60, 255), (0, 0), EI.piece_mask(734))
+    layers = EI.from_picture(wolf, 16).layers
+    assert [n.piece for n in layers] == [734]
+
+    # Mirror images count towards the limit, and later versions are closer
+    found = list(EI.versions(picture, shapes=6))
+    assert all(v.shapes <= 6 for v in found)
+    assert [v.error for v in found] == sorted((v.error for v in found), reverse=True)
+    with pytest.raises(EI.EmblemImageError):
+        EI.remove_background(Image.new("RGB", (9, 9), "white"), False)
+
 
 def test_weapon_bay_check():
     from er_save_manager.games.AC6 import catalog
