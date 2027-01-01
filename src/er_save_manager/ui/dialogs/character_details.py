@@ -127,6 +127,9 @@ def scan_character(save_file, slot_idx) -> CharacterScan:
     except Exception:
         failed_checks.append("DLC flags")
 
+    if save_file.has_damaged_ps_header():
+        issues_detected.append("header:Damaged PlayStation file header")
+
     # Checksum check - PS saves have no per-slot checksums
     if not getattr(save_file, "is_ps", False):
         try:

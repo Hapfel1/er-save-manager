@@ -426,9 +426,29 @@ class Save:
             return
         atomic_write(filepath, self._raw_data, loaded=True)
 
+    def has_damaged_ps_header(self) -> bool:
+        """True when a checksum was written over the last 16 bytes of a
+        memory.dat header, where a PC save keeps the MD5 of slot 1."""
+        from er_save_manager.parser.platform import PS_HEADER
+
+        if not self.is_ps:
+            return False
+        header = bytes(self._raw_data[: len(PS_HEADER)])
+        return header != PS_HEADER and header[:-16] == PS_HEADER[:-16]
+
+    def _restore_ps_header(self) -> bool:
+        from er_save_manager.parser.platform import PS_HEADER
+
+        if not self.has_damaged_ps_header():
+            return False
+        self.data[: len(PS_HEADER)] = PS_HEADER
+        return True
+
     def prepare_write(self) -> None:
         """Refresh the PlayerGameDataHash and load-screen summaries of the
-        edited slots, as every write does."""
+        edited slots and restore a damaged PlayStation header, as every
+        write does."""
+        self._restore_ps_header()
         edited = self._edited_slots()
         self._refresh_player_data_hashes()
         self._sync_profile_summaries(edited)
@@ -562,6 +582,7 @@ class Save:
         Fixes:
         1. Torrent bug: HP=0, State=ACTIVE, State=DEAD
         2. SteamId: 0 or not matching the one in USER_DATA_10, Copy from USER_DATA_10
+           (console saves: reset to 0)
         3. Time of day: hour > 23 or minute/second > 59, brought back into range
         4. Weather: AreaId=0, Sync with MapId[3]
 
@@ -577,6 +598,9 @@ class Save:
 
         fixes = []
         from io import BytesIO
+
+        if self._restore_ps_header():
+            fixes.append("PlayStation file header restored")
 
         # Fix 1: Torrent bug
         if slot.has_torrent_bug():
@@ -597,10 +621,13 @@ class Save:
         correct_steam_id = None
         if self.user_data_10_parsed and hasattr(self.user_data_10_parsed, "steam_id"):
             correct_steam_id = self.user_data_10_parsed.steam_id
+        if self.is_ps:
+            correct_steam_id = 0
 
         if (
             slot.has_steamid_corruption(correct_steam_id)
             and correct_steam_id is not None
+            and slot.steam_id != correct_steam_id
         ):
             slot.steam_id = correct_steam_id
 

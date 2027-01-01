@@ -13,6 +13,7 @@ import pytest
 
 from er_save_manager.backup.character_restore import backup_characters
 from er_save_manager.backup.manager import BackupManager
+from er_save_manager.fixes import SlotChecksumFix
 from er_save_manager.games import extension_copy as ec
 from er_save_manager.games import ps_userdata
 from er_save_manager.games.ds2_dsr_steamid import detect_steamid
@@ -115,6 +116,25 @@ def test_xbox_folder(sanitized_save, tmp_path):
     pc = Save.from_file(str(plan.target))
     assert _slots(pc) == [c.slot for c in plan.copyable]
     assert pc.user_data_10_parsed.steam_id == STEAM_ID
+
+
+def test_er_fix_keeps_ps_bytes_outside_the_slot(sanitized_save):
+    clean = plat.ps_bytes(plat.convert(sanitized_save, plat.PS))
+    save = Save.from_bytes(clean)
+    for slot in _slots(save):
+        assert SlotChecksumFix().apply(save, slot).applied is False
+        assert save.fix_character_corruption(slot) == (False, [])
+    assert bytes(save._raw_data) == clean
+
+    header = len(plat.PS_HEADER)
+    damaged = clean[: header - 16] + hashlib.md5(clean).digest() + clean[header:]
+    save = Save.from_bytes(damaged)
+    assert save.has_damaged_ps_header()
+    assert save.fix_character_corruption(_slots(save)[0])[0]
+    assert bytes(save._raw_data) == clean
+    save = Save.from_bytes(damaged)
+    save.prepare_write()
+    assert bytes(save._raw_data) == clean
 
 
 def test_er_copy_between_platforms(sanitized_save_path, tmp_path):

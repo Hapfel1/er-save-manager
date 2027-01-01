@@ -3,6 +3,8 @@ Slot checksum integrity check and fix.
 
 Each character slot has a 16-byte MD5 checksum stored immediately before
 the slot data. The game will not load a slot with an invalid checksum.
+Console saves have no slot checksums: the bytes before a slot belong to the
+file header or the previous slot.
 """
 
 from __future__ import annotations
@@ -27,10 +29,10 @@ def check_slot_checksum(save: Save, slot_index: int) -> tuple[bool, str, str]:
     Verify the MD5 checksum for a slot.
 
     Returns:
-        (valid, stored_hex, computed_hex)
+        (valid, stored_hex, computed_hex), always valid on a console save
     """
     slot = save.character_slots[slot_index]
-    if slot.is_empty():
+    if save.is_ps or slot.is_empty():
         return (True, "", "")
 
     slot_data_start = slot.data_start
