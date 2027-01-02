@@ -121,6 +121,11 @@ _POINTS = 70
 # each shape of an area
 _TRIES = 120
 _SETTLED = 60
+# Opening brackets, which are bent strips, with the depth of their bend per
+# thickness, the thickest stroke they are tried on and the pixels between them
+_BOWS = ((1946, 0.7), (1546, 1.0), (1146, 1.6), (1346, 2.4))
+_BOW_THICK = 50
+_BOW_STEP = 16
 # Degrees a stroke may turn within its thickness
 _CORNER = 35
 # Share of the pixels that may differ from a letter
@@ -918,6 +923,66 @@ class _Cover:
                 pool += [p for p in found if p[0] > 0]
         return pool
 
+    def bows(self, loops, area) -> list:
+        """(worth, shape) of brackets along curved strokes of the area."""
+        data = area.tobytes()
+
+        def inside(x: float, y: float) -> bool:
+            x, y = int(x), int(y)
+            return 0 <= x < SIZE and 0 <= y < SIZE and data[y * SIZE + x] > 127
+
+        pool = []
+        for loop in loops:
+            count = len(loop)
+            for at in range(0, count, _BOW_STEP):
+                x, y = loop[at]
+                (ax, ay), (bx, by) = loop[at - 4], loop[(at + 4) % count]
+                size = math.dist((ax, ay), (bx, by))
+                if not size:
+                    continue
+                inx, iny = (ay - by) / size, (bx - ax) / size
+                thick = 1
+                while thick < _BOW_THICK and inside(x + thick * inx, y + thick * iny):
+                    thick += 1
+                if thick in (1, _BOW_THICK):
+                    continue
+                found = []
+                for kind, bend in _BOWS:
+                    shape = self._bow(loop, at, kind, bend * thick, thick)
+                    if shape:
+                        found.append((self.worth(self.field, shape), shape))
+                found.sort(key=lambda p: -p[0])
+                found = [self.climb(self.field, s, 40, 0.01) for _, s in found[:2]]
+                pool += [p for p in found if p[0] > 0]
+        return pool
+
+    @staticmethod
+    def _bow(loop, at: int, kind: int, bend: float, thick: float):
+        """The bracket around point at of a loop whose ends are bend behind it, None
+        where the loop is too straight for it."""
+        count = len(loop)
+        x, y = loop[at]
+        for reach in range(3, min(count // 3, SIZE // 2)):
+            (ax, ay), (bx, by) = loop[at - reach], loop[(at + reach) % count]
+            wide = math.dist((ax, ay), (bx, by))
+            if wide < reach:
+                return None
+            inx, iny = (ay - by) / wide, (bx - ax) / wide
+            deep = ((ax + bx) / 2 - x) * inx + ((ay + by) / 2 - y) * iny
+            if deep < -1:
+                return None
+            if deep >= bend:
+                break
+        else:
+            return None
+        points = [p for outline in piece_outlines(kind) for p in outline]
+        us, vs = [u for u, _ in points], [v for _, v in points]
+        w, h = (deep + thick) / (max(us) - min(us)), wide / (max(vs) - min(vs))
+        angle = round(math.degrees(math.atan2(iny, inx))) % 360
+        # The bulge is on the left of the piece
+        u, v = -min(us) * w, -(min(vs) + max(vs)) / 2 * h
+        return [kind, x + inx * u - iny * v, y + iny * u + inx * v, w, h, angle]
+
     def _rings(self, area):
         """Pieces with a hole around the whole area, and inside those."""
         from .emblem_fit import _HOLES
@@ -1496,6 +1561,12 @@ def cover(
     labels = large.resize(half, Image.NEAREST)
     within = labels.point(lambda v: 255 if v in shaded else 0)
     small = rgb.resize(half, Image.BOX)
+    # Large shapes on top leave the fewest seams in the shading of an area
+    shapes = [
+        entry
+        for _, group in groupby(shapes, lambda entry: entry[1])
+        for entry in sorted(group, key=lambda entry: entry[0][3] * entry[0][4])
+    ]
     entries = [(s, colours[k], k) for s, k in (*ground, *shapes)]
     entries = _as_shares(emblem_shade.shaded(entries, shaded, labels, small, room))
     entries = emblem_shade.glows(entries, within, full, room, seed)
@@ -1792,6 +1863,7 @@ def _fitted(area, way: int, seed, total, cancelled) -> None:
         work = _Cover(field.copy(), loose, seed)
         if not round_:
             round_ = work.rounded(loops)
+            round_ += work.bows(loops, own)
         pool = round_[:]
         if library:
             tries = 4 + _TRIES * area.size // total
