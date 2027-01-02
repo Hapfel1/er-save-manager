@@ -46,7 +46,7 @@ The AC designs of each page. **Export...** saves a design to an `.ac6design` fil
 
 ### Emblems
 
-The user emblems of each page. **Export...** saves an emblem to an `.ac6emblem` file, **Import...** loads one, and **Import Picture...** turns a picture (PNG, JPEG, WebP, BMP, GIF) into an emblem, with a choice of shape count and a preview. **Delete** removes an emblem.
+The user emblems of each page. **Export...** saves an emblem to an `.ac6emblem` file, **Import...** loads one, and **Import Picture...** turns a picture (PNG, JPEG, WebP, BMP, GIF) into an emblem, with a choice of shape count and a preview. **Background** keeps the picture's background colour, removes it around the subject, or removes it everywhere, also inside letters and rings. Automatic removes a white background around the subject and keeps any other. Clicking the picture picks the colour to remove, and the tolerance sets how much a colour may differ from it. Letters, symbols, mirrored halves and gradients in the picture use the game's own pieces where that comes closer. A quick version shows first, a closer one traced along the outlines follows, and the closest is kept. The quick one can be added at any time. **Try Again** makes another version and keeps the closer one. Flat logos with few colours convert best. **Delete** removes an emblem.
 
 ---
 
