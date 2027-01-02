@@ -7,8 +7,8 @@ the others in place, and the ones that help least are moved elsewhere.
 Where the picture calls for it, rings, mirrored halves, the game's letters and
 symbols and gradient squares are used as well (FEATURES).
 
-The error of each colour at each pixel is known up front, so scoring a shape is a sum over
-its rows of precomputed running totals.
+The error of each colour at each pixel is known up front, so scoring a shape is
+a sum over its rows of precomputed running totals.
 """
 
 from __future__ import annotations
@@ -66,16 +66,23 @@ _REGION = 60
 # of such pixels a symmetric picture may have
 _ASYMMETRY = 90
 _MIRROR_SHARE = 0.03
-# Side of the masks compared with the game's symbols, and the overlap needed
+# Side of the masks compared with the game's symbols, the overlap needed, and the
+# one from which a symbol is tried in its exact place
 _GLYPH = 32
 _ALIKE = 0.86
+_TRIED = 0.78
 # Gradient pieces, and the shapes a gradient background may take
 _GRADIENTS = range(10000, 10162)
-_BASE_SHAPES = 8
+_BASE_SHAPES = 10
+# Side of the grid gradients are compared on
+_SIDE = 20
 # Colour distance that still matches a gradient background, and the share of
 # the picture that has to match it
-_NEAR = 14
-_SMOOTH = 0.45
+_NEAR = 22
+_SMOOTH = 0.35
+_EVEN = 0.08
+# Colour distances that still count as background, for each round of fitting
+_CLOSER = (60, 32, 20)
 
 
 def _arc(cx, cy, r, start, stop, steps):
@@ -1022,41 +1029,59 @@ def _match(mask: Image.Image, box):
             alike = (bits & there).bit_count() / (bits | there).bit_count()
             if alike > score:
                 score, piece, inner = alike, other, at
-    if score < _ALIKE:
+    if score < _TRIED:
         return None
     side = piece_mask(piece).width
     w = (box[2] - box[0]) * side / (inner[2] - inner[0])
     h = (box[3] - box[1]) * side / (inner[3] - inner[1])
     cx = box[0] - inner[0] * w / side + w / 2
     cy = box[1] - inner[1] * h / side + h / 2
-    return _aligned(mask, [piece, cx, cy, w, h, 0])
+    shape = _aligned(mask, [piece, cx, cy, w, h, 0])
+    if score < _ALIKE:
+        drawn = _drawn(shape, mask.size).point(lambda v: 255 if v >= 128 else 0)
+        both = ImageChops.darker(drawn, mask).histogram()[255]
+        if both < _ALIKE * ImageChops.lighter(drawn, mask).histogram()[255]:
+            return None
+    return shape
+
+
+@cache
+def _gradient_masks() -> dict[int, list[float]]:
+    return {
+        g: [v / 255 for v in m.resize((_SIDE, _SIDE), Image.BOX).tobytes()]
+        for g in _GRADIENTS
+        if (m := piece_mask(g)) is not None
+    }
 
 
 def gradient_base(picture: Image.Image):
     """Full squares with gradients that match the smooth background of an
     opaque picture: (list of (gradient piece or 0, colour), rendered RGB),
     None when one flat colour does as well."""
-    side = 32
+    side = _SIDE
     if picture.getchannel("A").getextrema()[0] < 255:
         return None
     small = picture.convert("RGB").resize((side, side), Image.BOX)
     target = [list(band.tobytes()) for band in small.split()]
-    masks = {
-        g: [v / 255 for v in m.resize((side, side), Image.BOX).tobytes()]
-        for g in _GRADIENTS
-        if (m := piece_mask(g)) is not None
-    }
+    masks = _gradient_masks()
     count = side * side
-    weight = [1] * count
-    flat = max(c for c, _ in small.getcolors(count)) / count
-    for _ in range(3):
+    colours = {c: n for n, c in small.getcolors(count)}
+    flat = max(colours.values()) / count
+    # One exact colour over a larger area is part of the subject
+    weight = [0 if colours[c] > count * _EVEN else 1 for c in _pixels(small)]
+    if sum(weight) < count * _SMOOTH:
+        weight = [1] * count
+    subject = [not w for w in weight]
+    for close in _CLOSER:
         layers, now = _gradients(target, masks, weight)
         off = [
             max(abs(t[i] - n[i]) for t, n in zip(target, now, strict=True))
             for i in range(count)
         ]
         # What stands out is the subject, not the background
-        weight = [1 if v <= _NEAR else 0 for v in off]
+        weight = [
+            1 if v <= close and not s else 0 for v, s in zip(off, subject, strict=True)
+        ]
         if sum(weight) < count * _SMOOTH:
             limit = sorted(off)[int(count * _SMOOTH)]
             weight = [1 if v <= limit else 0 for v in off]
@@ -1074,14 +1099,24 @@ def gradient_base(picture: Image.Image):
     return layers, image
 
 
+def solved(rows):
+    """Solution of linear equations given as rows with the right side last."""
+    count = len(rows)
+    rows = [list(row) for row in rows]
+    for k in range(count):
+        top = max(range(k, count), key=lambda i: abs(rows[i][k]))
+        if abs(rows[top][k]) < 1e-12:
+            return None
+        rows[k], rows[top] = rows[top], rows[k]
+        for i in range(count):
+            if i != k:
+                share = rows[i][k] / rows[k][k]
+                rows[i] = [a - share * b for a, b in zip(rows[i], rows[k], strict=True)]
+    return [rows[k][count] / rows[k][k] for k in range(count)]
+
+
 def _gradients(target, masks, weight):
     """Greedy gradient squares over the pixels with weight 1."""
-    middle = []
-    for band in target:
-        used = sorted(v for v, w in zip(band, weight, strict=True) if w)
-        middle.append(used[len(used) // 2])
-    now = [[c] * len(weight) for c in middle]
-    layers = [(0, tuple(middle))]
 
     def distance(state) -> float:
         return sum(
@@ -1089,7 +1124,30 @@ def _gradients(target, masks, weight):
             for t, n in zip(target, state, strict=True)
         )
 
-    error = distance(now)
+    # The flat colour below and the first gradient are found together
+    best = None
+    total = sum(weight)
+    for g, mask in masks.items():
+        used = list(map(mul, mask, weight))
+        one, two = sum(used), sum(map(mul, used, mask))
+        det = total * two - one * one
+        if det < 1e-6:
+            continue
+        below, above, state = [], [], []
+        for t in target:
+            p, q = sum(map(mul, weight, t)), sum(map(mul, used, t))
+            # Least squares for below * (1 - mask) + above * mask
+            base = max(0, min(255, round((p * two - q * one) / det)))
+            rise = (q - base * one) / two
+            top = max(0, min(255, round(base + rise)))
+            below.append(base)
+            above.append(top)
+            state.append([base + (top - base) * m for m in mask])
+        value = distance(state)
+        if best is None or value < best[0]:
+            best = (value, g, tuple(below), tuple(above), state)
+    error, g, below, above, now = best
+    layers = [(0, below), (g, above)]
     while len(layers) < _BASE_SHAPES:
         best = None
         for g, mask in masks.items():
@@ -1107,53 +1165,61 @@ def _gradients(target, masks, weight):
             value = distance(state)
             if best is None or value < best[0]:
                 best = (value, g, tuple(colour), state)
-        if best is None or best[0] > error * 0.9:
+        if best is None or best[0] > error * 0.97:
             break
         error, now = best[0], best[3]
         layers.append((best[1], best[2]))
-    return layers, now
-
-
-def measure(entries, picture: Image.Image) -> int:
-    """Colour error of fitted entries against the square RGBA picture."""
-    size = (FINE, FINE)
-    fine = picture.resize(size, Image.LANCZOS)
-    alpha = fine.getchannel("A")
-    drawn, cover = Image.new("RGB", size), Image.new("L", size)
-    draw, draw_cover = ImageDraw.Draw(drawn), ImageDraw.Draw(cover)
-    pen = Fit(fine, [])
-    for shape, colour, gradient in entries:
-        if gradient:
-            drawn.paste(colour, (0, 0), piece_mask(gradient).resize(size))
+        # All colours again, now that the gradients are known
+        shares = [[1.0] * len(weight)]
+        for g, _ in layers[1:]:
+            mask = masks[g]
+            shares = [
+                [v - v * m for v, m in zip(row, mask, strict=True)] for row in shares
+            ]
+            shares.append(mask)
+        used = [list(map(mul, row, weight)) for row in shares]
+        table = [[sum(map(mul, one, other)) for other in shares] for one in used]
+        solutions = [
+            solved(
+                [
+                    [*row, sum(map(mul, one, t))]
+                    for row, one in zip(table, used, strict=True)
+                ]
+            )
+            for t in target
+        ]
+        if None in solutions:
             continue
-        shape = [shape[0], *(v * FINE for v in shape[1:5]), shape[5]]
-        for y, a, b in pen._pixels(shape):
-            draw.line((a, y, b - 1, y), fill=colour)
-            draw_cover.line((a, y, b - 1, y), fill=255)
-    diff = ImageChops.difference(drawn, fine.convert("RGB"))
-    diff = diff.convert("L", (0.6, 0.7, 0.5, 0))
-    full = Image.new("L", size, 255)
-    off = Image.composite(Image.composite(diff, full, alpha), alpha, cover)
-    return sum(v * n for v, n in enumerate(off.histogram()))
+        colours = [
+            tuple(max(0, min(255, round(v))) for v in colour)
+            for colour in zip(*solutions, strict=True)
+        ]
+        state = [
+            [sum(map(mul, column, band)) for column in zip(*shares, strict=True)]
+            for band in zip(*colours, strict=True)
+        ]
+        value = distance(state)
+        if value < error:
+            error, now = value, state
+            layers = [(g, c) for (g, _), c in zip(layers, colours, strict=True)]
+    return layers, now
 
 
 RINGS, MIRROR, SYMBOLS, GRADIENTS = "rings", "mirror", "symbols", "gradients"
 FEATURES = frozenset((RINGS, MIRROR, SYMBOLS, GRADIENTS))
 
 
-def fit(picture, limit: int, seed=0, cancelled=None, progress=None, use=FEATURES):
+def fit(picture, limit: int, seed, cancelled, progress, use=FEATURES):
     """Fit at most limit shapes to a square RGBA picture. Returns (shape,
-    colour, gradient piece) entries, bottom first, the error left and the features used; a
+    colour, gradient piece) entries, bottom first, and the features used; a
     shape is (piece, centre x, centre y, width, height, angle) with lengths
     as shares of the picture. use names what is applied where the picture
     calls for it: rings, mirrored halves, letters and symbols, gradients."""
-    cancelled = cancelled or (lambda: False)
-    progress = progress or (lambda share: None)
     fine = picture.resize((FINE, FINE), Image.LANCZOS)
     axis = symmetry_axis(fine) if MIRROR in use else None
     colours = palette(fine, fine.getchannel("A"))
     if not colours:
-        return [], 0, frozenset()
+        return [], frozenset()
     stamps = symbols(Fit(fine, colours)) if SYMBOLS in use else []
     stamps = stamps[: limit // 2]
     # The half that is fitted has to be the wider one
@@ -1197,4 +1263,4 @@ def fit(picture, limit: int, seed=0, cancelled=None, progress=None, use=FEATURES
         )
         if seen
     }
-    return entries, measure(entries, picture), frozenset(found)
+    return entries, frozenset(found)

@@ -140,7 +140,7 @@ def test_emblem_list_add_and_file_round_trip():
 
 
 def test_picture_conversion_fits_limits():
-    from PIL import Image
+    from PIL import Image, ImageDraw
 
     from er_save_manager.games.AC6 import emblem_image as EI
 
@@ -174,6 +174,14 @@ def test_picture_conversion_fits_limits():
     found = list(EI.versions(picture, shapes=6))
     assert all(v.shapes <= 6 for v in found)
     assert [v.error for v in found] == sorted((v.error for v in found), reverse=True)
+
+    # Slanted edges are traced: a square below one triangle
+    flag = Image.new("RGB", (512, 512), "white")
+    triangle = [(0, 0), (400, 0), (0, 300)]
+    ImageDraw.Draw(flag).polygon(triangle, fill=(0, 60, 140))
+    flag = flag.resize((256, 256), Image.LANCZOS)
+    traced = EI.from_picture(flag, features=EI.OUTLINES)
+    assert traced.shapes <= 4 and traced.error < 5
     with pytest.raises(EI.EmblemImageError):
         EI.remove_background(Image.new("RGB", (9, 9), "white"), False)
 

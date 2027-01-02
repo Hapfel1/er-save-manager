@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 GROUP = 0x3F00
 FLAG = 0x4000
@@ -272,11 +272,19 @@ def pieces_available() -> bool:
 
 _PER_GROUP = 32
 # Largest side of the picture the conversion reads
-_READ = 512
+_READ = 1024
 # Colour distance up to which a pixel is background, and the soft edge after it
 TOLERANCE = 24
 _SOFT = 48
+# Side of the square around a pixel searched for the background and the subject
+_RIM = 5
 _WHITE = 240
+# Version made from the outlines of the picture
+OUTLINES = frozenset(("outlines",))
+# Features of each version, None for all of emblem_fit, and its share of the time
+_KINDS = ((None, 0.15), (OUTLINES, 0.75), (frozenset(), 0.1))
+# Shapes up to which game symbols alone make up the picture
+_FEW = 4
 AUTO, KEEP, REMOVE_OUTSIDE, REMOVE_ALL = "auto", "keep", "outside", "all"
 
 
@@ -284,7 +292,7 @@ AUTO, KEEP, REMOVE_OUTSIDE, REMOVE_ALL = "auto", "keep", "outside", "all"
 class Conversion:
     layers: list[Node]
     # Colour error left, comparable between versions of the same picture
-    error: int = 0
+    error: float = 0
     features: frozenset = frozenset()
 
     @property
@@ -315,6 +323,20 @@ def has_white_background(picture: Image.Image) -> bool:
     colours = _border_colours(picture.convert("RGBA"))
     white = sum(n for n, c in colours if min(c) >= _WHITE)
     return white >= 0.98 * sum(n for n, _c in colours)
+
+
+def _with_rim(cover: Image.Image, distance: Image.Image) -> Image.Image:
+    """cover with the share of the subject in each pixel beside the removed
+    background, from its distance to the background and that of the subject
+    next to it."""
+    beside = cover.point(lambda v: 0 if v else 255).filter(ImageFilter.MaxFilter(_RIM))
+    subject = distance.filter(ImageFilter.MaxFilter(_RIM)).tobytes()
+    far = distance.tobytes()
+    out = bytearray(cover.tobytes())
+    for at, near in enumerate(beside.tobytes()):
+        if near and out[at]:
+            out[at] = min(out[at], far[at] * 255 // max(1, subject[at]))
+    return Image.frombytes("L", cover.size, bytes(out))
 
 
 def _unmix(rgba: Image.Image, cover: Image.Image, colour) -> None:
@@ -360,6 +382,7 @@ def remove_background(
                 lambda v: 0 if v == 2 else 255
             )
             cover = ImageChops.lighter(cover, inside)
+        cover = _with_rim(cover, distance)
         _unmix(rgba, cover, colour)
         rgba.putalpha(ImageChops.multiply(cover, rgba.getchannel("A")))
     box = rgba.getchannel("A").point(lambda v: 255 if v >= 128 else 0).getbbox()
@@ -380,7 +403,7 @@ def _node(shape, rgb, gradient: int) -> Node:
         y=round(cy * CANVAS) - CANVAS // 2,
         scale_x=scale(w),
         scale_y=scale(h),
-        angle=int(angle),
+        angle=round(angle),
         rgba=(*rgb, 100),
         gradient=gradient,
     )
@@ -397,11 +420,12 @@ def from_picture(
     seed: int = 0,
     cancelled=None,
     progress=None,
-) -> Conversion:
+) -> Conversion | None:
     """Emblem of at most shapes shapes that approximates picture, painted
     bottom up in groups of _PER_GROUP. features limits what emblem_fit may
-    use, progress gets the done share, 0-1."""
-    from . import emblem_fit
+    use, progress gets the done share, 0-1. With OUTLINES as features, None for
+    a picture that is not made of few flat areas."""
+    from . import emblem_fit, emblem_outline
 
     if features is None:
         features = emblem_fit.FEATURES
@@ -414,11 +438,20 @@ def from_picture(
     side = max(rgba.size)
     square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     square.paste(rgba, ((side - rgba.width) // 2, (side - rgba.height) // 2))
-    found, error, used = emblem_fit.fit(
-        square, shapes, seed, cancelled, progress, features
-    )
+    cancelled = cancelled or (lambda: False)
+    progress = progress or (lambda share: None)
+    if features == OUTLINES:
+        found = emblem_outline.fit(square, shapes, seed, cancelled, progress)
+        if found is None:
+            return None
+        used = features
+    else:
+        found, used = emblem_fit.fit(
+            square, shapes, seed, cancelled, progress, features
+        )
+    error = emblem_outline.measure(found, square)
     layers = [_node(*s) for s in found]
-    if not layers and not (cancelled and cancelled()):
+    if not layers and not cancelled():
         raise EmblemImageError("The picture has no visible shapes.")
     # Groups keep the layer list short, as in emblems the game writes
     groups = [layers[i : i + _PER_GROUP] for i in range(0, len(layers), _PER_GROUP)]
@@ -431,24 +464,39 @@ def from_picture(
 
 def versions(picture: Image.Image, best=None, seed=0, progress=None, **options):
     """Convert picture and yield each version closer than the ones before.
-    Without best: one version with the features the picture calls for and, if
-    there are any, one without them. With best, a version from an earlier
-    call: one more of its kind."""
-    from .emblem_fit import FEATURES
+    Without best: a quick one with the features the picture calls for, one by
+    its outlines and, where that is no closer, one without features. With best,
+    a version from an earlier call: one more of its kind."""
+    from .emblem_fit import FEATURES, SYMBOLS
 
-    kinds = [FEATURES, frozenset()] if best is None else [best.features]
-    for index, features in enumerate(kinds):
+    cancelled = options.get("cancelled") or (lambda: False)
+    kinds = _KINDS if best is None else ((best.features, 1.0),)
+    done = 0.0
+    for index, (features, part) in enumerate(kinds):
+        if features is None:
+            features = FEATURES
+        elif index and features == best.features:
+            # Without features to compare, another version is only luck
+            return
 
-        def share(v: float, done=index) -> None:
+        def share(v: float, done=done, part=part) -> None:
             if progress:
-                progress((done + v) / len(kinds))
+                progress(done + v * part)
 
         found = from_picture(
             picture, features=features, seed=seed + index, progress=share, **options
         )
-        if best is None or found.error < best.error:
+        done += part
+        if cancelled():
+            return
+        if found is None:
+            continue
+        closer = best is None or found.error < best.error
+        if closer:
             best = found
             yield found
-        if not found.features:
-            # Without features to compare, a second version is only luck
+        if features == OUTLINES:
+            if closer:
+                return
+        elif SYMBOLS in found.features and found.shapes <= _FEW:
             return
