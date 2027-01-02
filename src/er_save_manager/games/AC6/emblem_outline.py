@@ -22,6 +22,7 @@ from operator import mul
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
+from . import emblem_shade
 from .emblem_image import piece_ids, piece_mask
 
 # Side of the working canvas in pixels, and of the grid strokes are followed on
@@ -43,11 +44,12 @@ _WORTH = [v - _ZERO for v in range(256)][_USED]
 _DONE = [min(v, _ZERO) for v in range(256)]
 _HALF = [0] * 128 + [255] * 128
 _ONE = [0] + [1] * 255
+_ANY = [0] + [255] * 255
 
 # Most colours and areas, and the smallest area in pixels that is traced
 _COLOURS = 10
-_AREAS = 90
-_AREA = 24
+_AREAS = 160
+_AREA = 12
 # Distance up to which two colours are shades of one
 _SHADE = 45
 # Side of the square that fits in no soft edge, and the blur against steps in
@@ -77,6 +79,9 @@ _GAP = 253
 _STEP_UP = 20
 _EVEN = 0.01
 _VAGUE = 80
+# Share of the background that may be off by more than a shade. A dark photo is
+# close to a gradient only on average
+_SCENE = 0.05
 
 # Distances in pixels the traced outline may be simplified by, finest first, and
 # the shapes an outline takes per corner
@@ -86,6 +91,9 @@ _PER_CORNER = 0.3
 # that ImageDraw adds to the width and height of a polygon
 _TRACE = 0.25
 _DRAWN = 0.9
+# The circle piece, and the size in pixels below which fewer points do for it
+_CIRCLE = 102
+_SMALL = 120
 # Holes of the line pieces, the quarter ring and the half ring, as shares of the
 # outside
 _HOLE = 0.8632
@@ -109,6 +117,10 @@ _STEP = 12
 _POSE = 40
 _ALIKE = 0.5
 _POINTS = 70
+# Strokes followed in an area as large as all of them, and the moves that settle
+# each shape of an area
+_TRIES = 120
+_SETTLED = 60
 # Degrees a stroke may turn within its thickness
 _CORNER = 35
 # Share of the pixels that may differ from a letter
@@ -129,12 +141,14 @@ _PRICE = 25
 _SEAM = 8
 # Areas that may be fitted again, and the share of the shapes up to which that is
 # done with more exact outlines
-_REFITS = 5
-_SPARE = 0.8
-# Distance from which a pixel is clearly off in the error of an emblem, and what
-# it costs on top
-_OFF = 60
-_WRONG = 1000
+_REFITS = 8
+_SPARE = 0.95
+# Areas per shape from which a picture is crowded, and its areas that may be
+# fitted again
+_MANY = 0.5
+_CROWDED = 40
+# Share of the shapes for outlines where others are for shading
+_TRACED = 0.75
 _AROUND = ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))
 
 
@@ -169,11 +183,10 @@ def contours(mask: Image.Image) -> list[list[tuple[float, float]]]:
     """Closed outlines at the half covered line of an L mask, in pixels. The
     covered side is always the same side of the line."""
     w, h = mask.size
-    data = mask.tobytes()
-
-    def at(x: int, y: int) -> int:
-        return data[y * w + x] if 0 <= x < w and 0 <= y < h else 0
-
+    wide = w + 4
+    room = Image.new("L", (wide, h + 4))
+    room.paste(mask, (2, 2))
+    data = room.tobytes()
     padded = Image.new("L", (w + 2, h + 2))
     padded.paste(mask.point(_HALF), (1, 1))
     mixed = ImageChops.difference(_grown(padded), _shrunk(padded))
@@ -184,7 +197,8 @@ def contours(mask: Image.Image) -> list[list[tuple[float, float]]]:
             continue
         y, x = divmod(index, w + 2)
         x, y = x - 1, y - 1
-        corners = (at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1))
+        at = (y + 2) * wide + x + 2
+        corners = (data[at], data[at + 1], data[at + wide + 1], data[at + wide])
         starts, stops = [], []
         for k, (key, flip) in enumerate(
             (((x, y, 0), 0), ((x + 1, y, 1), 0), ((x, y + 1, 0), 1), ((x, y, 1), 1))
@@ -366,10 +380,12 @@ def drawn(shape, size: int = SIZE):
     rad = math.radians(angle)
     cos, sin = math.cos(rad), math.sin(rad)
     ax, bx, ay, by = cos * w, -sin * h, sin * w, cos * h
-    cx, cy = cx - 0.5, cy - 0.5
+    found = piece_outlines(kind)
+    if kind == _CIRCLE and max(w, h) < _SMALL:
+        found = (found[0][::3],)
     outlines = [
         [(cx + ax * u + bx * v, cy + ay * u + by * v) for u, v in outline]
-        for outline in piece_outlines(kind)
+        for outline in found
     ]
     xs = [x for outline in outlines for x, _y in outline]
     ys = [y for outline in outlines for _x, y in outline]
@@ -577,8 +593,9 @@ def _library():
     return out, [p[3] for p in out]
 
 
-def poses(mask: Image.Image, count: int) -> list[list]:
-    """Shapes of the count pieces that look most like mask, at any angle."""
+def poses(mask: Image.Image, count: int, detailed: bool = False) -> list[list]:
+    """Shapes of the count pieces that look most like mask, at any angle.
+    detailed allows all pieces with holes and long outlines."""
     from .emblem_fit import _HOLES, _aspect, _bits
 
     left, top, right, bottom = mask.getbbox()
@@ -609,8 +626,10 @@ def poses(mask: Image.Image, count: int) -> list[list]:
     out = []
     for piece, (_, angle, box, at) in sorted(best.items(), key=lambda b: -b[1][0]):
         outlines = piece_outlines(piece)
-        if piece not in _HOLES and (
-            len(outlines) > 1 or len(outlines[0]) > _POINTS and piece >= 200
+        if (
+            not detailed
+            and piece not in _HOLES
+            and (len(outlines) > 1 or len(outlines[0]) > _POINTS and piece >= 200)
         ):
             continue
         texture = piece_mask(piece)
@@ -967,7 +986,7 @@ class _Cover:
         if x1 <= x0 or y1 <= y0:
             return False
         line = Image.new("L", (x1 - x0, y1 - y0))
-        points = [(x - 0.5 - x0, y - 0.5 - y0) for x, y in (start, stop)]
+        points = [(x - x0, y - y0) for x, y in (start, stop)]
         ImageDraw.Draw(line).line(points, fill=255, width=7)
         found = self.field.crop((x0, y0, x1, y1)).histogram(line)
         return found[_RIM] + found[_OPEN] >= max(3, 0.3 * length)
@@ -1240,7 +1259,7 @@ def _without_steps(rows, pixel: float) -> list[bytearray]:
         for loop in contours(mask):
             # A hole follows the area around it
             layer = Image.new("L", large.size)
-            points = [(x - 0.5, y - 0.5) for x, y in simplified(loop, _STEPS * pixel)]
+            points = simplified(loop, _STEPS * pixel)
             ImageDraw.Draw(layer).polygon(points, fill=255)
             smooth = ImageChops.difference(smooth, layer)
         large.paste(value, (0, 0), smooth)
@@ -1376,12 +1395,22 @@ def _letter(area: Image.Image):
     return shape if off < _LETTER * area.histogram()[255] else None
 
 
-def cover(picture, colours, limit: int, seed: int, cancelled, progress, base=None):
+def cover(
+    picture,
+    colours,
+    limit: int,
+    seed: int,
+    cancelled,
+    progress,
+    base=None,
+    shading=False,
+):
     """At most limit shapes over the areas of colours in a square RGBA
-    picture, as (shape, colour index) with lengths as shares of the picture:
-    the one under everything, if any, and the rest.
+    picture, as (shape, colour, gradient piece) with lengths as shares of the
+    picture: the one under everything, if any, and the rest.
     None for a picture with too many areas or too much detail. base is what the
-    picture is painted on, if anything."""
+    picture is painted on, if anything. With shading, areas that run into each
+    other are one, and None for a picture without any."""
     from .emblem_fit import SQUARE
 
     if not 0 < len(colours) <= _COLOURS:
@@ -1399,6 +1428,16 @@ def cover(picture, colours, limit: int, seed: int, cancelled, progress, base=Non
         large = Image.frombytes("L", full.size, b"".join(rows))
         if step == 1:
             rows = _without_fringes(large, found, full.convert("RGB"), colours, pixel)
+    shaded: set[int] = set()
+    room = limit
+    if shading:
+        rgb = full.convert("RGB")
+        found = emblem_shade.joined(rows, found, rgb, pixel, colours, _GAP)
+        if found is None:
+            return None
+        rows, colours, shaded = found
+        found = _split(rows, 4 * _AREA)
+        large = Image.frombytes("L", full.size, b"".join(rows))
     state = Image.new("L", large.size, 255)
     ground = []
     counts = large.histogram()
@@ -1437,17 +1476,36 @@ def cover(picture, colours, limit: int, seed: int, cancelled, progress, base=Non
         )
         if corners * _PER_CORNER <= limit:
             break
-    if corners * _PER_CORNER > 2 * limit:
+    # Too many areas for outlines everywhere: each starts as one piece
+    crowded = corners * _PER_CORNER > limit and len(areas) > _MANY * limit
+    if corners * _PER_CORNER > 2 * limit and not crowded:
         return None
     for area in areas:
+        area.crowded = crowded
         area.coarser, area.finer, area.finest = start, start - 1, first
+    if shaded:
+        limit = round(limit * _TRACED)
     shapes = _all_areas(areas, state, seed, limit - len(ground), cancelled, progress)
     if shapes is None:
         return None
-    return [
-        [((s[0], *(v / SIZE for v in s[1:5]), s[5]), colour) for s, colour in part]
-        for part in (ground, shapes)
-    ]
+    if not shaded:
+        entries = [(s, colours[k], 0) for s, k in (*ground, *shapes)]
+        entries = _as_shares(entries)
+        return entries[: len(ground)], entries[len(ground) :]
+    half = (SIZE, SIZE)
+    labels = large.resize(half, Image.NEAREST)
+    within = labels.point(lambda v: 255 if v in shaded else 0)
+    small = rgb.resize(half, Image.BOX)
+    entries = [(s, colours[k], k) for s, k in (*ground, *shapes)]
+    entries = _as_shares(emblem_shade.shaded(entries, shaded, labels, small, room))
+    entries = emblem_shade.glows(entries, within, full, room, seed)
+    below = sum(s == entries[0][0] for s, *_ in entries) if ground else 0
+    return entries[:below], entries[below:]
+
+
+def _as_shares(entries):
+    """entries with lengths as shares of the picture."""
+    return [((s[0], *(v / SIZE for v in s[1:5]), s[5]), *rest) for s, *rest in entries]
 
 
 class _Area:
@@ -1467,7 +1525,7 @@ class _Area:
         top = max(0, min(full - side, (y0 + y1 - side) // 2))
         self.box = (left, top, left + side, top + side)
         self.zoom = full / side
-        soft = self.part(mask.filter(self.blur))
+        soft = self.soft(mask)
         self.loops = contours(soft.resize((SIZE, SIZE), Image.BOX))
         # Flaws that do not show
         self.clean = 0.0
@@ -1475,6 +1533,7 @@ class _Area:
         # try and the most exact one allowed
         self.options: list[tuple[float, list]] = []
         self.coarser = self.finer = self.finest = 0
+        self.crowded = False
         self._under = b""
 
     @property
@@ -1490,6 +1549,17 @@ class _Area:
     @under.setter
     def under(self, masks) -> None:
         self._under = zlib.compress(b"".join(m.tobytes() for m in masks), 1)
+
+    def soft(self, mask: Image.Image) -> Image.Image:
+        """The part of a mask in box, blurred."""
+        if self.zoom == 1:
+            return mask.filter(self.blur)
+        x0, y0, x1, y1 = self.box
+        left, top = max(0, x0 - _MARGIN), max(0, y0 - _MARGIN)
+        right, bottom = min(mask.width, x1 + _MARGIN), min(mask.width, y1 + _MARGIN)
+        near = mask.crop((left, top, right, bottom)).filter(self.blur)
+        box = (x0 - left, y0 - top, x1 - left, y1 - top)
+        return near.resize(mask.size, Image.BICUBIC, box)
 
     def part(self, picture: Image.Image) -> Image.Image:
         """The part of a picture in box, at its full size."""
@@ -1516,16 +1586,25 @@ def _all_areas(areas, state, seed, limit, cancelled, progress):
     done = 0
     total = sum(a.size for a in areas)
     used = []
+    # Areas that are not painted yet, and the colours of all
+    later = Image.new("L", state.size)
+    wanted = Image.new("L", state.size, 255)
+    for area in areas:
+        later = ImageChops.lighter(later, area.mask)
+        wanted.paste(area.colour, (0, 0), area.mask)
     for index, area in enumerate(areas):
         done += area.size
+        later = ImageChops.subtract(later, area.mask)
         same = state.point(lambda v, c=area.colour: 255 if v == c else 0)
         todo = ImageChops.subtract(area.mask, same)
         if todo.histogram()[255] < 4 * _AREA:
             continue
-        rest = same
-        for later in areas[index + 1 :]:
-            rest = ImageChops.lighter(rest, later.mask)
-        area.under = same, rest
+        rest = later
+        if area.crowded:
+            # No shapes to spare for what has its colour already
+            wrong = ImageChops.difference(state, wanted).point(_ANY)
+            rest = ImageChops.multiply(rest, wrong)
+        area.under = same, ImageChops.lighter(same, rest)
         _fitted(area, 1, seed + index, total, cancelled)
         if cancelled():
             return None
@@ -1534,9 +1613,10 @@ def _all_areas(areas, state, seed, limit, cancelled, progress):
         for shape in shapes:
             _stamp(state, shape, area.colour)
         progress(0.7 * done / total)
-    for refits in range(_REFITS + 1):
+    most = _CROWDED if any(area.crowded for area in areas) else _REFITS
+    for refits in range(most + 1):
         chosen, count = _chosen(used, limit)
-        if refits == _REFITS:
+        if refits == most:
             break
         pairs = list(enumerate(zip(used, chosen, strict=True)))
         # A less exact outline may do better than one with shapes left out
@@ -1558,7 +1638,7 @@ def _all_areas(areas, state, seed, limit, cancelled, progress):
         _fitted(used[k], way, seed, total, cancelled)
         if cancelled():
             return None
-        progress(0.7 + 0.3 * refits / _REFITS)
+        progress(0.7 + 0.3 * refits / most)
     found = [
         (shape, area.colour)
         for area, (_, shapes) in zip(used, chosen, strict=True)
@@ -1610,8 +1690,14 @@ def _alone(entries) -> list[int]:
 
 def _fitted(area, way: int, seed, total, cancelled) -> None:
     """Add the shapes found for an area to its options, with the next less (way
-    1) or more exact (way -1) outline."""
-    if way > 0:
+    1) or more exact (way -1) outline. The first time, also the one piece that
+    looks most like it."""
+    from .emblem_fit import CIRCLE, SQUARE
+
+    alone = area.crowded and not area.options
+    if alone:
+        step = area.coarser
+    elif way > 0:
         step = area.coarser
         area.coarser += 1
     else:
@@ -1619,9 +1705,8 @@ def _fitted(area, way: int, seed, total, cancelled) -> None:
         area.finer -= 1
     near = _NEAR[step] * area.zoom**_FINER
     same, rest = area.under
-    own = area.part(area.mask.filter(area.blur))
-    wide = ImageChops.lighter(area.mask, rest).filter(area.blur)
-    wide = area.part(wide)
+    own = area.soft(area.mask)
+    wide = area.soft(ImageChops.lighter(area.mask, rest))
     if area.zoom > 1:
         # Nothing may run on past the part of the picture on the canvas
         frame = Image.new("L", wide.size)
@@ -1674,11 +1759,28 @@ def _fitted(area, way: int, seed, total, cancelled) -> None:
     edge = sum(map(len, loops))
     area.clean = _CLEAN * edge / area.zoom**2
     least = _LEAST * area.zoom * (_NEAR[step] / _NEAR[1]) ** 1.5
-    letter = None if area.options else _letter(own)
-    if letter:
-        flaws = _flaws([letter], need, wide)
-        area.options.append((flaws / area.zoom**2, [area.placed(letter)]))
-        if flaws < 2 * _CLEAN * edge:
+    first = not area.options
+    if first:
+        # One piece may be all of it, a plain one before a symbol like it
+        x0, y0, x1, y1 = own.getbbox()
+        box = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, 0
+        for kind in (SQUARE, CIRCLE, None):
+            shape = [kind, *box] if kind else _letter(own)
+            if shape is None:
+                break
+            flaws = _flaws([shape], need, wide)
+            area.options.append((flaws / area.zoom**2, [area.placed(shape)]))
+            if flaws < 2 * _CLEAN * edge:
+                return
+    if first:
+        work = _Cover(field.copy(), loose, seed)
+        found = []
+        for shape in poses(own, 8, True):
+            _, shape = work.climb(field, shape, 80, 0.05)
+            flaws = _flaws([shape], need, wide) / area.zoom**2
+            found.append((flaws, [area.placed(shape)]))
+        area.options += sorted(found, key=lambda f: f[0])[:1]
+        if alone and found:
             return
     corners = (
         simplified(loop, max(1, min(near, len(loop) / 40)), True) for loop in loops
@@ -1692,7 +1794,7 @@ def _fitted(area, way: int, seed, total, cancelled) -> None:
             round_ = work.rounded(loops)
         pool = round_[:]
         if library:
-            tries = 4 + 120 * area.size // total
+            tries = 4 + _TRIES * area.size // total
             pool += work.strokes(own, inside, cells, tries, cancelled)
         for turn in range(3):
             if turn or not plain:
@@ -1710,7 +1812,7 @@ def _fitted(area, way: int, seed, total, cancelled) -> None:
             return
         work.shapes = [shape for _, shape in _needed(work.shapes, todo)]
         before = _flaws(work.shapes, need, wide), work.shapes[:]
-        work.settle(fine, 60)
+        work.settle(fine, _SETTLED)
         shapes = [shape for _, shape in _needed(work.shapes, todo)]
         flaws, shapes = min(before, (_flaws(shapes, need, wide), shapes))
         area.options.append(
@@ -1764,7 +1866,11 @@ def _background(picture):
         )
         base.paste(part, box[:2])
         base.info["even"] = even
-        alike = _apart_from(picture, base).histogram()[0]
+        same = ImageChops.invert(_apart_from(picture, base))
+        alike = same.histogram()[255]
+        off = _distance(picture, base.convert("RGB")).histogram(same)
+        if sum(off[_SHADE:]) > _SCENE * alike:
+            continue
         if best is None or alike > 1.01 * best[0]:
             x0, y0, x1, y1 = (v / size for v in box)
             shape = (SQUARE, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, 0)
@@ -1799,7 +1905,7 @@ def _merged(colours, picture, alpha):
     return [c for _, c in sorted(left, reverse=True)]
 
 
-def fit(picture, limit: int, seed: int, cancelled, progress):
+def fit(picture, limit: int, seed: int, cancelled, progress, shading=False):
     """(shape, colour, gradient piece) entries for a square RGBA picture as
     in emblem_fit.fit, None when it is not made of few flat areas."""
     from .emblem_fit import FINE, palette
@@ -1813,41 +1919,43 @@ def fit(picture, limit: int, seed: int, cancelled, progress):
     if not colours:
         return layers or None
     found = cover(
-        picture, colours, limit - len(layers), seed, cancelled, progress, base
+        picture, colours, limit - len(layers), seed, cancelled, progress, base, shading
     )
     if found is None:
         return None
-    ground, shapes = ([(s, colours[k], 0) for s, k in part] for part in found)
+    ground, shapes = found
     return ground + layers + shapes
+
+
+def _gradient(shape, piece: int, box) -> Image.Image:
+    """Mask of a gradient piece on the square of a shape, the part in box."""
+    _, cx, cy, w, h, angle = shape
+    texture = piece_mask(piece)
+    cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    (tw, th), (x0, y0) = texture.size, box[:2]
+    a, b = cos * tw / w, sin * tw / w
+    d, e = -sin * th / h, cos * th / h
+    matrix = (
+        *(a, b, tw / 2 + a * (x0 - cx) + b * (y0 - cy)),
+        *(d, e, th / 2 + d * (x0 - cx) + e * (y0 - cy)),
+    )
+    size = (box[2] - x0, box[3] - y0)
+    return texture.transform(size, Image.AFFINE, matrix, Image.BILINEAR)
+
+
+def tinted(shape, gradient: int, size: int):
+    """drawn with the gradient piece, if any, on it."""
+    box, mask = drawn(shape, size)
+    if gradient:
+        mask = ImageChops.multiply(mask, _gradient(shape, gradient, box))
+    return box, mask
 
 
 def rendered(entries, size: int = SIZE) -> Image.Image:
     """RGBA picture of (shape, colour, gradient piece) entries."""
     out = Image.new("RGBA", (size, size))
     for shape, colour, gradient in entries:
-        _piece, cx, cy, w, h, _angle = shape
         shape = [shape[0], *(v * size for v in shape[1:5]), shape[5]]
-        if gradient:
-            # Gradients come on upright squares
-            left, top = round((cx - w / 2) * size), round((cy - h / 2) * size)
-            mask = piece_mask(gradient).resize((round(w * size), round(h * size)))
-            out.paste((*colour, 255), (left, top), mask)
-            continue
-        box, mask = drawn(shape, size)
+        box, mask = tinted(shape, gradient, size)
         out.paste((*colour, 255), box[:2], mask)
     return out
-
-
-def measure(entries, picture: Image.Image) -> float:
-    """Mean colour error of fitted entries against the square RGBA picture.
-    Pixels that are clearly off count more, as shading is missed less."""
-    size = (SIZE, SIZE)
-    target = picture.resize(size, Image.LANCZOS)
-    solid = target.getchannel("A").point(_HALF)
-    target = Image.composite(target, Image.new("RGBA", size), solid)
-    target.putalpha(solid)
-    diff = ImageChops.difference(rendered(entries), target)
-    colour = diff.convert("RGB").convert("L", (0.6, 0.7, 0.5, 0))
-    found = ImageChops.lighter(colour, diff.getchannel("A")).histogram()
-    off = sum(found[_OFF:])
-    return (sum(map(mul, found, range(256))) + _WRONG * off) / SIZE**2

@@ -279,10 +279,13 @@ _SOFT = 48
 # Side of the square around a pixel searched for the background and the subject
 _RIM = 5
 _WHITE = 240
-# Version made from the outlines of the picture
+# Versions made from the outlines of the picture, the second with shading
 OUTLINES = frozenset(("outlines",))
+SHADED = frozenset(("outlines", "shading"))
 # Features of each version, None for all of emblem_fit, and its share of the time
-_KINDS = ((None, 0.15), (OUTLINES, 0.75), (frozenset(), 0.1))
+_KINDS = ((None, 0.1), (SHADED, 0.5), (OUTLINES, 0.25), (frozenset(), 0.08))
+# Share of the time up to the finishing touches
+_ROUGH = 0.85
 # Shapes up to which game symbols alone make up the picture
 _FEW = 4
 AUTO, KEEP, REMOVE_OUTSIDE, REMOVE_ALL = "auto", "keep", "outside", "all"
@@ -413,22 +416,34 @@ def from_picture(
     picture: Image.Image,
     shapes: int = MAX_SHAPES,
     *,
-    background: str = KEEP,
-    colour=None,
-    tolerance: int = TOLERANCE,
     features=None,
     seed: int = 0,
     cancelled=None,
     progress=None,
+    **background,
 ) -> Conversion | None:
     """Emblem of at most shapes shapes that approximates picture, painted
     bottom up in groups of _PER_GROUP. features limits what emblem_fit may
-    use, progress gets the done share, 0-1. With OUTLINES as features, None for
-    a picture that is not made of few flat areas."""
-    from . import emblem_fit, emblem_outline
+    use, progress gets the done share, 0-1, background are options of _square.
+    With OUTLINES or SHADED as features, None for a picture that is not made of
+    few areas."""
+    square = _square(picture, **background)
+    cancelled = cancelled or (lambda: False)
+    progress = progress or (lambda share: None)
+    first, rest = _parts(progress, _ROUGH)
+    found = _entries(square, shapes, features, seed, cancelled, first)
+    if found is None:
+        return None
+    entries, used = found
+    if not _is_symbols(entries, used):
+        entries = _touched(entries, square, shapes, seed, cancelled, rest)
+    return _conversion(entries, square, used, cancelled)
 
-    if features is None:
-        features = emblem_fit.FEATURES
+
+def _square(
+    picture, background: str = KEEP, colour=None, tolerance: int = TOLERANCE
+) -> Image.Image:
+    """picture as RGBA in the middle of a square, without its background."""
     rgba = picture.convert("RGBA")
     rgba.thumbnail((_READ, _READ), Image.LANCZOS)
     if background == AUTO:
@@ -438,65 +453,121 @@ def from_picture(
     side = max(rgba.size)
     square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     square.paste(rgba, ((side - rgba.width) // 2, (side - rgba.height) // 2))
-    cancelled = cancelled or (lambda: False)
-    progress = progress or (lambda share: None)
-    if features == OUTLINES:
-        found = emblem_outline.fit(square, shapes, seed, cancelled, progress)
-        if found is None:
-            return None
-        used = features
-    else:
-        found, used = emblem_fit.fit(
-            square, shapes, seed, cancelled, progress, features
+    return square
+
+
+def _entries(square, shapes: int, features, seed: int, cancelled, progress):
+    """((shape, colour, gradient piece) entries, features used) or None."""
+    from . import emblem_fit, emblem_outline
+
+    if features in (OUTLINES, SHADED):
+        found = emblem_outline.fit(
+            square, shapes, seed, cancelled, progress, features == SHADED
         )
-    error = emblem_outline.measure(found, square)
-    layers = [_node(*s) for s in found]
+        return None if found is None else (found, features)
+    if features is None:
+        features = emblem_fit.FEATURES
+    return emblem_fit.fit(square, shapes, seed, cancelled, progress, features)
+
+
+def _parts(progress, share: float):
+    """progress for a first part that takes share of the time, and the rest."""
+    return (
+        lambda v: progress(v * share),
+        lambda v: progress(share + v * (1 - share)),
+    )
+
+
+def _is_symbols(entries, used) -> bool:
+    """Whether game symbols alone make up the picture."""
+    from .emblem_fit import SYMBOLS
+
+    return SYMBOLS in used and len(entries) <= _FEW
+
+
+def _touched(entries, square, shapes: int, seed: int, cancelled, progress):
+    from . import emblem_touch
+
+    return emblem_touch.touched(entries, square, shapes, seed, cancelled, progress)
+
+
+def _conversion(entries, square, used, cancelled) -> Conversion:
+    from . import emblem_touch
+
+    layers = [_node(*s) for s in entries]
     if not layers and not cancelled():
         raise EmblemImageError("The picture has no visible shapes.")
     # Groups keep the layer list short, as in emblems the game writes
     groups = [layers[i : i + _PER_GROUP] for i in range(0, len(layers), _PER_GROUP)]
     return Conversion(
         [Node(GROUP, children=g) if len(g) > 1 else g[0] for g in groups],
-        error,
+        emblem_touch.measure(entries, square),
         used,
     )
 
 
-def versions(picture: Image.Image, best=None, seed=0, progress=None, **options):
+def versions(
+    picture: Image.Image,
+    best=None,
+    seed=0,
+    progress=None,
+    shapes: int = MAX_SHAPES,
+    cancelled=None,
+    **background,
+):
     """Convert picture and yield each version closer than the ones before.
     Without best: a quick one with the features the picture calls for, one by
-    its outlines and, where that is no closer, one without features. With best,
-    a version from an earlier call: one more of its kind."""
-    from .emblem_fit import FEATURES, SYMBOLS
-
-    cancelled = options.get("cancelled") or (lambda: False)
+    its outlines, with shading if it has any, and where that is no closer, one
+    without features. With best, a version from an earlier call: one more of
+    its kind."""
+    cancelled = cancelled or (lambda: False)
+    square = _square(picture, **background)
     kinds = _KINDS if best is None else ((best.features, 1.0),)
     done = 0.0
+    again = best is not None
+    shaded = False
+    # Entries of a version that has no finishing touches yet
+    rough = None
     for index, (features, part) in enumerate(kinds):
-        if features is None:
-            features = FEATURES
-        elif index and features == best.features:
+        if index and features == best.features:
             # Without features to compare, another version is only luck
-            return
+            break
+        if features == OUTLINES and shaded:
+            # The same areas, which shading did not bring close enough
+            done += part
+            continue
 
         def share(v: float, done=done, part=part) -> None:
             if progress:
                 progress(done + v * part)
 
-        found = from_picture(
-            picture, features=features, seed=seed + index, progress=share, **options
-        )
+        first, rest = _parts(share, _ROUGH)
+        made = _entries(square, shapes, features, seed + index, cancelled, first)
         done += part
         if cancelled():
             return
-        if found is None:
+        if made is None:
             continue
-        closer = best is None or found.error < best.error
-        if closer:
-            best = found
-            yield found
-        if features == OUTLINES:
-            if closer:
-                return
-        elif SYMBOLS in found.features and found.shapes <= _FEW:
+        entries, used = made
+        shaded = used == SHADED
+        traced = used in (OUTLINES, SHADED)
+        whole = _is_symbols(entries, used)
+        if (traced or again) and not whole:
+            entries = _touched(entries, square, shapes, seed + index, cancelled, rest)
+        found = _conversion(entries, square, used, cancelled)
+        if cancelled():
             return
+        if best is None or found.error < best.error:
+            best = found
+            rough = None if traced or again else entries
+            yield found
+            if traced:
+                return
+        if whole:
+            return
+    if rough is not None:
+        _, rest = _parts(progress or (lambda share: None), done)
+        entries = _touched(rough, square, shapes, seed, cancelled, rest)
+        found = _conversion(entries, square, best.features, cancelled)
+        if not cancelled() and found.error < best.error:
+            yield found

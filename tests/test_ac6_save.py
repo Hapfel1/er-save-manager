@@ -182,6 +182,15 @@ def test_picture_conversion_fits_limits():
     flag = flag.resize((256, 256), Image.LANCZOS)
     traced = EI.from_picture(flag, features=EI.OUTLINES)
     assert traced.shapes <= 4 and traced.error < 5
+
+    # Shading inside a shape becomes gradients on that shape
+    ramp = Image.linear_gradient("L").resize((128, 128))
+    box = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+    shaded = Image.merge("RGB", (ramp, ramp, Image.new("L", ramp.size, 90)))
+    box.paste(shaded.crop((16, 16, 112, 112)), (16, 16))
+    traced = EI.from_picture(box, 4, features=EI.SHADED)
+    assert traced.error < 5
+    assert any(n.gradient for g in traced.layers for n in g.children)
     with pytest.raises(EI.EmblemImageError):
         EI.remove_background(Image.new("RGB", (9, 9), "white"), False)
 

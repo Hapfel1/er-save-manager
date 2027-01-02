@@ -1116,7 +1116,14 @@ def solved(rows):
 
 
 def _gradients(target, masks, weight):
-    """Greedy gradient squares over the pixels with weight 1."""
+    """The last of _shadings."""
+    *_, (_, layers, now) = _shadings(target, masks, weight)
+    return layers, now
+
+
+def _shadings(target, masks, weight):
+    """Greedy gradient squares over the pixels with weight 1, as (error, layers,
+    result) for each square added on a flat one."""
 
     def distance(state) -> float:
         return sum(
@@ -1146,8 +1153,11 @@ def _gradients(target, masks, weight):
         value = distance(state)
         if best is None or value < best[0]:
             best = (value, g, tuple(below), tuple(above), state)
+    if best is None:
+        return
     error, g, below, above, now = best
     layers = [(0, below), (g, above)]
+    yield error, layers[:], now
     while len(layers) < _BASE_SHAPES:
         best = None
         for g, mask in masks.items():
@@ -1189,6 +1199,7 @@ def _gradients(target, masks, weight):
             for t in target
         ]
         if None in solutions:
+            yield error, layers[:], now
             continue
         colours = [
             tuple(max(0, min(255, round(v))) for v in colour)
@@ -1202,7 +1213,7 @@ def _gradients(target, masks, weight):
         if value < error:
             error, now = value, state
             layers = [(g, c) for (g, _), c in zip(layers, colours, strict=True)]
-    return layers, now
+        yield error, layers[:], now
 
 
 RINGS, MIRROR, SYMBOLS, GRADIENTS = "rings", "mirror", "symbols", "gradients"
